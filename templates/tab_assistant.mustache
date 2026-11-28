@@ -50,7 +50,7 @@
     <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
         <i class="fa fa-key me-2" aria-hidden="true"></i>
         <span>{{no_key_msg}}</span>
-        <a href="{{no_key_config_url}}" class="ms-2 alert-link">{{no_key_link_label}}</a>
+        {{#no_key_config_url}}<a href="{{no_key_config_url}}" class="ms-2 alert-link">{{no_key_link_label}}</a>{{/no_key_config_url}}
     </div>
     {{/has_key}}
 

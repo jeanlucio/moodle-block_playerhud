@@ -41,13 +41,16 @@ final class tab_config_test extends advanced_testcase {
 
     /**
      * Create a fresh course, block instance and logged-in teacher for each test.
+     *
+     * The teacher is enrolled with the editing teacher role: the personal key form is only for users
+     * holding block/playerhud:usepersonalkey in the block.
      */
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
         $this->course = $this->getDataGenerator()->create_course();
         $this->instanceid = $this->create_block_instance();
-        $this->setUser($this->getDataGenerator()->create_user());
+        $this->setUser($this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher'));
 
         global $PAGE;
         $PAGE->set_url('/blocks/playerhud/manage.php', ['id' => $this->course->id]);
@@ -243,5 +246,44 @@ final class tab_config_test extends advanced_testcase {
         $this->assertSame(50, $data['total_items_xp']);
         $this->assertCount(1, $data['breakdown_rows']);
         $this->assertSame(1, $data['breakdown_count']);
+    }
+
+    /**
+     * With personal keys turned off, the key form is replaced by the notice, and a teacher who has a
+     * key saved gets the button that removes it; the saved key still never reaches the page.
+     */
+    public function test_switch_off_replaces_the_form_with_the_notice_and_the_remove_button(): void {
+        global $USER, $OUTPUT;
+
+        set_config('enablepersonalkeys', 0, 'block_playerhud');
+        set_user_preference('block_playerhud_gemini_key', 'AIzaSECRET-gemini-key', $USER->id);
+
+        $data = (new tab_config($this->instanceid, $this->course->id))
+            ->export_for_template($this->createMock(\renderer_base::class));
+        $html = $OUTPUT->render_from_template('block_playerhud/tab_config', $data);
+
+        $this->assertFalse($data['personal_allowed']);
+        $this->assertStringNotContainsString('SECRET', $html);
+        $this->assertStringNotContainsString('name="gemini_key"', $html);
+        $this->assertStringContainsString(get_string('personalkeys_disabled_notice', 'block_playerhud'), $html);
+        $this->assertStringContainsString('action=remove_keys', html_entity_decode($html));
+        $this->assertStringContainsString(get_string('personalkeys_remove_mine', 'block_playerhud'), $html);
+    }
+
+    /**
+     * With personal keys off and nothing saved, only the notice is shown.
+     */
+    public function test_switch_off_without_saved_keys_shows_only_the_notice(): void {
+        global $OUTPUT;
+
+        set_config('enablepersonalkeys', 0, 'block_playerhud');
+
+        $data = (new tab_config($this->instanceid, $this->course->id))
+            ->export_for_template($this->createMock(\renderer_base::class));
+        $html = $OUTPUT->render_from_template('block_playerhud/tab_config', $data);
+
+        $this->assertFalse($data['has_saved_keys']);
+        $this->assertStringContainsString(get_string('personalkeys_disabled_notice', 'block_playerhud'), $html);
+        $this->assertStringNotContainsString(get_string('personalkeys_remove_mine', 'block_playerhud'), $html);
     }
 }

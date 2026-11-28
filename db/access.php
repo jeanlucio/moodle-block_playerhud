@@ -87,4 +87,15 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+
+    // Ability to save and use personal AI keys in the PlayerHUD. Checked together with the site switch
+    // block_playerhud/enablepersonalkeys; keys saved in the AI Hub follow the hub's own capability.
+    'block/playerhud:usepersonalkey' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_BLOCK,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

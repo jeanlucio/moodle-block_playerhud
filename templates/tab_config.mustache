@@ -56,6 +56,9 @@
         "widget_code_tip_html": "Tip: Paste this code...",
         "action_url": "#",
         "sesskey": "12345",
+        "personal_allowed": true,
+        "has_saved_keys": true,
+        "remove_url": "#",
         "gemini_set": true,
         "groq_set": false,
         "openai_set": false,
@@ -215,6 +218,20 @@
                 <i class="fa fa-key me-2" aria-hidden="true"></i> {{#str}} api_settings_title, block_playerhud {{/str}}
             </div>
             <div class="card-body">
+                {{^personal_allowed}}
+                <div class="alert alert-info small" role="status">
+                    {{#str}} personalkeys_disabled_notice, block_playerhud {{/str}}
+                </div>
+                {{#has_saved_keys}}
+                <form action="{{remove_url}}" method="post">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <button type="submit" class="btn btn-outline-danger w-100">
+                        <i class="fa fa-trash me-1" aria-hidden="true"></i> {{#str}} personalkeys_remove_mine, block_playerhud {{/str}}
+                    </button>
+                </form>
+                {{/has_saved_keys}}
+                {{/personal_allowed}}
+                {{#personal_allowed}}
                 <p class="card-text small">{{#str}} api_settings_desc, block_playerhud {{/str}}</p>
 
                 <form action="{{action_url}}" method="post">
@@ -329,6 +346,7 @@
                         <i class="fa fa-save me-1" aria-hidden="true"></i> {{#str}} save_keys, block_playerhud {{/str}}
                     </button>
                 </form>
+                {{/personal_allowed}}
             </div>
         </div>
     </div>

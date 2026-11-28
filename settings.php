@@ -33,12 +33,34 @@ $ADMIN->add('reports', new admin_externalpage(
     'moodle/site:config'
 ));
 
+// Reached from the link under the personal keys switch, so it stays out of the admin menu.
+$ADMIN->add('blocksettings', new admin_externalpage(
+    'block_playerhud_personalkeys',
+    get_string('personalkeys_title', 'block_playerhud'),
+    new moodle_url('/blocks/playerhud/admin/personalkeys.php'),
+    'moodle/site:config',
+    true
+));
+
 if ($ADMIN->fulltree) {
     // AI Settings Section.
     $settings->add(new admin_setting_heading(
         'block_playerhud/aisettings',
         get_string('api_admin_settings_title', 'block_playerhud'),
         get_string('api_admin_settings_desc', 'block_playerhud')
+    ));
+
+    // Personal keys switch. The count of saved keys lives on the linked page: settings.php must not
+    // query the database.
+    $settings->add(new admin_setting_configcheckbox(
+        'block_playerhud/enablepersonalkeys',
+        get_string('enablepersonalkeys', 'block_playerhud'),
+        get_string(
+            'enablepersonalkeys_desc',
+            'block_playerhud',
+            (new moodle_url('/blocks/playerhud/admin/personalkeys.php'))->out(false)
+        ),
+        1
     ));
 
     // Gemini Key.

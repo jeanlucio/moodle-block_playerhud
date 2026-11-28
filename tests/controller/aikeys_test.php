@@ -224,4 +224,35 @@ final class aikeys_test extends advanced_testcase {
 
         $this->assertSame($expected, aikeys::endpoint_problem($typed, (int) $instance->id));
     }
+
+    /**
+     * Removing everything deletes the three keys, the endpoint and the model of that user only, and
+     * leaves the other PlayerHUD preferences.
+     */
+    public function test_remove_all_deletes_the_personal_ai_settings_of_the_user(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        foreach ([$user->id, $other->id] as $userid) {
+            foreach (['gemini_key', 'groq_key', 'openai_key', 'openai_url', 'openai_model'] as $suffix) {
+                set_user_preference('block_playerhud_' . $suffix, 'value', $userid);
+            }
+        }
+        set_user_preference('block_playerhud_celebration', 'levelup', $user->id);
+
+        aikeys::remove_all((int) $user->id);
+
+        $this->assertSame(1, $DB->count_records_select(
+            'user_preferences',
+            $DB->sql_like('name', ':prefix') . ' AND userid = :userid',
+            ['prefix' => 'block_playerhud_%', 'userid' => $user->id]
+        ));
+        $this->assertSame(5, $DB->count_records_select(
+            'user_preferences',
+            $DB->sql_like('name', ':prefix') . ' AND userid = :userid',
+            ['prefix' => 'block_playerhud_%', 'userid' => $other->id]
+        ));
+    }
 }

@@ -102,6 +102,26 @@ class aikeys {
     }
 
     /**
+     * Deletes every personal AI setting a user saved in the PlayerHUD: the three keys, the endpoint and the
+     * model.
+     *
+     * Offered when the administrator has turned personal keys off, so a teacher can still remove a key that
+     * is kept but no longer used. unset_user_preference() also refreshes the preference cache.
+     *
+     * @param int $userid The owning user ID.
+     * @return void
+     */
+    public static function remove_all(int $userid): void {
+        $names = array_merge(
+            array_values(\block_playerhud\local\personal_keys::KEYS),
+            \block_playerhud\local\personal_keys::COMPANIONS
+        );
+        foreach ($names as $name) {
+            unset_user_preference($name, $userid);
+        }
+    }
+
+    /**
      * Explains why a typed personal endpoint cannot be saved, or returns '' when it can.
      *
      * The field is cleaned as a URL, and what the cleaner cannot read (an IP address in brackets, for

@@ -62,7 +62,8 @@ class tab_assistant implements renderable, templatable {
     public function export_for_template($output): array {
         global $PAGE;
 
-        $haskey = $this->has_any_key();
+        $personalallowed = \block_playerhud\local\personal_keys::allowed($this->instanceid);
+        $haskey = $this->has_any_key($personalallowed);
 
         $PAGE->requires->js_call_amd('block_playerhud/assistant', 'init', [[
             'instanceid' => $this->instanceid,
@@ -81,9 +82,13 @@ class tab_assistant implements renderable, templatable {
             'instanceid'            => $this->instanceid,
             'courseid'              => $this->courseid,
             'has_key'               => $haskey,
-            'no_key_msg'            => get_string('assistant_no_key', 'block_playerhud'),
+            // With personal keys off, the settings tab has no form to send the teacher to.
+            'no_key_msg'            => get_string(
+                $personalallowed ? 'assistant_no_key' : 'assistant_no_key_personal_disabled',
+                'block_playerhud'
+            ),
             'no_key_link_label'     => get_string('assistant_no_key_link', 'block_playerhud'),
-            'no_key_config_url'     => $configurl,
+            'no_key_config_url'     => $personalallowed ? $configurl : '',
             'heading'               => get_string('assistant_heading', 'block_playerhud'),
             'intro'                 => get_string('assistant_intro', 'block_playerhud'),
             'placeholder'           => get_string('assistant_placeholder', 'block_playerhud'),
@@ -104,9 +109,11 @@ class tab_assistant implements renderable, templatable {
      * Checks user preferences (teacher's personal keys) first, then falls back
      * to the global plugin config — the same priority order as the generator.
      *
+     * @param bool $personalallowed Whether the teacher's PlayerHUD personal keys may be used; a key kept
+     *                              after the administrator turned them off does not count.
      * @return bool
      */
-    private function has_any_key(): bool {
+    private function has_any_key(bool $personalallowed): bool {
         // Priority 0: Moodle core_ai subsystem.
         if (
             class_exists(\core_ai\manager::class)
@@ -130,7 +137,7 @@ class tab_assistant implements renderable, templatable {
             'block_playerhud_groq_key',
             'block_playerhud_openai_key',
         ];
-        foreach ($prefs as $pref) {
+        foreach ($personalallowed ? $prefs : [] as $pref) {
             if (get_user_preferences($pref, '') !== '') {
                 return true;
             }

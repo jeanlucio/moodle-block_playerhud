@@ -519,6 +519,15 @@ if ($action === 'move_chapter_down' && confirm_sesskey()) {
 
 // Action: Save API Keys.
 if ($action === 'save_keys' && confirm_sesskey()) {
+    // The form is not shown when personal keys are off; a stale page or a crafted request is refused here.
+    if (!\block_playerhud\local\personal_keys::allowed($instanceid)) {
+        redirect(
+            new moodle_url($baseurl, ['tab' => 'config']),
+            get_string('personalkeys_notallowed', 'block_playerhud'),
+            null,
+            \core\output\notification::NOTIFY_ERROR
+        );
+    }
     $typedurl = optional_param('openai_url', '', PARAM_RAW_TRIMMED);
     $problem = \block_playerhud\controller\aikeys::endpoint_problem($typedurl, $instanceid);
     if ($problem !== '') {
@@ -545,6 +554,17 @@ if ($action === 'save_keys' && confirm_sesskey()) {
     redirect(
         new moodle_url($baseurl, ['tab' => 'config']),
         get_string('changessaved', 'block_playerhud'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
+// Action: Remove every personal AI key of the teacher. Allowed whether or not personal keys are on.
+if ($action === 'remove_keys' && confirm_sesskey()) {
+    \block_playerhud\controller\aikeys::remove_all((int) $USER->id);
+    redirect(
+        new moodle_url($baseurl, ['tab' => 'config']),
+        get_string('personalkeys_removed', 'block_playerhud'),
         null,
         \core\output\notification::NOTIFY_SUCCESS
     );

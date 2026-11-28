@@ -557,17 +557,21 @@ class generator {
 
         $tiers = [];
 
-        // Tier 1: own personal (PlayerHUD user preferences).
-        $tiers[] = [
-            'source' => 'own_personal',
-            'keys' => [
-                (string) get_user_preferences('block_playerhud_gemini_key', ''),
-                (string) get_user_preferences('block_playerhud_groq_key', ''),
-                (string) get_user_preferences('block_playerhud_openai_key', ''),
-                (string) get_user_preferences('block_playerhud_openai_url', ''),
-                (string) get_user_preferences('block_playerhud_openai_model', ''),
-            ],
-        ];
+        // Tier 1: own personal (PlayerHUD user preferences). Only when the administrator lets this user use
+        // personal keys here (site switch and capability): a key saved before that was turned off is not used,
+        // and the ladder moves on as if the teacher had none.
+        if (\block_playerhud\local\personal_keys::allowed($this->instanceid)) {
+            $tiers[] = [
+                'source' => 'own_personal',
+                'keys' => [
+                    (string) get_user_preferences('block_playerhud_gemini_key', ''),
+                    (string) get_user_preferences('block_playerhud_groq_key', ''),
+                    (string) get_user_preferences('block_playerhud_openai_key', ''),
+                    (string) get_user_preferences('block_playerhud_openai_url', ''),
+                    (string) get_user_preferences('block_playerhud_openai_model', ''),
+                ],
+            ];
+        }
 
         // Tier 2: hub personal. URL and model prefer the hub's personal values,
         // falling back to the hub's site defaults when the user has not set them.

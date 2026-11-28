@@ -140,6 +140,18 @@ class tab_config implements renderable, templatable {
             'action' => 'save_keys',
             'tab' => 'config',
         ]);
+        $removeurl = new moodle_url('/blocks/playerhud/manage.php', [
+            'id' => $this->courseid,
+            'instanceid' => $this->instanceid,
+            'action' => 'remove_keys',
+            'tab' => 'config',
+        ]);
+        $personalallowed = \block_playerhud\local\personal_keys::allowed($this->instanceid);
+        $geminiset = get_user_preferences('block_playerhud_gemini_key', '') !== '';
+        $groqset = get_user_preferences('block_playerhud_groq_key', '') !== '';
+        $openaiset = get_user_preferences('block_playerhud_openai_key', '') !== '';
+        $savedurl = (string) get_user_preferences('block_playerhud_openai_url', '');
+        $savedmodel = (string) get_user_preferences('block_playerhud_openai_model', '');
 
         // Default URL and model come from admin config; used to pre-fill teacher fields.
         $defaulturl = get_config('block_playerhud', 'openai_baseurl')
@@ -171,11 +183,14 @@ class tab_config implements renderable, templatable {
             'action_url' => $actionurl->out(false),
             'sesskey' => sesskey(),
             // The keys are write-only: the page only learns whether one is saved, never its value.
-            'gemini_set' => get_user_preferences('block_playerhud_gemini_key', '') !== '',
-            'groq_set' => get_user_preferences('block_playerhud_groq_key', '') !== '',
-            'openai_set' => get_user_preferences('block_playerhud_openai_key', '') !== '',
-            'val_openai_url' => get_user_preferences('block_playerhud_openai_url', ''),
-            'val_openai_model' => get_user_preferences('block_playerhud_openai_model', ''),
+            'personal_allowed' => $personalallowed,
+            'has_saved_keys' => $geminiset || $groqset || $openaiset || $savedurl !== '' || $savedmodel !== '',
+            'remove_url' => $removeurl->out(false),
+            'gemini_set' => $geminiset,
+            'groq_set' => $groqset,
+            'openai_set' => $openaiset,
+            'val_openai_url' => $savedurl,
+            'val_openai_model' => $savedmodel,
             'placeholder_openai_url' => $defaulturl,
             'placeholder_openai_model' => $defaultmodel,
         ];

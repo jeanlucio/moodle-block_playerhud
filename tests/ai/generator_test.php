@@ -1507,4 +1507,54 @@ final class generator_test extends external_base_testcase {
         }
         $this->assertSame(2, $DB->count_records('block_playerhud_story_nodes', ['chapterid' => $result['chapter_id']]));
     }
+
+    /**
+     * Tier 1 (keys saved in the PlayerHUD) is used for an enrolled editing teacher while personal
+     * keys are allowed, and skipped once the site switch is off or the capability is prohibited in
+     * the course: the ladder then falls to the site key as if the teacher had none.
+     */
+    public function test_own_personal_key_follows_the_switch_and_the_capability(): void {
+        global $DB;
+
+        set_config('apikey_groq', 'site-groq', 'block_playerhud');
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->setUser($teacher);
+        set_user_preference('block_playerhud_gemini_key', 'teacher-personal');
+
+        [$gemini, , , , , $source] = $this->load_api_keys_for_current_user();
+        $this->assertSame('own_personal', $source);
+        $this->assertSame('teacher-personal', $gemini);
+
+        set_config('enablepersonalkeys', 0, 'block_playerhud');
+        [$gemini, $groq, , , , $source] = $this->load_api_keys_for_current_user();
+        $this->assertNotSame('own_personal', $source);
+        $this->assertSame('', $gemini);
+        $this->assertSame('site-groq', $groq);
+
+        set_config('enablepersonalkeys', 1, 'block_playerhud');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        assign_capability(
+            'block/playerhud:usepersonalkey',
+            CAP_PROHIBIT,
+            $roleid,
+            \context_course::instance($this->course->id)->id,
+            true
+        );
+        [$gemini, , , , , $source] = $this->load_api_keys_for_current_user();
+        $this->assertNotSame('own_personal', $source);
+        $this->assertSame('', $gemini);
+    }
+
+    /**
+     * A student never reaches tier 1, even with a key saved in the preferences.
+     */
+    public function test_own_personal_key_is_ignored_for_a_student(): void {
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setUser($student);
+        set_user_preference('block_playerhud_gemini_key', 'student-personal');
+
+        [$gemini, , , , , $source] = $this->load_api_keys_for_current_user();
+        $this->assertNotSame('own_personal', $source);
+        $this->assertSame('', $gemini);
+    }
 }
