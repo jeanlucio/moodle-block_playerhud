@@ -401,4 +401,24 @@ final class db_upgrade_test extends advanced_testcase {
         }
         return $declared;
     }
+
+    /**
+     * The 2026112800 step clears the AI keys that versions 1.0.0 to 1.1.1 kept in the block
+     * configuration, through the real upgrade function, and keeps every other setting.
+     */
+    public function test_upgrade_clears_the_legacy_ai_keys_from_the_block_configuration(): void {
+        global $DB;
+
+        $DB->set_field('block_instances', 'configdata', base64_encode(serialize((object) [
+            'enable_items' => 1,
+            'apikey_gemini' => 'legacy-gemini',
+            'apikey_groq' => 'legacy-groq',
+        ])), ['id' => $this->instanceid]);
+
+        $this->set_current_version(2026111900);
+        xmldb_block_playerhud_upgrade(2026111900);
+
+        $configdata = $DB->get_field('block_instances', 'configdata', ['id' => $this->instanceid]);
+        $this->assertSame(['enable_items' => 1], (array) unserialize_object(base64_decode($configdata)));
+    }
 }

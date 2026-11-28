@@ -627,4 +627,71 @@ final class backup_restore_test extends advanced_testcase {
             'Completed chapters must follow the restored chapter.'
         );
     }
+
+    /**
+     * A backup that still carries the AI keys versions 1.0.0 to 1.1.1 kept in the block configuration
+     * restores without them, keeping the other settings. The core restores configdata before the
+     * plugin's own step, which removes the keys.
+     */
+    public function test_restore_drops_the_legacy_ai_keys_from_the_block_configuration(): void {
+        global $CFG, $DB;
+
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $admin = get_admin();
+
+        $course = $this->getDataGenerator()->create_course();
+        $DB->insert_record('block_instances', (object) [
+            'blockname'         => 'playerhud',
+            'parentcontextid'   => \context_course::instance($course->id)->id,
+            'showinsubcontexts' => 0,
+            'pagetypepattern'   => 'course-view-*',
+            'defaultregion'     => 'side-pre',
+            'defaultweight'     => 0,
+            'configdata'        => base64_encode(serialize((object) [
+                'enable_items' => 1,
+                'apikey_gemini' => 'legacy-gemini',
+                'apikey_groq' => 'legacy-groq',
+            ])),
+            'timecreated'       => time(),
+            'timemodified'      => time(),
+        ]);
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $admin->id
+        );
+        $bc->execute_plan();
+        $backupfile = $bc->get_results()['backup_destination'];
+        $bc->destroy();
+
+        $newcourse = $this->getDataGenerator()->create_course();
+        $tempdir = \restore_controller::get_tempdir_name($newcourse->id, $admin->id);
+        $backupfile->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), make_backup_temp_directory($tempdir));
+        $rc = new \restore_controller(
+            $tempdir,
+            $newcourse->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $admin->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $configdata = $DB->get_field(
+            'block_instances',
+            'configdata',
+            ['blockname' => 'playerhud', 'parentcontextid' => \context_course::instance($newcourse->id)->id],
+            MUST_EXIST
+        );
+        $this->assertSame(['enable_items' => 1], (array) unserialize_object(base64_decode($configdata)));
+    }
 }

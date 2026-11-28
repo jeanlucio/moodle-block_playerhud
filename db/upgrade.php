@@ -521,5 +521,12 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026101500, 'playerhud');
     }
 
+    if ($oldversion < 2026112800) {
+        // Versions 1.0.0 to 1.1.1 kept the AI keys in each instance's configdata. Nothing reads them since
+        // 1.1.2, but they stayed in plain text and went into every course backup.
+        \block_playerhud\local\legacy_ai_keys::strip_all();
+        upgrade_block_savepoint(true, 2026112800, 'playerhud');
+    }
+
     return true;
 }

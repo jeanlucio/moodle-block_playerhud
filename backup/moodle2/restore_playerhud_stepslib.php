@@ -787,6 +787,11 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
      */
     protected function after_execute(): void {
         global $DB;
+
+        // The core step restored the block configuration before this one: an old backup brings back the AI
+        // keys that versions 1.0.0 to 1.1.1 kept there.
+        \block_playerhud\local\legacy_ai_keys::strip_instance((int) $this->task->get_blockid());
+
         foreach ($this->deferredchoicenodes as $choiceid => $oldnodeid) {
             $newnodeid = $this->get_mappingid('playerhud_node', $oldnodeid);
             if ($newnodeid) {
