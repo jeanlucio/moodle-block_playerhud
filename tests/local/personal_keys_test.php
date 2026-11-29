@@ -195,4 +195,14 @@ final class personal_keys_test extends advanced_testcase {
         $this->assertCount(0, $sink->get_events());
         $sink->close();
     }
+
+    /**
+     * A key removed by an older version was kept as an empty value: it is not counted as saved.
+     */
+    public function test_count_saved_ignores_empty_values(): void {
+        set_user_preference('block_playerhud_gemini_key', '', $this->teacher->id);
+        set_user_preference('block_playerhud_groq_key', 'k', $this->teacher->id);
+
+        $this->assertSame(['gemini' => 0, 'groq' => 1, 'openai' => 0], personal_keys::count_saved());
+    }
 }

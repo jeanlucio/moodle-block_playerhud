@@ -76,10 +76,11 @@ class personal_keys {
         global $DB;
 
         [$insql, $params] = $DB->get_in_or_equal(array_values(self::KEYS), SQL_PARAMS_NAMED);
+        // A removed key used to be kept as an empty value: it is not a saved key.
         $rows = $DB->get_records_sql_menu(
             "SELECT name, COUNT(1)
                FROM {user_preferences}
-              WHERE name $insql
+              WHERE name $insql AND value <> ''
            GROUP BY name",
             $params
         );
