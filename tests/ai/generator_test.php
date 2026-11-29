@@ -1557,4 +1557,20 @@ final class generator_test extends external_base_testcase {
         $this->assertNotSame('own_personal', $source);
         $this->assertSame('', $gemini);
     }
+
+    /**
+     * A personal key that cannot be decrypted is skipped: the ladder falls to the site key.
+     */
+    public function test_unreadable_personal_key_falls_back_to_the_site_key(): void {
+        set_config('apikey_groq', 'site-groq', 'block_playerhud');
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->setUser($teacher);
+        set_user_preference('block_playerhud_gemini_key', \block_playerhud\local\secret::MARKER . 'sodium:broken');
+
+        [$gemini, $groq, , , , $source] = $this->load_api_keys_for_current_user();
+
+        $this->assertNotSame('own_personal', $source);
+        $this->assertSame('', $gemini);
+        $this->assertSame('site-groq', $groq);
+    }
 }

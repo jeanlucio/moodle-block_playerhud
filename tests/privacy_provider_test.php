@@ -379,7 +379,9 @@ final class privacy_provider_test extends advanced_testcase {
         $this->assertTrue($writer->has_any_data());
 
         $prefs = $writer->get_user_preferences('block_playerhud');
-        $this->assertEquals('AIza_test_key', $prefs->block_playerhud_gemini_key->value);
+        // The key itself never leaves in the export: only that one is stored.
+        $this->assertEquals(get_string('privacy:redacted', 'block_playerhud'), $prefs->block_playerhud_gemini_key->value);
+        $this->assertStringNotContainsString('AIza_test_key', json_encode($prefs));
         $this->assertEquals('https://api.example.com', $prefs->block_playerhud_openai_url->value);
         $this->assertEquals('gpt-test', $prefs->block_playerhud_openai_model->value);
         $this->assertEquals('777', $prefs->{$avatarkey}->value);

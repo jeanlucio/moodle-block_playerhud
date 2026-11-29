@@ -147,9 +147,17 @@ class tab_config implements renderable, templatable {
             'tab' => 'config',
         ]);
         $personalallowed = \block_playerhud\local\personal_keys::allowed($this->instanceid);
-        $geminiset = get_user_preferences('block_playerhud_gemini_key', '') !== '';
-        $groqset = get_user_preferences('block_playerhud_groq_key', '') !== '';
-        $openaiset = get_user_preferences('block_playerhud_openai_key', '') !== '';
+        // The state of each key, never its value: one that cannot be decrypted is shown as such and can still
+        // be removed, instead of passing for "saved" or for "not set".
+        $states = [];
+        foreach (array_keys(\block_playerhud\local\personal_keys::KEYS) as $provider) {
+            $states[$provider] = \block_playerhud\local\key_store::personal_state($provider);
+        }
+        $usable = [\block_playerhud\local\secret::STATE_SEALED, \block_playerhud\local\secret::STATE_PLAIN];
+        $unreadable = \block_playerhud\local\secret::STATE_UNREADABLE;
+        $geminiset = in_array($states['gemini'], $usable, true);
+        $groqset = in_array($states['groq'], $usable, true);
+        $openaiset = in_array($states['openai'], $usable, true);
         $savedurl = (string) get_user_preferences('block_playerhud_openai_url', '');
         $savedmodel = (string) get_user_preferences('block_playerhud_openai_model', '');
 
@@ -184,7 +192,15 @@ class tab_config implements renderable, templatable {
             'sesskey' => sesskey(),
             // The keys are write-only: the page only learns whether one is saved, never its value.
             'personal_allowed' => $personalallowed,
-            'has_saved_keys' => $geminiset || $groqset || $openaiset || $savedurl !== '' || $savedmodel !== '',
+            'has_saved_keys' => in_array($unreadable, $states, true) || $geminiset || $groqset || $openaiset
+                || $savedurl !== '' || $savedmodel !== '',
+            'notice' => get_string('api_keys_notice', 'block_playerhud'),
+            'gemini_stored' => $states['gemini'] !== \block_playerhud\local\secret::STATE_EMPTY,
+            'groq_stored' => $states['groq'] !== \block_playerhud\local\secret::STATE_EMPTY,
+            'openai_stored' => $states['openai'] !== \block_playerhud\local\secret::STATE_EMPTY,
+            'gemini_unreadable' => $states['gemini'] === $unreadable,
+            'groq_unreadable' => $states['groq'] === $unreadable,
+            'openai_unreadable' => $states['openai'] === $unreadable,
             'remove_url' => $removeurl->out(false),
             'gemini_set' => $geminiset,
             'groq_set' => $groqset,

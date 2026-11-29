@@ -38,6 +38,7 @@ use stdClass;
  * @covers ::block_playerhud_myprofile_navigation
  * @covers ::block_playerhud_get_drop_details_by_code
  * @covers ::block_playerhud_is_visible_for_class
+ * @covers ::block_playerhud_security_checks
  */
 final class lib_test extends advanced_testcase {
     /** @var stdClass Shared course for all tests. */
@@ -720,5 +721,15 @@ final class lib_test extends advanced_testcase {
      */
     public function test_is_visible_for_class_zero_inside_list_is_public(): void {
         $this->assertTrue(block_playerhud_is_visible_for_class('0,5', 9));
+    }
+
+    /**
+     * The security checks callback hands the key check to Site administration > Reports > Security checks.
+     */
+    public function test_security_checks_include_the_key_check(): void {
+        $checks = block_playerhud_security_checks();
+
+        $this->assertCount(1, $checks);
+        $this->assertInstanceOf(\block_playerhud\check\keys_encrypted::class, $checks[0]);
     }
 }

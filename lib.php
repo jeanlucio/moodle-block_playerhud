@@ -222,3 +222,12 @@ function block_playerhud_get_drop_details_by_code($code, $blockinstanceid) {
 function block_playerhud_is_visible_for_class($requiredclassids, $userclassid) {
     return \block_playerhud\utils::is_visible_for_class((string) $requiredclassids, (int) $userclassid);
 }
+
+/**
+ * Adds the PlayerHUD's checks to Site administration > Reports > Security checks.
+ *
+ * @return \core\check\check[]
+ */
+function block_playerhud_security_checks(): array {
+    return [new \block_playerhud\check\keys_encrypted()];
+}

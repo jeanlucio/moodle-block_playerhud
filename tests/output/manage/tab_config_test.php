@@ -286,4 +286,29 @@ final class tab_config_test extends advanced_testcase {
         $this->assertStringContainsString(get_string('personalkeys_disabled_notice', 'block_playerhud'), $html);
         $this->assertStringNotContainsString(get_string('personalkeys_remove_mine', 'block_playerhud'), $html);
     }
+
+    /**
+     * A key that cannot be decrypted shows the third state and can still be removed; the notice about where
+     * the keys go is shown above the form.
+     */
+    public function test_unreadable_key_shows_its_state_and_can_be_removed(): void {
+        global $USER, $OUTPUT;
+
+        set_user_preference('block_playerhud_groq_key', \block_playerhud\local\secret::MARKER . 'sodium:broken', $USER->id);
+
+        $data = (new tab_config($this->instanceid, $this->course->id))
+            ->export_for_template($this->createMock(\renderer_base::class));
+        $html = $OUTPUT->render_from_template('block_playerhud/tab_config', $data);
+
+        $this->assertTrue($data['groq_unreadable']);
+        $this->assertFalse($data['groq_set']);
+        $this->assertTrue($data['has_saved_keys']);
+        $this->assertStringContainsString(get_string('api_key_unreadable', 'block_playerhud'), $html);
+        $this->assertStringContainsString('name="remove_groq"', $html);
+        $this->assertStringNotContainsString('sodium:broken', $html);
+        $this->assertStringContainsString(
+            get_string('api_keys_notice', 'block_playerhud'),
+            html_entity_decode($html, ENT_QUOTES)
+        );
+    }
 }

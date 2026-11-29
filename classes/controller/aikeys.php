@@ -88,6 +88,9 @@ class aikeys {
                 } else if ($typed === '') {
                     continue;
                 }
+                // Sealed when saved; deleted, not left as an empty value, when removed.
+                \block_playerhud\local\key_store::save_personal(substr($field, 0, -4), $typed, $userid);
+                continue;
             }
             set_user_preference($pref, $typed, $userid);
         }

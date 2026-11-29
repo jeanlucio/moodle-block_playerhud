@@ -421,4 +421,49 @@ final class db_upgrade_test extends advanced_testcase {
         $configdata = $DB->get_field('block_instances', 'configdata', ['id' => $this->instanceid]);
         $this->assertSame(['enable_items' => 1], (array) unserialize_object(base64_decode($configdata)));
     }
+
+    /**
+     * The 2026112900 step seals the site and personal AI keys stored in plain text, through the real upgrade
+     * function, and running it again changes nothing.
+     */
+    public function test_upgrade_seals_the_stored_ai_keys(): void {
+        global $DB;
+
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+        set_config('apikey_gemini', 'site-gemini', 'block_playerhud');
+        set_user_preference('block_playerhud_groq_key', 'user-groq', $user->id);
+
+        $this->set_current_version(2026112801);
+        xmldb_block_playerhud_upgrade(2026112801);
+
+        $site = get_config('block_playerhud', 'apikey_gemini');
+        $personal = $DB->get_field('user_preferences', 'value', ['userid' => $user->id, 'name' => 'block_playerhud_groq_key']);
+        $this->assertStringStartsWith(\block_playerhud\local\secret::MARKER, $site);
+        $this->assertSame('site-gemini', \block_playerhud\local\secret::open($site));
+        $this->assertSame('user-groq', \block_playerhud\local\secret::open($personal));
+
+        $this->set_current_version(2026112801);
+        xmldb_block_playerhud_upgrade(2026112801);
+        $this->assertSame($site, get_config('block_playerhud', 'apikey_gemini'));
+    }
+
+    /**
+     * Run from the command line on a site with no encryption key, the step writes nothing and creates no key
+     * file: the keys wait for the first use on a page of the site.
+     */
+    public function test_upgrade_without_an_encryption_key_writes_nothing(): void {
+        global $CFG;
+
+        $CFG->secretdataroot = make_request_directory();
+        set_config('apikey_gemini', 'site-gemini', 'block_playerhud');
+
+        $this->set_current_version(2026112801);
+        xmldb_block_playerhud_upgrade(2026112801);
+
+        $this->assertSame('site-gemini', get_config('block_playerhud', 'apikey_gemini'));
+        $this->assertSame([], array_diff(scandir($CFG->secretdataroot), ['.', '..']));
+    }
 }

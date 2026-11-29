@@ -131,21 +131,12 @@ class tab_assistant implements renderable, templatable {
             }
         }
 
-        // PlayerHUD user preferences and site config.
-        $prefs = [
-            'block_playerhud_gemini_key',
-            'block_playerhud_groq_key',
-            'block_playerhud_openai_key',
-        ];
-        foreach ($personalallowed ? $prefs : [] as $pref) {
-            if (get_user_preferences($pref, '') !== '') {
+        // PlayerHUD personal and site keys, opened: a key that cannot be read does not count.
+        foreach (array_keys(\block_playerhud\local\key_store::SITE) as $provider) {
+            if ($personalallowed && \block_playerhud\local\key_store::get_personal($provider) !== '') {
                 return true;
             }
-        }
-
-        $configs = ['apikey_gemini', 'apikey_groq', 'apikey_openai'];
-        foreach ($configs as $cfg) {
-            if (get_config('block_playerhud', $cfg) !== false && get_config('block_playerhud', $cfg) !== '') {
+            if (\block_playerhud\local\key_store::get_site($provider) !== '') {
                 return true;
             }
         }

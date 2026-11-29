@@ -563,10 +563,11 @@ class generator {
         if (\block_playerhud\local\personal_keys::allowed($this->instanceid)) {
             $tiers[] = [
                 'source' => 'own_personal',
+                // Sealed keys are opened here; one that cannot be read counts as no key.
                 'keys' => [
-                    (string) get_user_preferences('block_playerhud_gemini_key', ''),
-                    (string) get_user_preferences('block_playerhud_groq_key', ''),
-                    (string) get_user_preferences('block_playerhud_openai_key', ''),
+                    \block_playerhud\local\key_store::get_personal('gemini'),
+                    \block_playerhud\local\key_store::get_personal('groq'),
+                    \block_playerhud\local\key_store::get_personal('openai'),
                     (string) get_user_preferences('block_playerhud_openai_url', ''),
                     (string) get_user_preferences('block_playerhud_openai_model', ''),
                 ],
@@ -596,9 +597,9 @@ class generator {
         $tiers[] = [
             'source' => 'own_site',
             'keys' => [
-                (string) get_config('block_playerhud', 'apikey_gemini'),
-                (string) get_config('block_playerhud', 'apikey_groq'),
-                (string) get_config('block_playerhud', 'apikey_openai'),
+                \block_playerhud\local\key_store::get_site('gemini'),
+                \block_playerhud\local\key_store::get_site('groq'),
+                \block_playerhud\local\key_store::get_site('openai'),
                 (string) get_config('block_playerhud', 'openai_baseurl'),
                 (string) get_config('block_playerhud', 'openai_model'),
             ],

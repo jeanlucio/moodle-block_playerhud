@@ -528,5 +528,13 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026112800, 'playerhud');
     }
 
+    if ($oldversion < 2026112900) {
+        // Seal the AI keys stored in plain text. Run from the command line on a site that has no encryption key
+        // yet, this writes nothing (secret::can_encrypt()); the keys are then sealed the first time a page of the
+        // site uses them.
+        \block_playerhud\local\key_store::migrate_legacy();
+        upgrade_block_savepoint(true, 2026112900, 'playerhud');
+    }
+
     return true;
 }

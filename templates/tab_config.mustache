@@ -59,6 +59,13 @@
         "personal_allowed": true,
         "has_saved_keys": true,
         "remove_url": "#",
+        "notice": "Your keys are stored encrypted in Moodle.",
+        "gemini_stored": true,
+        "groq_stored": false,
+        "openai_stored": true,
+        "gemini_unreadable": false,
+        "groq_unreadable": false,
+        "openai_unreadable": true,
         "gemini_set": true,
         "groq_set": false,
         "openai_set": false,
@@ -233,6 +240,7 @@
                 {{/personal_allowed}}
                 {{#personal_allowed}}
                 <p class="card-text small">{{#str}} api_settings_desc, block_playerhud {{/str}}</p>
+                <div class="alert alert-info small" role="note">{{notice}}</div>
 
                 <form action="{{action_url}}" method="post">
                     <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -242,7 +250,7 @@
                             <span class="badge bg-dark me-1" aria-hidden="true">1°</span>
                             {{#str}} gemini_apikey, block_playerhud {{/str}}
                         </label>
-                        {{#gemini_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/gemini_set}}{{^gemini_set}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/gemini_set}}
+                        {{#gemini_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/gemini_set}}{{#gemini_unreadable}}<span class="badge bg-warning text-dark ms-1">{{#str}} api_key_unreadable, block_playerhud {{/str}}</span>{{/gemini_unreadable}}{{^gemini_stored}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/gemini_stored}}
                         <div class="input-group ph-key-input-group">
                             <span class="input-group-text"><i class="fa fa-google" aria-hidden="true"></i></span>
                             <input type="password" class="form-control" name="gemini_key" id="gemini_key"
@@ -255,12 +263,12 @@
                                 <span aria-hidden="true">&#128065;</span>
                             </button>
                         </div>
-                        {{#gemini_set}}
+                        {{#gemini_stored}}
                         <div class="form-check mt-1">
                             <input type="checkbox" class="form-check-input" id="gemini_key_remove" name="remove_gemini" value="1">
                             <label class="form-check-label small" for="gemini_key_remove">{{#str}} api_key_remove, block_playerhud {{/str}}</label>
                         </div>
-                        {{/gemini_set}}
+                        {{/gemini_stored}}
                     </div>
 
                     <div class="mb-3">
@@ -268,7 +276,7 @@
                             <span class="badge bg-dark me-1" aria-hidden="true">2°</span>
                             {{#str}} groq_apikey, block_playerhud {{/str}}
                         </label>
-                        {{#groq_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/groq_set}}{{^groq_set}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/groq_set}}
+                        {{#groq_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/groq_set}}{{#groq_unreadable}}<span class="badge bg-warning text-dark ms-1">{{#str}} api_key_unreadable, block_playerhud {{/str}}</span>{{/groq_unreadable}}{{^groq_stored}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/groq_stored}}
                         <div class="input-group ph-key-input-group">
                             <span class="input-group-text"><i class="fa fa-bolt" aria-hidden="true"></i></span>
                             <input type="password" class="form-control" name="groq_key" id="groq_key"
@@ -281,12 +289,12 @@
                                 <span aria-hidden="true">&#128065;</span>
                             </button>
                         </div>
-                        {{#groq_set}}
+                        {{#groq_stored}}
                         <div class="form-check mt-1">
                             <input type="checkbox" class="form-check-input" id="groq_key_remove" name="remove_groq" value="1">
                             <label class="form-check-label small" for="groq_key_remove">{{#str}} api_key_remove, block_playerhud {{/str}}</label>
                         </div>
-                        {{/groq_set}}
+                        {{/groq_stored}}
                     </div>
 
                     <div class="mb-3">
@@ -294,7 +302,7 @@
                             <span class="badge bg-dark me-1" aria-hidden="true">3°</span>
                             {{#str}} custom_ai_apikey, block_playerhud {{/str}}
                         </label>
-                        {{#openai_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/openai_set}}{{^openai_set}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/openai_set}}
+                        {{#openai_set}}<span class="badge bg-success ms-1">{{#str}} api_key_saved, block_playerhud {{/str}}</span>{{/openai_set}}{{#openai_unreadable}}<span class="badge bg-warning text-dark ms-1">{{#str}} api_key_unreadable, block_playerhud {{/str}}</span>{{/openai_unreadable}}{{^openai_stored}}<span class="badge bg-light text-dark border ms-1">{{#str}} api_key_not_set, block_playerhud {{/str}}</span>{{/openai_stored}}
                         <div class="input-group ph-key-input-group">
                             <span class="input-group-text"><i class="fa fa-plug" aria-hidden="true"></i></span>
                             <input type="password" class="form-control" name="openai_key" id="openai_key"
@@ -307,12 +315,12 @@
                                 <span aria-hidden="true">&#128065;</span>
                             </button>
                         </div>
-                        {{#openai_set}}
+                        {{#openai_stored}}
                         <div class="form-check mt-1">
                             <input type="checkbox" class="form-check-input" id="openai_key_remove" name="remove_openai" value="1">
                             <label class="form-check-label small" for="openai_key_remove">{{#str}} api_key_remove, block_playerhud {{/str}}</label>
                         </div>
-                        {{/openai_set}}
+                        {{/openai_stored}}
                     </div>
 
                     <div class="mb-3">

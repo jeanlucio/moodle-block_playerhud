@@ -771,34 +771,23 @@ class provider implements
     public static function export_user_preferences(int $userid) {
         // There is no deletion counterpart on purpose: the Privacy API has no hook for user
         // preferences, and core removes all of a user's preferences when the account is deleted.
-        $geminikey = get_user_preferences('block_playerhud_gemini_key', null, $userid);
-        if ($geminikey !== null) {
-            writer::with_context(\context_system::instance())->export_user_preference(
-                'block_playerhud',
-                'block_playerhud_gemini_key',
-                $geminikey,
-                get_string('privacy:metadata:preference:gemini_key', 'block_playerhud')
-            );
-        }
-
-        $groqkey = get_user_preferences('block_playerhud_groq_key', null, $userid);
-        if ($groqkey !== null) {
-            writer::with_context(\context_system::instance())->export_user_preference(
-                'block_playerhud',
-                'block_playerhud_groq_key',
-                $groqkey,
-                get_string('privacy:metadata:preference:groq_key', 'block_playerhud')
-            );
-        }
-
-        $openaikey = get_user_preferences('block_playerhud_openai_key', null, $userid);
-        if ($openaikey !== null) {
-            writer::with_context(\context_system::instance())->export_user_preference(
-                'block_playerhud',
-                'block_playerhud_openai_key',
-                $openaikey,
-                get_string('privacy:metadata:preference:openai_key', 'block_playerhud')
-            );
+        // The keys are secrets: the export says a key is saved, never what it is (a sealed value would be no use
+        // to the user either). The endpoint and model are not secrets and are exported as they are.
+        $redacted = get_string('privacy:redacted', 'block_playerhud');
+        $secrets = [
+            'block_playerhud_gemini_key' => 'privacy:metadata:preference:gemini_key',
+            'block_playerhud_groq_key' => 'privacy:metadata:preference:groq_key',
+            'block_playerhud_openai_key' => 'privacy:metadata:preference:openai_key',
+        ];
+        foreach ($secrets as $name => $description) {
+            if (get_user_preferences($name, null, $userid) !== null) {
+                writer::with_context(\context_system::instance())->export_user_preference(
+                    'block_playerhud',
+                    $name,
+                    $redacted,
+                    get_string($description, 'block_playerhud')
+                );
+            }
         }
 
         $openaiurl = get_user_preferences('block_playerhud_openai_url', null, $userid);

@@ -111,7 +111,8 @@ final class aikeys_test extends advanced_testcase {
 
         $this->assertSame('gem-old', get_user_preferences('block_playerhud_gemini_key', '', $uid));
         $this->assertSame('groq-new', get_user_preferences('block_playerhud_groq_key', '', $uid));
-        $this->assertSame('', get_user_preferences('block_playerhud_openai_key', 'fallback', $uid));
+        // A removed key is deleted, not kept as an empty value that would still count as saved.
+        $this->assertSame('fallback', get_user_preferences('block_playerhud_openai_key', 'fallback', $uid));
         $this->assertSame('', get_user_preferences('block_playerhud_openai_url', 'fallback', $uid));
         $this->assertSame('', get_user_preferences('block_playerhud_openai_model', 'fallback', $uid));
     }
@@ -254,5 +255,23 @@ final class aikeys_test extends advanced_testcase {
             $DB->sql_like('name', ':prefix') . ' AND userid = :userid',
             ['prefix' => 'block_playerhud_%', 'userid' => $other->id]
         ));
+    }
+
+    /**
+     * With a site encryption key, a saved key is stored sealed and opens back to what was typed.
+     */
+    public function test_save_seals_the_keys(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+
+        aikeys::save(['gemini_key' => 'typed-gemini'], $this->make_instance([]), (int) $user->id);
+
+        $stored = $DB->get_field('user_preferences', 'value', ['userid' => $user->id, 'name' => 'block_playerhud_gemini_key']);
+        $this->assertStringStartsWith(\block_playerhud\local\secret::MARKER, $stored);
+        $this->assertSame('typed-gemini', \block_playerhud\local\key_store::get_personal('gemini', (int) $user->id));
     }
 }

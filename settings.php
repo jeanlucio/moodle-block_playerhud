@@ -64,19 +64,17 @@ if ($ADMIN->fulltree) {
     ));
 
     // Gemini Key.
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \block_playerhud\admin\setting_secret(
         'block_playerhud/apikey_gemini',
         get_string('gemini_apikey', 'block_playerhud'),
-        get_string('gemini_apikey_desc', 'block_playerhud'),
-        ''
+        get_string('gemini_apikey_desc', 'block_playerhud')
     ));
 
     // Groq Key.
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \block_playerhud\admin\setting_secret(
         'block_playerhud/apikey_groq',
         get_string('groq_apikey', 'block_playerhud'),
-        get_string('groq_apikey_desc', 'block_playerhud'),
-        ''
+        get_string('groq_apikey_desc', 'block_playerhud')
     ));
 
     // Custom AI (OpenAI-compatible) Section.
@@ -87,11 +85,10 @@ if ($ADMIN->fulltree) {
     ));
 
     // Custom AI Key.
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \block_playerhud\admin\setting_secret(
         'block_playerhud/apikey_openai',
         get_string('openai_apikey', 'block_playerhud'),
-        get_string('openai_apikey_desc', 'block_playerhud'),
-        ''
+        get_string('openai_apikey_desc', 'block_playerhud')
     ));
 
     // Custom AI Base URL.
