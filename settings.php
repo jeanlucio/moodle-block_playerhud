@@ -63,6 +63,14 @@ if ($ADMIN->fulltree) {
         1
     ));
 
+    $settings->add(new admin_setting_configtext(
+        'block_playerhud/ailogretentiondays',
+        get_string('ailogretentiondays', 'block_playerhud'),
+        get_string('ailogretentiondays_desc', 'block_playerhud'),
+        365,
+        PARAM_INT
+    ));
+
     // Gemini Key.
     $settings->add(new \block_playerhud\admin\setting_secret(
         'block_playerhud/apikey_gemini',
