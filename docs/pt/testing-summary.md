@@ -6,9 +6,10 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 
 | Arquivo de teste | Casos |
 |-----------------|------:|
-| `admin/setting_secret_test.php` | 3 |
+| `admin/setting_endpoint_test.php` | 7 |
+| `admin/setting_secret_test.php` | 4 |
 | `ai/chat_test.php` | 6 |
-| `ai/generator_test.php` | 97 |
+| `ai/generator_test.php` | 99 |
 | `ai/hub_usage_reporting_test.php` | 2 |
 | `ai/student_data_in_prompts_test.php` | 2 |
 | `backup_restore_item_images_test.php` | 1 |
@@ -18,7 +19,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `check/keys_encrypted_test.php` | 4 |
 | `collection_tab_test.php` | 17 |
 | `db_access_test.php` | 2 |
-| `db_upgrade_test.php` | 14 |
+| `db_upgrade_test.php` | 18 |
 | `drop_guard_test.php` | 11 |
 | `edit_form_test.php` | 5 |
 | `event/ai_attempt_failed_test.php` | 2 |
@@ -45,8 +46,8 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `template_strings_test.php` | 3 |
 | `trade_test.php` | 14 |
 | `uninstall_test.php` | 2 |
-| `utils_test.php` | 44 |
-| **Subtotal** | **554** |
+| `utils_test.php` | 45 |
+| **Subtotal** | **569** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
 
@@ -59,14 +60,14 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `diagnostics/usage_test.php` | 2 |
 | `drop_distribution_test.php` | 14 |
 | `external_items_test.php` | 30 |
-| `key_store_test.php` | 8 |
+| `key_store_test.php` | 16 |
 | `latepenalty_bridge_test.php` | 2 |
-| `legacy_ai_keys_test.php` | 3 |
+| `legacy_ai_keys_test.php` | 1 |
 | `personal_keys_test.php` | 9 |
 | `secret_test.php` | 9 |
 | `wizard_test.php` | 24 |
 | `xp_budget_test.php` | 15 |
-| **Subtotal** | **166** |
+| **Subtotal** | **172** |
 
 ### Testes de Web Services (`tests/external/`)
 
@@ -125,7 +126,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `manage/quest_delete_confirm_test.php` | 3 |
 | `manage/tab_assistant_test.php` | 2 |
 | `manage/tab_chapters_test.php` | 4 |
-| `manage/tab_config_test.php` | 9 |
+| `manage/tab_config_test.php` | 10 |
 | `manage/tab_items_escaping_test.php` | 8 |
 | `manage/tab_items_test.php` | 3 |
 | `manage/tab_quests_test.php` | 5 |
@@ -143,9 +144,9 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_ranking_test.php` | 13 |
 | `view/tab_rules_test.php` | 2 |
 | `view/tab_shop_test.php` | 4 |
-| **Subtotal** | **160** |
+| **Subtotal** | **161** |
 
-| **Total geral** | **1311** |
+| **Total geral** | **1333** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud
