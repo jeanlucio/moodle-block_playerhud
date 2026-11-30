@@ -128,7 +128,7 @@ class generate_story extends external_api {
             return [
                 'success'       => true,
                 'chapter_title' => $result['chapter_title'],
-                'provider'      => $result['provider'],
+                'provider'      => \block_playerhud\utils::provider_label((string) $result['provider']),
                 'message'       => '',
             ];
         } catch (\Exception $e) {

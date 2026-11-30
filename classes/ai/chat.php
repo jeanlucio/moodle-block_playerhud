@@ -198,7 +198,7 @@ class chat extends generator {
             $baseurl,
             json_encode($data),
             ['Authorization: Bearer ' . $key, 'Content-Type: application/json'],
-            'Custom AI'
+            \block_playerhud\utils::PROVIDER_CUSTOM
         );
     }
 

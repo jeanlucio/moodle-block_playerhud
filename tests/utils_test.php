@@ -612,4 +612,18 @@ final class utils_test extends advanced_testcase {
         $this->assertStringNotContainsString('<img', $clean);
         $this->assertStringContainsString('Item', $clean);
     }
+
+    /**
+     * The generic provider labels are translated, including the ones older log rows hold; a brand name is
+     * shown as it is.
+     */
+    public function test_provider_label(): void {
+        $this->assertSame(get_string('ai_provider_coreai', 'block_playerhud'), utils::provider_label('Moodle AI'));
+        $this->assertSame(get_string('ai_provider_custom', 'block_playerhud'), utils::provider_label('Custom AI'));
+        $this->assertSame(get_string('ai_provider_unknown', 'block_playerhud'), utils::provider_label('Unknown'));
+        $this->assertSame(get_string('ai_provider_unknown', 'block_playerhud'), utils::provider_label(''));
+        $this->assertSame(get_string('ai_provider_assistant', 'block_playerhud'), utils::provider_label('assistant'));
+        $this->assertSame('Gemini', utils::provider_label('Gemini'));
+        $this->assertSame('Groq', utils::provider_label('Groq'));
+    }
 }

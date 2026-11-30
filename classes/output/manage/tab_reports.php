@@ -1135,7 +1135,7 @@ class tab_reports implements renderable, templatable {
                 'icon_emoji'    => $iconemoji,
                 'object_name'   => utils::plain_string($log->object_name),
                 'ai_class'      => $aiclass,
-                'ai_provider'   => $log->ai_provider,
+                'ai_provider'   => \block_playerhud\utils::provider_label((string) $log->ai_provider),
             ];
         }
         return ['logs' => $results, 'paging_bar' => $pagingbar, 'total' => $totalrecords];

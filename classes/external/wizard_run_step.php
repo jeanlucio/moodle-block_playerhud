@@ -242,7 +242,7 @@ class wizard_run_step extends external_api {
                     // 190 chars, so joining several would risk a DB insert failure. Only the
                     // first beat is stored, truncated defensively, as a representative summary.
                     $log->object_name     = \core_text::substr($newarcbeats[0] ?? '', 0, 255);
-                    $log->ai_provider     = $outline['provider'] ?? 'Unknown';
+                    $log->ai_provider     = $outline['provider'] ?? \block_playerhud\utils::PROVIDER_UNKNOWN;
                     $log->timecreated     = time();
                     $DB->insert_record('block_playerhud_ai_logs', $log);
                     break;
@@ -494,7 +494,7 @@ class wizard_run_step extends external_api {
         $log->userid          = $USER->id;
         $log->action_type     = 'story';
         $log->object_name     = $result['chapter_title'];
-        $log->ai_provider     = $result['provider'] ?? 'Unknown';
+        $log->ai_provider     = $result['provider'] ?? \block_playerhud\utils::PROVIDER_UNKNOWN;
         $log->timecreated     = time();
         $DB->insert_record('block_playerhud_ai_logs', $log);
     }

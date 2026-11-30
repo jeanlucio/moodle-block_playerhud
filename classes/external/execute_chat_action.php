@@ -264,7 +264,7 @@ class execute_chat_action extends external_api {
         $log->userid          = (int) $USER->id;
         $log->action_type     = 'quest';
         $log->object_name     = \core_text::substr($name, 0, 255);
-        $log->ai_provider     = 'assistant';
+        $log->ai_provider     = \block_playerhud\utils::PROVIDER_ASSISTANT;
         $log->timecreated     = time();
         $DB->insert_record('block_playerhud_ai_logs', $log, false);
 

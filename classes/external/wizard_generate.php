@@ -326,7 +326,7 @@ class wizard_generate {
                 $log->userid          = $USER->id;
                 $log->action_type     = 'item';
                 $log->object_name     = $itemname;
-                $log->ai_provider     = $result['provider'] ?? 'Unknown';
+                $log->ai_provider     = $result['provider'] ?? \block_playerhud\utils::PROVIDER_UNKNOWN;
                 $log->timecreated     = $now;
                 $logs[] = $log;
             }
@@ -1473,7 +1473,7 @@ class wizard_generate {
         $log->userid          = $USER->id;
         $log->action_type     = 'story';
         $log->object_name     = $result['chapter_title'];
-        $log->ai_provider     = $result['provider'] ?? 'Unknown';
+        $log->ai_provider     = $result['provider'] ?? \block_playerhud\utils::PROVIDER_UNKNOWN;
         $log->timecreated     = time();
         $DB->insert_record('block_playerhud_ai_logs', $log);
 

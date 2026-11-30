@@ -530,7 +530,7 @@ class generator {
             $url,
             json_encode($data),
             ["Authorization: Bearer $key", "Content-Type: application/json"],
-            'Custom AI'
+            \block_playerhud\utils::PROVIDER_CUSTOM
         );
     }
 
@@ -808,16 +808,19 @@ class generator {
             );
             $response = $manager->process_action($action);
             if (!$response->get_success()) {
-                return ['success' => false, 'message' => 'core_ai: provider returned failure'];
+                return ['success' => false, 'message' => get_string('ai_error_coreai_failed', 'block_playerhud')];
             }
             $data = $response->get_response_data();
-            $content = (string) ($data['generatedcontent'] ?? '');
+            $content = $this->scalar_text($data['generatedcontent'] ?? '');
             if ($content === '') {
-                return ['success' => false, 'message' => 'core_ai: empty response'];
+                return ['success' => false, 'message' => get_string('ai_error_coreai_empty', 'block_playerhud')];
             }
-            return ['success' => true, 'data' => $content, 'provider' => 'Moodle AI'];
+            return ['success' => true, 'data' => $content, 'provider' => \block_playerhud\utils::PROVIDER_COREAI];
         } catch (\Throwable $e) {
-            return ['success' => false, 'message' => 'core_ai: ' . $e->getMessage()];
+            return [
+                'success' => false,
+                'message' => get_string('ai_error_coreai_exception', 'block_playerhud', $e->getMessage()),
+            ];
         }
     }
 
@@ -854,7 +857,7 @@ class generator {
             $providers['Groq'] = fn(): array => $this->call_groq($parts, $groqkey);
         }
         if (!empty($openaikey) && !empty($openaiurl)) {
-            $providers['Custom AI'] = fn(): array => $this->call_openai_compatible(
+            $providers[\block_playerhud\utils::PROVIDER_CUSTOM] = fn(): array => $this->call_openai_compatible(
                 $parts,
                 $openaikey,
                 $openaiurl,

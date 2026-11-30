@@ -157,7 +157,7 @@ class generate_ai_content extends external_api {
                     $log->userid          = $USER->id;
                     $log->action_type     = 'item';
                     $log->object_name     = $itemname;
-                    $log->ai_provider     = $result['provider'] ?? 'Unknown';
+                    $log->ai_provider     = $result['provider'] ?? \block_playerhud\utils::PROVIDER_UNKNOWN;
                     $log->timecreated     = $now;
                     $logs[] = $log;
                 }
@@ -172,7 +172,7 @@ class generate_ai_content extends external_api {
                 'drop_code' => $result['drop_code'] ?? null,
                 'warning_msg' => $result['warning_msg'] ?? null,
                 'info_msg' => $result['info_msg'] ?? null,
-                'provider' => $result['provider'] ?? '',
+                'provider' => \block_playerhud\utils::provider_label((string) ($result['provider'] ?? '')),
             ];
         } catch (\Exception $e) {
             return [

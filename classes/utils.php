@@ -32,6 +32,18 @@ namespace block_playerhud;
  * @package    block_playerhud
  */
 class utils {
+    /** @var string Provider stored for an answer from Moodle's own AI subsystem (core_ai). */
+    public const PROVIDER_COREAI = 'Moodle AI';
+
+    /** @var string Provider stored for an answer from the custom OpenAI-compatible endpoint. */
+    public const PROVIDER_CUSTOM = 'Custom AI';
+
+    /** @var string Provider stored when the generator did not say which one answered. */
+    public const PROVIDER_UNKNOWN = 'Unknown';
+
+    /** @var string Provider stored for an action the Game Master assistant carried out. */
+    public const PROVIDER_ASSISTANT = 'assistant';
+
     /** @var string Inline formatting tags kept by the rich-text sanitizers, in strip_tags() format. */
     private const RICH_TEXT_TAGS = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
 
@@ -375,6 +387,27 @@ class utils {
                 get_capability_string('moodle/course:manageactivities')
             ),
         ];
+    }
+
+    /**
+     * Returns the name of an AI provider as it is shown.
+     *
+     * The generic labels are stored in English (they are also the values already kept in older log rows) and
+     * translated here; a brand name such as Gemini or Groq is shown as it is.
+     *
+     * @param string $stored The provider as stored or returned by the generator.
+     * @return string
+     */
+    public static function provider_label(string $stored): string {
+        $labels = [
+            self::PROVIDER_COREAI => 'ai_provider_coreai',
+            self::PROVIDER_CUSTOM => 'ai_provider_custom',
+            self::PROVIDER_UNKNOWN => 'ai_provider_unknown',
+            self::PROVIDER_ASSISTANT => 'ai_provider_assistant',
+            '' => 'ai_provider_unknown',
+        ];
+
+        return isset($labels[$stored]) ? get_string($labels[$stored], 'block_playerhud') : $stored;
     }
 
     /**

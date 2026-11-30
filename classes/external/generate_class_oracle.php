@@ -90,7 +90,7 @@ class generate_class_oracle extends external_api {
             return [
                 'success'    => true,
                 'class_name' => $result['class_name'],
-                'provider'   => $result['provider'],
+                'provider'   => \block_playerhud\utils::provider_label((string) $result['provider']),
                 'message'    => '',
             ];
         } catch (\Exception $e) {

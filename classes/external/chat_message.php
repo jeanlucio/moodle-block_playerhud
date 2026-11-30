@@ -117,7 +117,7 @@ class chat_message extends external_api {
         return [
             'reply'    => $result['reply'],
             'action'   => $actionjson,
-            'provider' => $result['provider'],
+            'provider' => \block_playerhud\utils::provider_label((string) $result['provider']),
             'message'  => '',
         ];
     }
