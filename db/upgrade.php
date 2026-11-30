@@ -513,7 +513,7 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
-        \block_playerhud\utils::backfill_trade_codes();
+        block_playerhud_upgrade_backfill_trade_codes();
         $index = new \xmldb_index('blockinstance_code', XMLDB_INDEX_NOTUNIQUE, ['blockinstanceid', 'code']);
         if (!$dbman->index_exists($table, $index)) {
             $dbman->add_index($table, $index);
@@ -524,7 +524,7 @@ function xmldb_block_playerhud_upgrade($oldversion) {
     if ($oldversion < 2026112800) {
         // Versions 1.0.0 to 1.1.1 kept the AI keys in each instance's configdata. Nothing reads them since
         // 1.1.2, but they stayed in plain text and went into every course backup.
-        \block_playerhud\local\legacy_ai_keys::strip_all();
+        block_playerhud_upgrade_strip_legacy_ai_keys();
         upgrade_block_savepoint(true, 2026112800, 'playerhud');
     }
 
@@ -532,9 +532,163 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         // Seal the AI keys stored in plain text. Run from the command line on a site that has no encryption key
         // yet, this writes nothing (secret::can_encrypt()); the keys are then sealed the first time a page of the
         // site uses them.
-        \block_playerhud\local\key_store::migrate_legacy();
+        block_playerhud_upgrade_seal_ai_keys();
         upgrade_block_savepoint(true, 2026112900, 'playerhud');
     }
 
     return true;
+}
+
+// The functions below hold the work of single upgrade steps, frozen as it was in the version of that step. An
+// upgrade step must not call the plugin's own classes: it runs against the schema of its version but with the
+// newest code, so a later change to a class would silently change, or break, what an old step does on a site
+// that skips versions. Change a step here only to fix it; give new behaviour a new step.
+
+/**
+ * Step 2026101500: gives every trade that has none the code its shortcodes already use.
+ *
+ * Each trade keeps the code an older filter_playerhud derived from its id. Two trades of one block that would
+ * share it can only ever resolve to the lower id, so that one keeps it and the other gets a random one.
+ *
+ * @return int Number of trades given a code.
+ */
+function block_playerhud_upgrade_backfill_trade_codes(): int {
+    global $DB;
+
+    $used = [];
+    $table = 'block_playerhud_trades';
+    $hascode = 'code IS NOT NULL AND ' . $DB->sql_isnotempty($table, 'code', true, false);
+    foreach ($DB->get_records_select($table, $hascode, null, '', 'id, blockinstanceid, code') as $trade) {
+        $used[$trade->blockinstanceid][$trade->code] = true;
+    }
+
+    $count = 0;
+    $nocode = '(code IS NULL OR ' . $DB->sql_isempty($table, 'code', true, false) . ')';
+    $rs = $DB->get_recordset_select($table, $nocode, null, 'id', 'id, blockinstanceid, timecreated');
+    foreach ($rs as $trade) {
+        // The concatenation mirrors the old filter exactly, a null timecreated included.
+        $code = strtoupper(substr(md5($trade->id . '_' . $trade->timecreated), 0, 6));
+        while (isset($used[$trade->blockinstanceid][$code])) {
+            $code = strtoupper(random_string(6));
+        }
+        $used[$trade->blockinstanceid][$code] = true;
+        $DB->set_field($table, 'code', $code, ['id' => $trade->id]);
+        $count++;
+    }
+    $rs->close();
+
+    return $count;
+}
+
+/**
+ * Step 2026112800: removes the AI keys versions 1.0.0 to 1.1.1 kept in each instance's configdata.
+ *
+ * The configuration is decoded and encoded the way block_base does, and only the instances that held a key are
+ * written. The values are not moved anywhere: there is no telling whose key it was.
+ *
+ * @return int The number of instances that held a legacy key.
+ */
+function block_playerhud_upgrade_strip_legacy_ai_keys(): int {
+    global $DB;
+
+    $changed = 0;
+    $instances = $DB->get_records('block_instances', ['blockname' => 'playerhud'], '', 'id, configdata');
+    foreach ($instances as $instance) {
+        if (empty($instance->configdata)) {
+            continue;
+        }
+        $config = unserialize_object(base64_decode($instance->configdata));
+        if (!is_object($config)) {
+            continue;
+        }
+        $found = false;
+        foreach (['apikey_gemini', 'apikey_groq'] as $field) {
+            if (property_exists($config, $field)) {
+                unset($config->$field);
+                $found = true;
+            }
+        }
+        if (!$found) {
+            continue;
+        }
+        // One write per instance that held a key; the others are left alone.
+        $DB->update_record('block_instances', (object) [
+            'id' => $instance->id,
+            'configdata' => base64_encode(serialize($config)),
+            'timemodified' => time(),
+        ]);
+        $changed++;
+    }
+
+    return $changed;
+}
+
+/**
+ * Step 2026112900: seals every AI key still stored in plain text, site keys and personal keys.
+ *
+ * Writes nothing when this process may not encrypt: a command line run as root on a site with no encryption key
+ * yet would create a key file the web server cannot read. The keys are then sealed the first time a page uses
+ * them. A value is only replaced once its sealed form decrypts back to it. The endpoint and model stay as they are.
+ *
+ * @return int How many values were sealed.
+ */
+function block_playerhud_upgrade_seal_ai_keys(): int {
+    global $CFG, $DB;
+
+    $count = 0;
+    $cli = defined('CLI_SCRIPT') && CLI_SCRIPT;
+    if (!\core\encryption::key_exists() && (!empty($CFG->nokeygeneration) || $cli)) {
+        return $count;
+    }
+
+    foreach (['apikey_gemini', 'apikey_groq', 'apikey_openai'] as $setting) {
+        $stored = (string) get_config('block_playerhud', $setting);
+        $sealed = block_playerhud_upgrade_seal_v1($stored);
+        if ($sealed !== $stored) {
+            set_config($setting, $sealed, 'block_playerhud');
+            $count++;
+        }
+    }
+
+    $names = ['block_playerhud_gemini_key', 'block_playerhud_groq_key', 'block_playerhud_openai_key'];
+    [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED);
+    $params['marker'] = $DB->sql_like_escape('enc:v1:') . '%';
+    $rows = $DB->get_records_select(
+        'user_preferences',
+        "name $insql AND value <> '' AND " . $DB->sql_like('value', ':marker', true, true, true),
+        $params,
+        '',
+        'id, userid, name, value'
+    );
+    // One write per value: each needs its own ciphertext, and set_user_preference() also tells the user's
+    // sessions that their preferences changed.
+    foreach ($rows as $row) {
+        $sealed = block_playerhud_upgrade_seal_v1((string) $row->value);
+        if ($sealed !== $row->value) {
+            set_user_preference($row->name, $sealed, (int) $row->userid);
+            $count++;
+        }
+    }
+
+    return $count;
+}
+
+/**
+ * Seals a value in the enc:v1: format, for the 2026112900 step.
+ *
+ * Returns the value unchanged when it is empty, already sealed, or cannot be sealed and decrypted back.
+ *
+ * @param string $value The stored value.
+ * @return string The value to store.
+ */
+function block_playerhud_upgrade_seal_v1(string $value): string {
+    if ($value === '' || str_starts_with($value, 'enc:v1:')) {
+        return $value;
+    }
+    try {
+        $encrypted = \core\encryption::encrypt($value);
+        return \core\encryption::decrypt($encrypted) === $value ? 'enc:v1:' . $encrypted : $value;
+    } catch (\Throwable $e) {
+        return $value;
+    }
 }

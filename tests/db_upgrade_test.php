@@ -17,6 +17,7 @@
 namespace block_playerhud;
 
 use advanced_testcase;
+use block_playerhud\local\secret;
 
 /**
  * Unit tests for the block_playerhud upgrade steps that carry real data-migration logic,
@@ -27,6 +28,10 @@ use advanced_testcase;
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers ::xmldb_block_playerhud_upgrade
+ * @covers ::block_playerhud_upgrade_backfill_trade_codes
+ * @covers ::block_playerhud_upgrade_strip_legacy_ai_keys
+ * @covers ::block_playerhud_upgrade_seal_ai_keys
+ * @covers ::block_playerhud_upgrade_seal_v1
  */
 final class db_upgrade_test extends advanced_testcase {
     /** @var int Block instance ID. */
@@ -275,7 +280,7 @@ final class db_upgrade_test extends advanced_testcase {
         $this->assertMatchesRegularExpression('/^[A-Z0-9]{6}$/', $clashcode);
         $this->assertNotSame(utils::legacy_trade_code($clash, 1700000000), $clashcode);
 
-        $this->assertSame(0, utils::backfill_trade_codes(), 'A second run must find nothing to fill.');
+        $this->assertSame(0, block_playerhud_upgrade_backfill_trade_codes(), 'A second run must find nothing to fill.');
     }
 
     /**
@@ -441,9 +446,9 @@ final class db_upgrade_test extends advanced_testcase {
 
         $site = get_config('block_playerhud', 'apikey_gemini');
         $personal = $DB->get_field('user_preferences', 'value', ['userid' => $user->id, 'name' => 'block_playerhud_groq_key']);
-        $this->assertStringStartsWith(\block_playerhud\local\secret::MARKER, $site);
-        $this->assertSame('site-gemini', \block_playerhud\local\secret::open($site));
-        $this->assertSame('user-groq', \block_playerhud\local\secret::open($personal));
+        $this->assertStringStartsWith(secret::MARKER, $site);
+        $this->assertSame('site-gemini', secret::open($site));
+        $this->assertSame('user-groq', secret::open($personal));
 
         $this->set_current_version(2026112801);
         xmldb_block_playerhud_upgrade(2026112801);
@@ -465,5 +470,137 @@ final class db_upgrade_test extends advanced_testcase {
 
         $this->assertSame('site-gemini', get_config('block_playerhud', 'apikey_gemini'));
         $this->assertSame([], array_diff(scandir($CFG->secretdataroot), ['.', '..']));
+    }
+
+    /**
+     * Inserts a block instance with the given configuration, as versions 1.0.0 to 1.1.1 left it.
+     *
+     * @param array $config Configuration fields.
+     * @param string $blockname The block name.
+     * @return int The new instance ID.
+     */
+    private function legacy_instance(array $config, string $blockname = 'playerhud'): int {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        return (int) $DB->insert_record('block_instances', (object) [
+            'blockname' => $blockname,
+            'parentcontextid' => \context_course::instance($course->id)->id,
+            'showinsubcontexts' => 0,
+            'pagetypepattern' => 'course-view-*',
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 0,
+            'configdata' => base64_encode(serialize((object) $config)),
+            'timecreated' => 1000,
+            'timemodified' => 1000,
+        ]);
+    }
+
+    /**
+     * Reads back an instance's configuration.
+     *
+     * @param int $instanceid The block instance.
+     * @return array The configuration fields.
+     */
+    private function legacy_config_of(int $instanceid): array {
+        global $DB;
+
+        $configdata = $DB->get_field('block_instances', 'configdata', ['id' => $instanceid]);
+        return (array) unserialize_object(base64_decode($configdata));
+    }
+
+    /**
+     * Reads a preference straight from the database, past every cache.
+     *
+     * @param int $userid The user.
+     * @param string $name The preference.
+     * @return string The stored value, '' when absent.
+     */
+    private function stored_preference(int $userid, string $name): string {
+        global $DB;
+
+        return (string) $DB->get_field('user_preferences', 'value', ['userid' => $userid, 'name' => $name]);
+    }
+
+    /**
+     * The legacy keys go, every other setting stays, and instances without a key are not written.
+     */
+    public function test_strip_legacy_ai_keys_removes_only_the_legacy_keys(): void {
+        global $DB;
+
+        $legacy = $this->legacy_instance(['enable_items' => 1, 'apikey_gemini' => 'g', 'apikey_groq' => 'q']);
+        $onlygroq = $this->legacy_instance(['apikey_groq' => 'q', 'max_levels' => 20]);
+        $clean = $this->legacy_instance(['enable_items' => 1]);
+        $otherblock = $this->legacy_instance(['apikey_gemini' => 'not ours'], 'html');
+
+        $this->assertSame(2, block_playerhud_upgrade_strip_legacy_ai_keys());
+
+        $this->assertSame(['enable_items' => 1], $this->legacy_config_of($legacy));
+        $this->assertSame(['max_levels' => 20], $this->legacy_config_of($onlygroq));
+        $this->assertSame(['enable_items' => 1], $this->legacy_config_of($clean));
+        $this->assertEquals(1000, $DB->get_field('block_instances', 'timemodified', ['id' => $clean]));
+        $this->assertSame(['apikey_gemini' => 'not ours'], $this->legacy_config_of($otherblock));
+    }
+
+    /**
+     * Running it again changes nothing.
+     */
+    public function test_strip_legacy_ai_keys_is_idempotent(): void {
+
+        $legacy = $this->legacy_instance(['enable_items' => 1, 'apikey_gemini' => 'g']);
+        block_playerhud_upgrade_strip_legacy_ai_keys();
+
+        $this->assertSame(0, block_playerhud_upgrade_strip_legacy_ai_keys());
+        $this->assertSame(['enable_items' => 1], $this->legacy_config_of($legacy));
+    }
+
+    /**
+     * The migration seals every plain key, site and personal, counts them and repeats as a no-op. The
+     * endpoint, the model, other PlayerHUD preferences and the AI Hub's preferences are left alone.
+     */
+    public function test_seal_ai_keys(): void {
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        set_config('apikey_gemini', 'site-gemini', 'block_playerhud');
+        set_config('apikey_groq', '', 'block_playerhud');
+        set_user_preference('block_playerhud_gemini_key', 'user-gemini', $user->id);
+        set_user_preference('block_playerhud_openai_key', 'other-openai', $other->id);
+        set_user_preference('block_playerhud_groq_key', secret::MARKER . 'sodium:broken', $other->id);
+        set_user_preference('block_playerhud_openai_url', 'https://example.com/v1', $user->id);
+        set_user_preference('block_playerhud_openai_model', 'model-x', $user->id);
+        set_user_preference('block_playerhud_celebration', 'levelup', $user->id);
+        set_user_preference('local_aihub_gemini_key', 'not-ours', $user->id);
+
+        $this->assertSame(3, block_playerhud_upgrade_seal_ai_keys());
+        $this->assertSame(0, block_playerhud_upgrade_seal_ai_keys());
+
+        $this->assertSame('site-gemini', secret::open(get_config('block_playerhud', 'apikey_gemini')));
+        $this->assertSame('', get_config('block_playerhud', 'apikey_groq'));
+        $this->assertSame('user-gemini', secret::open($this->stored_preference((int) $user->id, 'block_playerhud_gemini_key')));
+        $this->assertSame('other-openai', secret::open($this->stored_preference((int) $other->id, 'block_playerhud_openai_key')));
+        $this->assertSame(secret::MARKER . 'sodium:broken', $this->stored_preference((int) $other->id, 'block_playerhud_groq_key'));
+        $this->assertSame('https://example.com/v1', $this->stored_preference((int) $user->id, 'block_playerhud_openai_url'));
+        $this->assertSame('model-x', $this->stored_preference((int) $user->id, 'block_playerhud_openai_model'));
+        $this->assertSame('levelup', $this->stored_preference((int) $user->id, 'block_playerhud_celebration'));
+        $this->assertSame('not-ours', $this->stored_preference((int) $user->id, 'local_aihub_gemini_key'));
+    }
+
+    /**
+     * On a command line with no encryption key, the migration writes nothing.
+     */
+    public function test_seal_ai_keys_without_an_encryption_key_writes_nothing(): void {
+        global $CFG;
+
+        $user = $this->getDataGenerator()->create_user();
+        set_config('apikey_gemini', 'site-gemini', 'block_playerhud');
+        set_user_preference('block_playerhud_gemini_key', 'user-gemini', $user->id);
+        $CFG->secretdataroot = make_request_directory();
+
+        $this->assertSame(0, block_playerhud_upgrade_seal_ai_keys());
+        $this->assertSame('site-gemini', get_config('block_playerhud', 'apikey_gemini'));
+        $this->assertSame('user-gemini', $this->stored_preference((int) $user->id, 'block_playerhud_gemini_key'));
     }
 }

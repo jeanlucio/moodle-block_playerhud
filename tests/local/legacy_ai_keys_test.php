@@ -69,40 +69,6 @@ final class legacy_ai_keys_test extends advanced_testcase {
     }
 
     /**
-     * The legacy keys go, every other setting stays, and instances without a key are not written.
-     */
-    public function test_strip_all_removes_only_the_legacy_keys(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        $legacy = $this->create_instance(['enable_items' => 1, 'apikey_gemini' => 'g', 'apikey_groq' => 'q']);
-        $onlygroq = $this->create_instance(['apikey_groq' => 'q', 'max_levels' => 20]);
-        $clean = $this->create_instance(['enable_items' => 1]);
-        $otherblock = $this->create_instance(['apikey_gemini' => 'not ours'], 'html');
-
-        $this->assertSame(2, legacy_ai_keys::strip_all());
-
-        $this->assertSame(['enable_items' => 1], $this->config_of($legacy));
-        $this->assertSame(['max_levels' => 20], $this->config_of($onlygroq));
-        $this->assertSame(['enable_items' => 1], $this->config_of($clean));
-        $this->assertEquals(1000, $DB->get_field('block_instances', 'timemodified', ['id' => $clean]));
-        $this->assertSame(['apikey_gemini' => 'not ours'], $this->config_of($otherblock));
-    }
-
-    /**
-     * Running it again changes nothing.
-     */
-    public function test_strip_all_is_idempotent(): void {
-        $this->resetAfterTest();
-
-        $legacy = $this->create_instance(['enable_items' => 1, 'apikey_gemini' => 'g']);
-        legacy_ai_keys::strip_all();
-
-        $this->assertSame(0, legacy_ai_keys::strip_all());
-        $this->assertSame(['enable_items' => 1], $this->config_of($legacy));
-    }
-
-    /**
      * One instance can be cleaned on its own, leaving the others; an instance with empty configdata
      * is skipped.
      */

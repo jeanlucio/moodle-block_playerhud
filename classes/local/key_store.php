@@ -21,7 +21,8 @@ namespace block_playerhud\local;
  *
  * Every key goes through here: the teachers' personal keys (user preferences) and the site keys (plugin
  * settings). They are stored sealed by secret, and a key still in plain text is sealed in place the first
- * time it is read by a process that can do it. The personal endpoint and model, and the site endpoint and
+ * time it is read by a process that can do it. The upgrade sealed the keys already stored with a frozen copy
+ * of the same rule (db/upgrade.php). The personal endpoint and model, and the site endpoint and
  * model, are not secrets and stay in plain text.
  *
  * @package    block_playerhud
@@ -136,56 +137,6 @@ class key_store {
         // A value that is not a valid key (one set with admin/cli/cfg.php, say) never reaches a request.
         $key = secret::open($stored);
         return $key === '' || self::is_valid_key($key) ? $key : '';
-    }
-
-    /**
-     * Seals every key still stored in plain text: the site keys and every teacher's personal keys.
-     *
-     * Never destructive: a value is only replaced once secret::seal() has checked that it decrypts back to
-     * the original, and nothing is written when this process cannot encrypt (a command line on a site with
-     * no encryption key yet).
-     *
-     * @return int How many values were sealed.
-     */
-    public static function migrate_legacy(): int {
-        global $DB;
-
-        $count = 0;
-        if (!secret::can_encrypt()) {
-            return $count;
-        }
-
-        foreach (self::SITE as $setting) {
-            $stored = (string) get_config('block_playerhud', $setting);
-            if (secret::is_plain($stored)) {
-                $sealed = secret::seal($stored);
-                if ($sealed !== $stored) {
-                    set_config($setting, $sealed, 'block_playerhud');
-                    $count++;
-                }
-            }
-        }
-
-        [$insql, $params] = $DB->get_in_or_equal(array_values(personal_keys::KEYS), SQL_PARAMS_NAMED);
-        $params['marker'] = $DB->sql_like_escape(secret::MARKER) . '%';
-        $rows = $DB->get_records_select(
-            'user_preferences',
-            "name $insql AND value <> '' AND " . $DB->sql_like('value', ':marker', true, true, true),
-            $params,
-            '',
-            'id, userid, name, value'
-        );
-        // One write per value: each needs its own ciphertext, and set_user_preference() also tells the
-        // user's sessions that their preferences changed.
-        foreach ($rows as $row) {
-            $sealed = secret::seal((string) $row->value);
-            if ($sealed !== $row->value) {
-                set_user_preference($row->name, $sealed, (int) $row->userid);
-                $count++;
-            }
-        }
-
-        return $count;
     }
 
     /**

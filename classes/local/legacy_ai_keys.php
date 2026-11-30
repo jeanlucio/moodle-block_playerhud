@@ -21,9 +21,10 @@ namespace block_playerhud\local;
  *
  * Versions 1.0.0 to 1.1.1 saved apikey_gemini and apikey_groq in each block instance's configdata.
  * Since 1.1.2 the keys live in user preferences and nothing reads these fields, but they stayed in
- * the database in plain text and travelled in every course backup and duplication. The upgrade
- * clears them from the instances of the site, and the restore from instances coming from an old
- * backup. The values are not moved anywhere: there is no telling whose key it was.
+ * the database in plain text and travelled in every course backup and duplication. The restore clears
+ * them from instances coming from an old backup; the upgrade cleared the site's own instances with a
+ * frozen copy of this logic (db/upgrade.php). The values are not moved anywhere: there is no telling
+ * whose key it was.
  *
  * @package    block_playerhud
  * @copyright  2026 Jean Lúcio
@@ -36,19 +37,6 @@ class legacy_ai_keys {
      * @var string[]
      */
     public const FIELDS = ['apikey_gemini', 'apikey_groq'];
-
-    /**
-     * Clears the legacy keys from every PlayerHUD instance of the site.
-     *
-     * @return int The number of instances that held a legacy key.
-     */
-    public static function strip_all(): int {
-        global $DB;
-
-        $instances = $DB->get_records('block_instances', ['blockname' => 'playerhud'], '', 'id, configdata');
-
-        return self::strip_records($instances);
-    }
 
     /**
      * Clears the legacy keys from one block instance.
