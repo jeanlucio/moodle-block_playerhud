@@ -17,7 +17,7 @@
   on a site that has no encryption key yet, nothing is changed then, and each key is encrypted the first time
   a page of the site uses it. The command line never creates the encryption key itself.
 * A course backup that includes users carries the teachers' keys **encrypted**. Restored on another site, they
-  cannot be read there: the teacher sees "saved, but cannot be read — save it again".
+  cannot be read there: the teacher sees "saved, but cannot be used — save it again".
 * **Moving or restoring the whole site:** take the site encryption key along — `secret/key` in the data
   directory, or `$CFG->secretdataroot` if set. Copying the whole data directory already does it. Without it the
   stored keys cannot be read and have to be saved again; nothing else breaks.

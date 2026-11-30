@@ -311,4 +311,22 @@ final class tab_config_test extends advanced_testcase {
             html_entity_decode($html, ENT_QUOTES)
         );
     }
+
+    /**
+     * A key that is saved but cannot be used shows the warning, not "Saved", and can be removed.
+     */
+    public function test_an_unusable_key_shows_the_warning(): void {
+        global $USER, $OUTPUT;
+
+        set_user_preference('block_playerhud_groq_key', 'gsk-ação', $USER->id);
+
+        $data = (new tab_config($this->instanceid, $this->course->id))
+            ->export_for_template($this->createMock(\renderer_base::class));
+        $html = $OUTPUT->render_from_template('block_playerhud/tab_config', $data);
+
+        $this->assertTrue($data['groq_unreadable']);
+        $this->assertFalse($data['groq_set']);
+        $this->assertStringContainsString(get_string('api_key_unreadable', 'block_playerhud'), $html);
+        $this->assertStringContainsString('name="remove_groq"', $html);
+    }
 }

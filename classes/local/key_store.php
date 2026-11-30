@@ -90,6 +90,10 @@ class key_store {
     /**
      * Says how a teacher's personal key is stored, without changing anything.
      *
+     * A stored value that opens but is not a valid key (set by another route than the form) is reported as
+     * unreadable too: get_personal() never uses it, so showing it as saved would hide why AI does not work, and the
+     * teacher can remove it or save it again.
+     *
      * @param string $provider One of the keys of personal_keys::KEYS.
      * @param int|null $userid The user; the current one when null.
      * @return string One of the secret::STATE_* constants.
@@ -98,7 +102,14 @@ class key_store {
         global $USER;
 
         $userid = $userid ?? (int) $USER->id;
-        return secret::state((string) get_user_preferences(personal_keys::KEYS[$provider], '', $userid));
+        $stored = (string) get_user_preferences(personal_keys::KEYS[$provider], '', $userid);
+        $state = secret::state($stored);
+        $usable = $state === secret::STATE_SEALED || $state === secret::STATE_PLAIN;
+        if ($usable && !self::is_valid_key(secret::open($stored))) {
+            return secret::STATE_UNREADABLE;
+        }
+
+        return $state;
     }
 
     /**

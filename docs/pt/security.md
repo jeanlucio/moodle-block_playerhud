@@ -20,7 +20,7 @@
   criptografada na primeira vez que uma página do site a usa. A linha de comando nunca cria a chave de
   criptografia.
 * Um backup de curso que inclui usuários leva as chaves dos professores **criptografadas**. Restauradas em outro
-  site, elas não podem ser lidas lá: o professor vê "Salva, mas ilegível — salve de novo".
+  site, elas não podem ser lidas lá: o professor vê "Salva, mas não pode ser usada — salve de novo".
 * **Ao mover ou restaurar o site inteiro**, leve junto a chave de criptografia do site: `secret/key` no diretório
   de dados, ou `$CFG->secretdataroot`, se definido. Copiar o diretório de dados inteiro já faz isso. Sem ela, as
   chaves guardadas não podem ser lidas e precisam ser salvas de novo; nada mais quebra.

@@ -198,4 +198,19 @@ final class key_store_test extends advanced_testcase {
         $this->assertSame('', key_store::get_personal('groq', (int) $user->id));
         $this->assertSame('', key_store::get_site('gemini'));
     }
+
+    /**
+     * A stored value that is not a valid key is reported as unreadable, not saved, whether it is in plain text or
+     * sealed, since it is never used.
+     */
+    public function test_an_invalid_stored_key_is_reported_as_unreadable(): void {
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('block_playerhud_groq_key', 'gsk-ação', $user->id);
+        set_user_preference('block_playerhud_gemini_key', secret::seal('has a space'), $user->id);
+        key_store::save_personal('openai', 'sk-valid', (int) $user->id);
+
+        $this->assertSame(secret::STATE_UNREADABLE, key_store::personal_state('groq', (int) $user->id));
+        $this->assertSame(secret::STATE_UNREADABLE, key_store::personal_state('gemini', (int) $user->id));
+        $this->assertSame(secret::STATE_SEALED, key_store::personal_state('openai', (int) $user->id));
+    }
 }
