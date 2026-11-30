@@ -220,10 +220,7 @@ final class aikeys_test extends advanced_testcase {
      * @param string $expected The lang key of the refusal, or '' when accepted.
      */
     public function test_endpoint_problem(string $typed, string $expected): void {
-        $this->resetAfterTest();
-        $instance = $this->make_instance();
-
-        $this->assertSame($expected, aikeys::endpoint_problem($typed, (int) $instance->id));
+        $this->assertSame($expected, aikeys::endpoint_problem($typed));
     }
 
     /**

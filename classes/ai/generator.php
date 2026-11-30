@@ -26,6 +26,8 @@ namespace block_playerhud\ai;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class generator {
+    use endpoint_rules;
+
     /** @var string System role instruction for item generation. */
     private const PROMPT_ROLE_ITEM = 'Act as a creative item designer for an educational game,'
         . ' matching whatever narrative tone is requested.';
@@ -661,75 +663,6 @@ class generator {
             $url = rtrim($url, '/') . '/chat/completions';
         }
         return $url;
-    }
-
-    /**
-     * Tells whether a URL may be saved as a personal OpenAI-compatible endpoint.
-     *
-     * The same check that every request applies, so an endpoint a request would refuse (plain http,
-     * localhost, a private network, a host that does not resolve) is refused when it is typed instead
-     * of being saved and then ignored without a word.
-     *
-     * @param string $url The endpoint as it would be stored.
-     * @return bool True when requests may be sent to it.
-     */
-    public function is_endpoint_allowed(string $url): bool {
-        return $this->is_safe_url($url);
-    }
-
-    /**
-     * Returns true only if the URL is safe to use as an external AI endpoint.
-     *
-     * Enforces HTTPS and blocks loopback, link-local, and RFC-1918 private addresses
-     * to prevent Server-Side Request Forgery (SSRF) via teacher-configured endpoints.
-     *
-     * @param string $url The URL to validate.
-     * @return bool True if safe; false otherwise.
-     */
-    private function is_safe_url(string $url): bool {
-        $parsed = parse_url($url);
-        if (!$parsed || ($parsed['scheme'] ?? '') !== 'https') {
-            return false;
-        }
-        // An IPv6 literal comes out of parse_url() wrapped in brackets, which filter_var() rejects.
-        $host = trim($parsed['host'] ?? '', '[]');
-        if (empty($host)) {
-            return false;
-        }
-        if (in_array(strtolower($host), ['localhost', '127.0.0.1', '::1'], true)) {
-            return false;
-        }
-        $ip = filter_var($host, FILTER_VALIDATE_IP);
-        if ($ip !== false) {
-            // Block private and reserved IP ranges (RFC-1918, loopback, link-local, etc.).
-            $ispublic = filter_var(
-                $ip,
-                FILTER_VALIDATE_IP,
-                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-            );
-            if ($ispublic === false || $this->is_special_purpose_ip($ip)) {
-                return false;
-            }
-        } else {
-            // Hostname: resolve all A/AAAA records and re-apply the private/reserved check
-            // to prevent DNS rebinding attacks where a public domain resolves to an internal IP.
-            $resolvedips = $this->resolve_host_ips($host);
-            if (empty($resolvedips)) {
-                // Fail closed: a host that does not resolve to any A/AAAA record must never be
-                // treated as safe. Without this, a non-canonical IP-literal string that
-                // filter_var() rejects but curl's own resolver still accepts as an address (e.g.
-                // '127.000.000.1', rejected here for its leading zeros yet connected to
-                // 127.0.0.1 by curl) falls through both loops below and reaches the 'return
-                // true' at the end of this method untested.
-                return false;
-            }
-            foreach ($resolvedips as $resolvedip) {
-                if (!$this->is_public_ip($resolvedip)) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     /**
@@ -1407,42 +1340,6 @@ class generator {
     }
 
     /**
-     * Resolves a host name to every A and AAAA address it currently has.
-     *
-     * @param string $host The host name.
-     * @return string[] Addresses; empty when the name does not resolve.
-     */
-    protected function resolve_host_ips(string $host): array {
-        $ips = [];
-        foreach ([DNS_A => 'ip', DNS_AAAA => 'ipv6'] as $type => $field) {
-            $records = dns_get_record($host, $type);
-            foreach (is_array($records) ? $records : [] as $record) {
-                if (!empty($record[$field])) {
-                    $ips[] = $record[$field];
-                }
-            }
-        }
-
-        return $ips;
-    }
-
-    /**
-     * Tells whether an address is on the public internet.
-     *
-     * @param string $ip A valid IPv4 or IPv6 address.
-     * @return bool False for private, reserved and special-purpose addresses.
-     */
-    private function is_public_ip(string $ip): bool {
-        $ispublic = filter_var(
-            $ip,
-            FILTER_VALIDATE_IP,
-            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-        );
-
-        return $ispublic !== false && !$this->is_special_purpose_ip($ip);
-    }
-
-    /**
      * Builds the CURLOPT_RESOLVE entry that pins a host to the public addresses it has right now.
      *
      * is_safe_url() resolves the name once to judge it, and curl would resolve it again to
@@ -1469,36 +1366,6 @@ class generator {
         $port = (int) ($parts['port'] ?? 443);
 
         return [$host . ':' . $port . ':' . implode(',', $public)];
-    }
-
-    /**
-     * Tells whether an IP address belongs to a range that is not the public internet but that
-     * FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE does not always cover, depending on
-     * the PHP version: carrier-grade NAT, benchmarking and documentation networks, the deprecated
-     * site-local IPv6 range, and IPv6 addresses that embed an IPv4 one (IPv4-compatible ::/96,
-     * IPv4-mapped, NAT64 and 6to4). PHP lets ::7f00:1 (::127.0.0.1) and ::a9fe:a9fe
-     * (::169.254.169.254) through, and a host whose AAAA record answers one of them would otherwise
-     * be pinned and contacted at the internal address.
-     *
-     * @param string $ip A valid IPv4 or IPv6 address.
-     * @return bool True when the address is in one of those ranges.
-     */
-    private function is_special_purpose_ip(string $ip): bool {
-        $ranges = [
-            '100.64.0.0/10',
-            '192.0.0.0/24',
-            '192.0.2.0/24',
-            '198.18.0.0/15',
-            '198.51.100.0/24',
-            '203.0.113.0/24',
-            '::/96',
-            '::ffff:0:0/96',
-            '64:ff9b::/96',
-            '2002::/16',
-            'fec0::/10',
-        ];
-
-        return address_in_subnet($ip, implode(',', $ranges));
     }
 
     /**

@@ -543,7 +543,7 @@ if ($action === 'save_keys' && confirm_sesskey()) {
     }
 
     $typedurl = optional_param('openai_url', '', PARAM_RAW_TRIMMED);
-    $problem = \block_playerhud\controller\aikeys::endpoint_problem($typedurl, $instanceid);
+    $problem = \block_playerhud\controller\aikeys::endpoint_problem($typedurl);
     if ($problem !== '') {
         // Nothing is saved: neither the other keys nor the endpoint that was already stored.
         redirect(

@@ -100,12 +100,10 @@ if ($ADMIN->fulltree) {
     ));
 
     // Custom AI Base URL.
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \block_playerhud\admin\setting_endpoint(
         'block_playerhud/openai_baseurl',
         get_string('openai_baseurl', 'block_playerhud'),
-        get_string('openai_baseurl_desc', 'block_playerhud'),
-        '',
-        PARAM_URL
+        get_string('openai_baseurl_desc', 'block_playerhud')
     ));
 
     // Custom AI Model.
