@@ -1573,4 +1573,52 @@ final class generator_test extends external_base_testcase {
         $this->assertSame('', $gemini);
         $this->assertSame('site-groq', $groq);
     }
+
+    /**
+     * A class description the AI sends as a list is not saved as the word Array.
+     */
+    public function test_generate_class_ignores_a_description_that_is_not_text(): void {
+        global $DB;
+
+        $json = '{"name":"Guerreiro","description":["forte","corajoso"],"hp":90,"emoji":"⚔️"}';
+        $this->make_generator_answering($json)->generate_class('history');
+
+        $class = $DB->get_record('block_playerhud_classes', ['blockinstanceid' => $this->instanceid], '*', MUST_EXIST);
+        $this->assertSame('', $class->description);
+    }
+
+    /**
+     * Scene content and choice text the AI sends as an object or a list do not reach the story: such a scene is
+     * left out, such a choice is ignored, and the intro is not saved as the word Array.
+     */
+    public function test_generate_story_ignores_scene_and_choice_text_that_is_not_text(): void {
+        global $DB;
+
+        $json = json_encode([
+            'title' => 'The Cave',
+            'intro' => ['not', 'text'],
+            'nodes' => [
+                ['index' => 0, 'is_start' => true, 'content' => 'You enter the cave.', 'choices' => [
+                    ['text' => ['Go on'], 'target_index' => 1],
+                    ['text' => 'Go back', 'target_index' => 1],
+                ]],
+                ['index' => 1, 'content' => 'The end.', 'choices' => []],
+                ['index' => 2, 'content' => ['text' => 'Hidden'], 'choices' => []],
+            ],
+        ]);
+        $this->make_generator_answering($json)->generate_story('caves');
+
+        $chapter = $DB->get_record('block_playerhud_chapters', ['blockinstanceid' => $this->instanceid], '*', MUST_EXIST);
+        $this->assertSame('', $chapter->intro_text);
+        $contents = $DB->get_fieldset_select('block_playerhud_story_nodes', 'content', 'chapterid = ?', [$chapter->id]);
+        $this->assertCount(2, $contents);
+        $this->assertNotContains('Array', array_map('strip_tags', $contents));
+        $texts = $DB->get_fieldset_sql(
+            "SELECT c.text FROM {block_playerhud_choices} c
+               JOIN {block_playerhud_story_nodes} n ON n.id = c.nodeid
+              WHERE n.chapterid = ?",
+            [$chapter->id]
+        );
+        $this->assertSame(['Go back'], array_values($texts));
+    }
 }

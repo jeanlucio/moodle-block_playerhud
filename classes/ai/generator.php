@@ -1238,7 +1238,9 @@ class generator {
         $class = new \stdClass();
         $class->blockinstanceid = $this->instanceid;
         $class->name            = \core_text::substr(clean_param($this->scalar_text($aidata['name']), PARAM_TEXT), 0, 100);
-        $class->description     = \block_playerhud\utils::sanitize_rich_description((string) ($aidata['description'] ?? ''));
+        $class->description     = \block_playerhud\utils::sanitize_rich_description(
+            $this->scalar_text($aidata['description'] ?? '')
+        );
         $class->base_hp         = isset($aidata['hp']) ? max(1, (int)$aidata['hp']) : 100;
         $class->timecreated     = time();
         $class->timemodified    = time();
@@ -1287,7 +1289,7 @@ class generator {
         // Keep only scenes with text; a scene without it would be an empty page for students.
         $scenes = array_values(array_filter(
             $aidata['nodes'],
-            static fn($scene) => is_array($scene) && trim((string) ($scene['content'] ?? '')) !== ''
+            fn($scene) => is_array($scene) && trim($this->scalar_text($scene['content'] ?? '')) !== ''
         ));
         if (empty($scenes)) {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
@@ -1316,7 +1318,7 @@ class generator {
         $chapter->blockinstanceid = $this->instanceid;
         $title                    = $this->without_chapter_number(clean_param($aidata['title'], PARAM_TEXT));
         $chapter->title           = \core_text::substr($title, 0, 255);
-        $chapter->intro_text      = clean_param((string) ($aidata['intro'] ?? ''), PARAM_TEXT);
+        $chapter->intro_text      = clean_param($this->scalar_text($aidata['intro'] ?? ''), PARAM_TEXT);
         $chapter->unlock_date     = 0;
         $chapter->required_level  = 0;
         $chapter->sortorder       = $DB->count_records(
@@ -1336,7 +1338,7 @@ class generator {
             // The content field mirrors scenes::handle_edit_form()'s own treatment of the same
             // field (controller/scenes.php), which keeps rich formatting rather than stripping
             // to plain text — the AI-authored path must not be more restrictive than the manual one.
-            $node->content  = \block_playerhud\utils::sanitize_rich_description((string) $nodedata['content']);
+            $node->content  = \block_playerhud\utils::sanitize_rich_description($this->scalar_text($nodedata['content']));
             $node->is_start = !empty($nodedata['is_start']) ? 1 : 0;
             $node->timecreated  = $now;
             $node->timemodified = $now;
@@ -1357,7 +1359,7 @@ class generator {
             }
 
             foreach ($nodedata['choices'] as $choicedata) {
-                if (!is_array($choicedata) || trim((string) ($choicedata['text'] ?? '')) === '') {
+                if (!is_array($choicedata) || trim($this->scalar_text($choicedata['text'] ?? '')) === '') {
                     continue;
                 }
                 $nextnodeid = $idxmap[(int)($choicedata['target_index'] ?? -1)] ?? 0;
