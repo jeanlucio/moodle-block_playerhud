@@ -1,4 +1,4 @@
-# 🔐 Security & Compliance
+# 🔐 Security & Privacy
 
 * Capability-based access control
 * Server-side validation of recharge time and limits
@@ -6,6 +6,40 @@
 * Moodle External API compliant
 * Privacy-aware ranking participation
 * Usage & Diagnostics page: aggregate figures only, counted on the site — nothing is sent outside it. A cleanup first saves a JSON copy of the deleted rows, which contains personal data (user IDs and XP), in `moodledata/block_playerhud/orphan_backups/`; it is deleted automatically after 30 days, earlier if an administrator deletes it from the page, and when the plugin is uninstalled
+
+### 🔑 Where the AI keys are stored
+
+* **Personal keys** (each teacher's own) are kept in that teacher's user preferences; **site keys** in the
+  plugin settings. Both are stored **encrypted with the site encryption key** (Moodle's `\core\encryption`).
+* A saved key is never shown again: the teacher's form only says whether one is saved, and the site settings
+  show "set and encrypted" with an edit button. A site key can no longer be revealed on screen.
+* Upgrading from an older version encrypts the keys already stored. If the upgrade runs from the command line
+  on a site that has no encryption key yet, nothing is changed then, and each key is encrypted the first time
+  a page of the site uses it. The command line never creates the encryption key itself.
+* A course backup that includes users carries the teachers' keys **encrypted**. Restored on another site, they
+  cannot be read there: the teacher sees "saved, but cannot be read — save it again".
+* **Moving or restoring the whole site:** take the site encryption key along — `secret/key` in the data
+  directory, or `$CFG->secretdataroot` if set. Copying the whole data directory already does it. Without it the
+  stored keys cannot be read and have to be saved again; nothing else breaks.
+* The privacy export says that a personal key is stored, never the key itself.
+
+### 🛠️ Administrator controls
+
+* **Allow personal AI keys** (on by default) and the capability `block/playerhud:usepersonalkey` (editing
+  teachers and managers) decide whether keys saved in the PlayerHUD are used. The capability can be refused
+  per role, per course or per block. Keys saved in the AI Hub follow the hub's own settings.
+* **Saved personal AI keys** (linked from that setting): counts the saved keys per provider and deletes them
+  all after a confirmation. It shows no teacher and no key, and the deletion is recorded in the site log.
+* **AI log retention** (365 days by default, 0 keeps everything): a scheduled task deletes older entries.
+* **Site administration → Reports → Security checks** shows how many keys are still unencrypted or cannot be
+  read.
+
+### 🧾 What is recorded
+
+* **AI log** (`block_playerhud_ai_logs`): what was generated, by whom and with which provider, for the AI
+  report and the diagnostics page. Kept for the retention set above.
+* **Failed AI requests** go to Moodle's standard log: the provider, the key tier, how long it took and the
+  provider's own error message. Never the prompt or the key. Kept as long as the site's log settings say.
 
 ## 🔎 Third-party Service Disclosure
 
@@ -86,6 +120,17 @@ The plugin:
 - Only stores the game objects created inside Moodle (items, quests, chapters)
 
 No external communication occurs unless an AI feature is explicitly used.
+
+**No student data is added to a prompt.** What reaches the provider is the teacher's own text and the course's
+game content (course name, items, quests). An automated test builds every prompt the plugin can send, in a
+course whose students have names, e-mail, XP and items, and fails if any of it appears. What a teacher types is
+sent as typed, so personal data about students should not be pasted into a prompt.
+
+The provider may be outside your country, and some providers may use the content they receive to improve their
+services, especially on free plans: check the chosen provider's terms of use and privacy policy.
+
+**Compliance with data-protection laws such as LGPD or GDPR is the responsibility of the institution that runs
+the site.** PlayerHUD provides the controls described on this page.
 
 ### Demo Credentials
 

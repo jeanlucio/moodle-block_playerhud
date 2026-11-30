@@ -43,7 +43,7 @@ prompts when a feature is explicitly used.
   PlayerHUD; every AI feature is entirely opt-in.
 
 Full disclosure:
-[Security & Compliance](https://jeanlucio.github.io/moodle-block_playerhud/#security).
+[Security & Privacy](https://jeanlucio.github.io/moodle-block_playerhud/#security).
 
 ### 📦 Requirements
 
@@ -126,7 +126,7 @@ usado explicitamente.
   usar o PlayerHUD; todo recurso de IA é totalmente opcional.
 
 Divulgação completa:
-[Segurança e Conformidade](https://jeanlucio.github.io/moodle-block_playerhud/pt.html#security).
+[Segurança e Privacidade](https://jeanlucio.github.io/moodle-block_playerhud/pt.html#security).
 
 ### 📦 Requisitos
 

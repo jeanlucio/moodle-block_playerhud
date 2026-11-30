@@ -1,4 +1,4 @@
-# 🔐 Segurança e Conformidade
+# 🔐 Segurança e Privacidade
 
 - Controle de acesso baseado em capabilities
 - Validação no servidor do tempo de recarga e limites
@@ -6,6 +6,46 @@
 - Compatível com a API externa do Moodle
 - Participação no ranking com controle de privacidade
 - Página de Uso e Diagnóstico: só números agregados, contados no próprio site — nada é enviado para fora dele. A limpeza salva antes uma cópia JSON dos registros apagados, que contém dados pessoais (identificadores de usuários e XP), em `moodledata/block_playerhud/orphan_backups/`; ela é apagada automaticamente após 30 dias, antes se um administrador a apagar pela página, e quando o plugin é desinstalado
+
+### 🔑 Onde as chaves de IA ficam
+
+* As **chaves pessoais** (de cada professor) ficam nas preferências desse professor; as **chaves do site**, nas
+  configurações do plugin. As duas são guardadas **criptografadas com a chave de criptografia do site**
+  (`\core\encryption` do Moodle).
+* Uma chave salva nunca é exibida de novo: o formulário do professor só diz se há uma salva, e as configurações
+  do site mostram "(Definido e criptografado)" com um botão de editar. A chave do site não pode mais ser revelada
+  na tela.
+* A atualização a partir de uma versão anterior criptografa as chaves já guardadas. Se o upgrade rodar pela linha
+  de comando num site que ainda não tem chave de criptografia, nada muda nesse momento, e cada chave é
+  criptografada na primeira vez que uma página do site a usa. A linha de comando nunca cria a chave de
+  criptografia.
+* Um backup de curso que inclui usuários leva as chaves dos professores **criptografadas**. Restauradas em outro
+  site, elas não podem ser lidas lá: o professor vê "Salva, mas ilegível — salve de novo".
+* **Ao mover ou restaurar o site inteiro**, leve junto a chave de criptografia do site: `secret/key` no diretório
+  de dados, ou `$CFG->secretdataroot`, se definido. Copiar o diretório de dados inteiro já faz isso. Sem ela, as
+  chaves guardadas não podem ser lidas e precisam ser salvas de novo; nada mais quebra.
+* A exportação de dados do titular diz que há uma chave pessoal armazenada, nunca a chave em si.
+
+### 🛠️ Controles do administrador
+
+* **Permitir chaves de IA pessoais** (ligado por padrão) e a ação autorizada `block/playerhud:usepersonalkey`
+  (professores com permissão de edição e gerentes) decidem se as chaves salvas no PlayerHUD são usadas. A ação
+  autorizada pode ser recusada por papel, por curso ou por bloco. As chaves salvas na Central de IA seguem as
+  configurações da própria Central.
+* **Chaves de IA pessoais salvas** (link nessa configuração): conta as chaves salvas por provedor e apaga todas
+  depois de uma confirmação. Não mostra professor nem chave, e a exclusão fica registrada no log do site.
+* **Retenção do log de IA** (365 dias por padrão; 0 mantém tudo): uma tarefa agendada apaga as entradas mais
+  antigas.
+* **Administração do site → Relatórios → Verificações de segurança** mostra quantas chaves ainda não estão
+  criptografadas ou não podem ser lidas.
+
+### 🧾 O que fica registrado
+
+* **Log de IA** (`block_playerhud_ai_logs`): o que foi gerado, por quem e com qual provedor, para o relatório de
+  IA e a página de diagnóstico. Fica guardado pelo prazo de retenção acima.
+* **Pedidos de IA que falham** vão para o log padrão do Moodle: o provedor, o nível da chave, quanto tempo levou
+  e a mensagem de erro do próprio provedor. Nunca o prompt nem a chave. Ficam guardados pelo prazo definido nas
+  configurações de log do site.
 
 ## 🔎 Divulgação de Serviço de Terceiros
 
@@ -77,6 +117,19 @@ O plugin:
 - Apenas salva os objetos do jogo criados dentro do Moodle (itens, missões, capítulos)
 
 Nenhuma comunicação externa ocorre sem ativação explícita de um recurso de IA.
+
+**Nenhum dado de estudante é acrescentado a um prompt.** O que chega ao provedor é o texto do próprio professor e
+o conteúdo de jogo do curso (nome do curso, itens, missões). Um teste automatizado monta todos os prompts que o
+plugin pode enviar, num curso cujos estudantes têm nome, e-mail, XP e itens, e falha se algum desses dados
+aparecer. O que o professor digita é enviado como foi digitado, então dados pessoais de estudantes não devem ser
+colados num prompt.
+
+O provedor pode estar fora do Brasil, e alguns provedores podem usar o conteúdo recebido para melhorar seus
+serviços, especialmente em planos gratuitos: consulte os termos de uso e a política de privacidade do provedor
+escolhido.
+
+**A conformidade com leis de proteção de dados, como a LGPD ou o GDPR, é responsabilidade da instituição que opera
+o site.** O PlayerHUD oferece os controles descritos nesta página.
 
 ### Credenciais de Demonstração
 
