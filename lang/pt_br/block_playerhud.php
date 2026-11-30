@@ -89,6 +89,7 @@ $string['all_drops_more'] = 'Mais opções de drops';
 $string['all_drops_title'] = 'Todos os Drops';
 $string['api_admin_settings_desc'] = 'Configure as chaves de IA da instituição. Essas chaves são compartilhadas por todos os professores que não configuraram a própria. O sistema tenta os provedores na ordem de prioridade: 1° Gemini → 2° Groq → 3° Provedor Personalizado. Os professores podem substituir esses padrões com suas próprias chaves pessoais. As chaves ficam armazenadas criptografadas com a chave de criptografia do site. Os prompts vão para o provedor da chave usada, que pode estar fora do país, e alguns provedores podem usar o que recebem para melhorar seus serviços, especialmente em planos gratuitos: consulte os termos de cada provedor.';
 $string['api_admin_settings_title'] = 'Chaves de IA da Instituição';
+$string['api_key_invalid'] = 'Uma chave de API só pode ter letras, números e símbolos, sem espaços nem quebras de linha, e no máximo {$a} caracteres. Nada foi salvo.';
 $string['api_key_not_set'] = 'Sem chave';
 $string['api_key_placeholder'] = 'Deixe vazio para usar a da instituição';
 $string['api_key_remove'] = 'Remover a chave salva';

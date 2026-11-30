@@ -48,6 +48,9 @@ class setting_secret extends \admin_setting_encryptedpassword {
      */
     public function write_setting($data) {
         $data = trim((string) $data);
+        if ($data !== '' && !\block_playerhud\local\key_store::is_valid_key($data)) {
+            return get_string('api_key_invalid', 'block_playerhud', \block_playerhud\local\key_store::MAX_KEY_LENGTH);
+        }
         $savedata = $data === '' ? '' : secret::seal($data);
 
         return $this->config_write($this->name, $savedata) ? '' : get_string('errorsetting', 'admin');

@@ -96,4 +96,18 @@ final class setting_secret_test extends advanced_testcase {
             $this->assertStringNotContainsString('key', (string) $log->value . (string) $log->oldvalue);
         }
     }
+
+    /**
+     * A value that is not a valid key is refused with a message, and the saved key stays as it was.
+     */
+    public function test_invalid_key_is_refused(): void {
+        $this->setting()->write_setting('site-gemini');
+        $before = get_config('block_playerhud', 'apikey_gemini');
+
+        $error = $this->setting()->write_setting("bad key\r\nX-Injected: 1");
+
+        $expected = get_string('api_key_invalid', 'block_playerhud', \block_playerhud\local\key_store::MAX_KEY_LENGTH);
+        $this->assertSame($expected, $error);
+        $this->assertSame($before, get_config('block_playerhud', 'apikey_gemini'));
+    }
 }

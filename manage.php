@@ -528,6 +528,20 @@ if ($action === 'save_keys' && confirm_sesskey()) {
             \core\output\notification::NOTIFY_ERROR
         );
     }
+    // Every typed key is checked before anything is written, so a refused one leaves the saved keys as they were.
+    foreach (['gemini', 'groq', 'openai'] as $provider) {
+        $typed = optional_param($provider . '_key', '', PARAM_TEXT);
+        $removing = optional_param('remove_' . $provider, 0, PARAM_BOOL);
+        if ($typed !== '' && !$removing && !\block_playerhud\local\key_store::is_valid_key(trim($typed))) {
+            redirect(
+                new moodle_url($baseurl, ['tab' => 'config']),
+                get_string('api_key_invalid', 'block_playerhud', \block_playerhud\local\key_store::MAX_KEY_LENGTH),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
+        }
+    }
+
     $typedurl = optional_param('openai_url', '', PARAM_RAW_TRIMMED);
     $problem = \block_playerhud\controller\aikeys::endpoint_problem($typedurl, $instanceid);
     if ($problem !== '') {

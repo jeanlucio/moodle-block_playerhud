@@ -192,4 +192,55 @@ final class key_store_test extends advanced_testcase {
             key_store::storage_report()
         );
     }
+
+    /**
+     * Only visible ASCII characters, up to the length a sealed value still fits in, make a key.
+     *
+     * @dataProvider key_validity_provider
+     * @param string $key The candidate key.
+     * @param bool $valid Whether it is accepted.
+     */
+    public function test_is_valid_key(string $key, bool $valid): void {
+        $this->assertSame($valid, key_store::is_valid_key($key));
+    }
+
+    /**
+     * Candidate keys and whether each one is accepted.
+     *
+     * @return array
+     */
+    public static function key_validity_provider(): array {
+        return [
+            'a real-looking key' => ['gsk_Ab12-cd.34', true],
+            'the longest accepted' => [str_repeat('a', key_store::MAX_KEY_LENGTH), true],
+            'one character too long' => [str_repeat('a', key_store::MAX_KEY_LENGTH + 1), false],
+            'empty' => ['', false],
+            'a space inside' => ['gsk abc', false],
+            'a line break' => ["gsk-abc\r\nX-Injected: 1", false],
+            'a non-ASCII letter' => ['gsk-ação', false],
+        ];
+    }
+
+    /**
+     * The longest accepted key still fits in the preference column once sealed.
+     */
+    public function test_the_longest_key_fits_once_sealed(): void {
+        $user = $this->getDataGenerator()->create_user();
+
+        key_store::save_personal('openai', str_repeat('k', key_store::MAX_KEY_LENGTH), (int) $user->id);
+
+        $this->assertSame(str_repeat('k', key_store::MAX_KEY_LENGTH), key_store::get_personal('openai', (int) $user->id));
+    }
+
+    /**
+     * A stored value that is not a valid key, set by another route than the form, never reaches a request.
+     */
+    public function test_an_invalid_stored_key_is_not_used(): void {
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('block_playerhud_groq_key', "gsk-abc\r\nX-Injected: 1", $user->id);
+        set_config('apikey_gemini', 'has a space', 'block_playerhud');
+
+        $this->assertSame('', key_store::get_personal('groq', (int) $user->id));
+        $this->assertSame('', key_store::get_site('gemini'));
+    }
 }

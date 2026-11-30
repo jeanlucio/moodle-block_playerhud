@@ -89,6 +89,7 @@ $string['all_drops_more'] = 'More drop options';
 $string['all_drops_title'] = 'All Drops';
 $string['api_admin_settings_desc'] = 'Configure the institution-wide AI keys. These keys are shared by all teachers who have not configured their own. The system tries providers in priority order: 1st Gemini → 2nd Groq → 3rd Custom Provider. Teachers may override these defaults with their own personal keys. The keys are stored encrypted with the site encryption key. Prompts go to the provider of the key used, which may be outside the country, and some providers may use what they receive to improve their services, especially on free plans: check each provider\'s terms.';
 $string['api_admin_settings_title'] = 'Institution AI Keys';
+$string['api_key_invalid'] = 'An API key can only contain letters, digits and symbols, with no spaces or line breaks, and be at most {$a} characters long. Nothing was saved.';
 $string['api_key_not_set'] = 'No key';
 $string['api_key_placeholder'] = 'Leave empty to use the institution\'s key';
 $string['api_key_remove'] = 'Remove the saved key';
