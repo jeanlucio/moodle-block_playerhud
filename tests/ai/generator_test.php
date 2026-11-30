@@ -39,6 +39,12 @@ use block_playerhud\tests\external\external_base_testcase;
  * @covers     \block_playerhud\ai\generator
  */
 final class generator_test extends external_base_testcase {
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->accept_ai_policy();
+    }
+
     /**
      * Calls the protected save_item() method via reflection.
      *
@@ -575,6 +581,27 @@ final class generator_test extends external_base_testcase {
         $this->assertSame($waits, $generator->waits);
         $this->assertCount($requests, $generator->payloads);
         $this->assertSame($success, $result['success']);
+    }
+
+    /**
+     * No provider is asked for a user who has not accepted the site's AI usage policy.
+     *
+     * Regression test: only the page asked for the policy, so a direct call to a web service reached the provider.
+     */
+    public function test_no_provider_is_asked_before_the_policy_is_accepted(): void {
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('apikey_groq', 'groq-key', 'block_playerhud');
+        $generator = $this->make_generator_with_groq_answers([['success' => true, 'data' => '{}', 'provider' => 'Groq']]);
+        $method = new \ReflectionMethod($generator, 'call_with_fallback');
+        $method->setAccessible(true);
+
+        try {
+            $method->invoke($generator, ['system' => 's', 'user' => 'u'], 'story');
+            $this->fail('A user who has not accepted the policy must be refused.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_aipolicy', $e->errorcode);
+        }
+        $this->assertCount(0, $generator->payloads);
     }
 
     /**

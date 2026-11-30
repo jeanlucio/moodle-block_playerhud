@@ -445,6 +445,7 @@ $string['enabled_help'] = 'If unchecked, this item will not appear in the game, 
 $string['enablepersonalkeys'] = 'Allow personal AI keys';
 $string['enablepersonalkeys_desc'] = 'Teachers may save their own AI provider keys in the PlayerHUD. When this is off, the keys saved in the PlayerHUD are no longer used and teachers can only remove them. Who may use personal keys can also be limited by role with the capability block/playerhud:usepersonalkey. <a href="{$a}">Review or delete the saved personal keys</a>.';
 $string['err_clipboard'] = 'Unable to copy to clipboard. Your browser might block this action.';
+$string['error_aipolicy'] = 'You have not accepted this site\'s AI usage policy yet. Reload the page and accept it to use the AI features.';
 $string['error_collect_lock'] = 'Collection in progress. Please wait a moment and try again.';
 $string['error_connection'] = 'Connection error.';
 $string['error_feature_disabled'] = 'This feature is turned off for this course.';

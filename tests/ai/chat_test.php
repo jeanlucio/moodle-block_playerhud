@@ -36,6 +36,12 @@ use block_playerhud\tests\external\external_base_testcase;
  * @covers     \block_playerhud\ai\chat
  */
 final class chat_test extends external_base_testcase {
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->accept_ai_policy();
+    }
+
     /**
      * The logged teacher message is cut at 255 characters, never in the middle of one. Cutting at
      * 255 bytes split a multibyte character, which PostgreSQL rejects as invalid UTF-8 — after the
@@ -144,6 +150,32 @@ final class chat_test extends external_base_testcase {
         $this->assertCount(1, $events);
         $this->assertSame('chat', $events[0]->other['description']);
         $this->assertSame('Groq', $events[0]->other['provider']);
+    }
+
+    /**
+     * The chat asks no provider for a user who has not accepted the site's AI usage policy.
+     */
+    public function test_chat_asks_no_provider_before_the_policy_is_accepted(): void {
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('apikey_groq', 'groq-key', 'block_playerhud');
+        $chat = new class ($this->instanceid) extends chat {
+            /** @var int Requests sent. */
+            public int $requests = 0;
+
+            #[\Override]
+            protected function call_groq_chat(string $systemprompt, array $messages, string $key): array {
+                $this->requests++;
+                return ['success' => true, 'data' => '{"reply":"ok"}', 'provider' => 'Groq'];
+            }
+        };
+
+        try {
+            $chat->send('system', [['role' => 'user', 'content' => 'hi']]);
+            $this->fail('A user who has not accepted the policy must be refused.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_aipolicy', $e->errorcode);
+        }
+        $this->assertSame(0, $chat->requests);
     }
 
     /**

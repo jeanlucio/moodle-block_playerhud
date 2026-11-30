@@ -53,6 +53,19 @@ abstract class external_base_testcase extends advanced_testcase {
     }
 
     /**
+     * Records that the current user accepted the site's AI usage policy, which every AI request requires.
+     *
+     * @return void
+     */
+    protected function accept_ai_policy(): void {
+        global $USER;
+
+        if (!\block_playerhud\local\ai_policy::agreed((int) $USER->id)) {
+            \core_ai\manager::user_policy_accepted((int) $USER->id, \context_system::instance()->id);
+        }
+    }
+
+    /**
      * Insert a minimal block_instances row for the shared course and return its ID.
      *
      * @param array $config Optional block configuration stored in configdata.

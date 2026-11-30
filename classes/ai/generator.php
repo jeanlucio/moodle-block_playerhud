@@ -16,6 +16,8 @@
 
 namespace block_playerhud\ai;
 
+use block_playerhud\local\ai_policy;
+
 /**
  * AI Content Generator class.
  *
@@ -666,6 +668,21 @@ class generator {
     }
 
     /**
+     * Tells whether a request from this block would reach any AI source.
+     *
+     * The same ladder call_with_fallback() follows: a key of any tier, or core_ai when no tier holds one.
+     *
+     * @return bool
+     */
+    public function has_ai_source(): bool {
+        [$geminikey, $groqkey, $openaikey, $openaiurl] = $this->load_api_keys();
+        if (!empty($geminikey) || !empty($groqkey) || !empty($openaikey)) {
+            return true;
+        }
+        return $this->has_core_ai_provider();
+    }
+
+    /**
      * Returns true when Moodle core_ai has at least one provider configured for text generation
      * and, on Moodle versions that support it, AI tools are not disabled for this block's page.
      *
@@ -776,9 +793,14 @@ class generator {
      * @throws \moodle_exception If all providers fail or no keys are configured.
      */
     protected function call_with_fallback(array $parts, string $description = ''): array {
+        global $USER;
+
         [$geminikey, $groqkey, $openaikey, $openaiurl, $openaimodel, $keysource] = $this->load_api_keys();
 
         $nokeys = empty($geminikey) && empty($groqkey) && empty($openaikey);
+        if (!$nokeys || $this->has_core_ai_provider()) {
+            ai_policy::require_agreed((int) $USER->id);
+        }
         $result = ['success' => false, 'message' => ''];
         $attempts = [];
 

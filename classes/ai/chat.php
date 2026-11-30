@@ -16,6 +16,8 @@
 
 namespace block_playerhud\ai;
 
+use block_playerhud\local\ai_policy;
+
 /**
  * Multi-turn AI chat for the Game Master Assistant tab.
  *
@@ -43,9 +45,14 @@ class chat extends generator {
      * @throws \moodle_exception If no key is available or all providers fail.
      */
     public function send(string $systemprompt, array $messages): array {
+        global $USER;
+
         [$geminikey, $groqkey, $openaikey, $openaiurl, $openaimodel, $keysource] = $this->load_api_keys();
 
         $nokeys = empty($geminikey) && empty($groqkey) && empty($openaikey);
+        if (!$nokeys || $this->has_core_ai_provider()) {
+            ai_policy::require_agreed((int) $USER->id);
+        }
         $result = ['success' => false, 'message' => ''];
         $attempts = [];
 

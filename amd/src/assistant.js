@@ -23,7 +23,7 @@
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax'], (Ajax) => {
+define(['core/ajax', 'block_playerhud/ai_policy'], (Ajax, AiPolicy) => {
     'use strict';
 
     /**
@@ -210,6 +210,10 @@ define(['core/ajax'], (Ajax) => {
         const sendMessage = async() => {
             const text = inputEl.value.trim();
             if (!text) {
+                return;
+            }
+
+            if (!await AiPolicy.ensure()) {
                 return;
             }
 

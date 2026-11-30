@@ -43,6 +43,7 @@ final class hub_usage_reporting_test extends external_base_testcase {
     #[\Override]
     protected function setUp(): void {
         parent::setUp();
+        $this->accept_ai_policy();
         if (!class_exists(\local_aihub\ai::class)) {
             $this->markTestSkipped('local_aihub is not installed; the hub-reporting path is inert.');
         }

@@ -23,7 +23,9 @@
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax', 'core/str', 'block_playerhud/wizard_octalysis'], (Ajax, Str, WizardOctalysis) => {
+define([
+    'core/ajax', 'core/str', 'block_playerhud/wizard_octalysis', 'block_playerhud/ai_policy'
+], (Ajax, Str, WizardOctalysis, AiPolicy) => {
     'use strict';
 
     /**
@@ -859,6 +861,12 @@ define(['core/ajax', 'core/str', 'block_playerhud/wizard_octalysis'], (Ajax, Str
                 'distribute_pill': distributeChecked(distributePillEl),
                 'distribute_secret': distributeChecked(distributeSecretEl),
             };
+
+            // Only the items and the story chapters are written by the AI; a run without them sends nothing.
+            const usesai = runParams.include_items || runParams.include_next_chapter;
+            if (usesai && !await AiPolicy.ensure()) {
+                return;
+            }
 
             setProgressView(true);
             progressReportEl.classList.add('ph-display-none');

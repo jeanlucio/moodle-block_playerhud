@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_clipboard',
-        'core/modal_save_cancel', 'core/modal_events', 'block_playerhud/modal_error'],
-($, Notification, Ajax, Str, _clipboard, ModalSaveCancel, ModalEvents, ModalError) => {
+        'core/modal_save_cancel', 'core/modal_events', 'block_playerhud/modal_error', 'block_playerhud/ai_policy'],
+($, Notification, Ajax, Str, _clipboard, ModalSaveCancel, ModalEvents, ModalError, AiPolicy) => {
 
     /**
      * Manage Items module for PlayerHUD.
@@ -214,7 +214,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
             });
 
             // AI Logic using Core AJAX.
-            $('#ph-btn-conjure').on('click', function(e) {
+            $('#ph-btn-conjure').on('click', async function(e) {
                 e.preventDefault();
                 ModalError.clear('#ph-ai-modal');
                 const $btn = $(this);
@@ -226,6 +226,10 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                 const theme = $('#ai-theme').val();
                 if (!theme) {
                     ModalError.show('#ph-ai-modal', config.strings.errTheme);
+                    return;
+                }
+
+                if (!await AiPolicy.ensure()) {
                     return;
                 }
 

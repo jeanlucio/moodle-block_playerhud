@@ -13,7 +13,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-define(['jquery', 'core/notification', 'core/ajax', 'block_playerhud/modal_error'], ($, Notification, Ajax, ModalError) => {
+define([
+    'jquery', 'core/notification', 'core/ajax', 'block_playerhud/modal_error', 'block_playerhud/ai_policy'
+], ($, Notification, Ajax, ModalError, AiPolicy) => {
     /**
      * Story Generation AI module for PlayerHUD.
      *
@@ -65,6 +67,10 @@ define(['jquery', 'core/notification', 'core/ajax', 'block_playerhud/modal_error
 
             if (!theme) {
                 ModalError.show('#ph-ai-story-modal', strings.validation_theme);
+                return;
+            }
+
+            if (!await AiPolicy.ensure()) {
                 return;
             }
 

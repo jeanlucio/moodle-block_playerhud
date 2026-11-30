@@ -845,6 +845,13 @@ $modalwizardhtml = $OUTPUT->render_from_template('block_playerhud/modal_wizard',
     'gen_ranking' => $wizardgenerated['ranking'],
 ]);
 
+// The AI tools on these tabs ask for the site's AI usage policy before their first request; with no AI source
+// nothing would be sent, so nothing is asked.
+$PAGE->requires->js_call_amd('block_playerhud/ai_policy', 'init', [
+    \block_playerhud\local\ai_policy::agreed((int) $USER->id)
+        || !(new \block_playerhud\ai\generator($instanceid))->has_ai_source(),
+]);
+
 $PAGE->requires->js_call_amd('block_playerhud/wizard', 'init', [[
     'instanceid'              => $instanceid,
     'courseid'                => $courseid,
