@@ -5,6 +5,59 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.13.0] — 2026-11-30
+
+### Added
+- Administrators can turn personal AI keys off. A site setting (on by default) and the capability
+  `block/playerhud:usepersonalkey` (editing teachers and managers) decide whether keys saved in the
+  PlayerHUD are used; the capability can be refused per role, course or block. When off, a saved key
+  is not used, the key form says why, and the teacher can still remove it.
+- A page for administrators, linked from that setting, counts the saved personal AI keys per provider
+  and deletes them all, with each teacher's endpoint and model.
+- A security check (Site administration > Reports > Security checks) counts the AI keys still
+  unencrypted or that cannot be read.
+- The AI log is kept for a set time: a scheduled task deletes entries older than the setting (365
+  days by default, 0 keeps everything).
+- Failed requests to an AI provider are recorded in Moodle's standard log with the provider, the key
+  tier, the time taken and the provider's message; never the prompt or the key.
+
+### Changed
+- AI keys, personal and site-wide, are stored encrypted with the site encryption key. The upgrade
+  encrypts the existing ones; run from the command line on a site with no encryption key yet, it
+  leaves them for the first page that uses them. A key saved under another site key, for example
+  after a course backup with users is restored on another site, shows as "saved, but cannot be used"
+  and is not used until saved again. Site keys can no longer be revealed on screen. When moving the
+  site, take the encryption key along (`secret/key` in the data directory).
+- The privacy export says that a personal AI key is stored instead of giving it.
+- The key form and the AI site settings say where the keys are stored and where prompts go.
+- Each request to an AI provider has a 90-second limit, and a provider that took that long to fail
+  is not waited for again in the same wizard step.
+- Story generation asks for longer answers, waits and tries again when the provider asks it to slow
+  down, and refuses a chapter that students could not play to an end. Chapter titles no longer carry
+  a chapter number.
+- In the news forum, the wizard places the PlayerCoin as an image below the text.
+- The Sci-Fi progress item uses a capsule icon.
+- The generic AI provider names (Moodle AI, custom AI) and the Moodle AI error messages are shown in
+  the site's language, in the assistant, the generators and the AI report.
+
+### Fixed
+- AI keys that versions 1.0.0 to 1.1.1 kept in the block configuration are removed on upgrade and
+  when an old backup is restored. They were no longer used but stayed stored and went into every
+  course backup.
+- Removing a personal AI key deletes it instead of keeping an empty value.
+- An API key with spaces, line breaks or more than 900 characters is refused with a message instead
+  of being saved; such a key could break the request header, or fail to save once encrypted.
+- A drop card inserted into an activity no longer sits on the same line as text that is not in a
+  paragraph.
+- The site's custom AI endpoint is checked when it is saved. An address that requests refuse (plain
+  http, a local or private network) used to be saved and then ignored, leaving the site's AI features
+  down with no hint of the cause.
+- An AI answer that sends a list or an object where text was expected no longer saves the word
+  "Array" as a character description or a story scene.
+- On Moodle 4.5, headings, labels and figures meant to be bold or semibold are again.
+
+---
+
 ## [v1.12.0] — 2026-11-20
 
 ### Added
