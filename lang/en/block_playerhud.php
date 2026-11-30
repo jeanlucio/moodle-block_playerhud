@@ -435,7 +435,7 @@ $string['enable_rpg_mode_help'] = 'When enabled, students can choose a character
 $string['enabled'] = 'Enabled?';
 $string['enabled_help'] = 'If unchecked, this item will not appear in the game, cannot be collected, and will disappear from students\' inventories if they already have it (until enabled again).';
 $string['enablepersonalkeys'] = 'Allow personal AI keys';
-$string['enablepersonalkeys_desc'] = 'Teachers may save their own AI provider keys in the PlayerHUD. When this is off, the keys saved in the PlayerHUD are no longer used and teachers can only remove them; keys saved in the AI Hub are controlled in its own settings. Who may use personal keys can also be limited by role with the capability block/playerhud:usepersonalkey. <a href="{$a}">Review or delete the saved personal keys</a>.';
+$string['enablepersonalkeys_desc'] = 'Teachers may save their own AI provider keys in the PlayerHUD. When this is off, the keys saved in the PlayerHUD are no longer used and teachers can only remove them. Who may use personal keys can also be limited by role with the capability block/playerhud:usepersonalkey. <a href="{$a}">Review or delete the saved personal keys</a>.';
 $string['err_clipboard'] = 'Unable to copy to clipboard. Your browser might block this action.';
 $string['error_collect_lock'] = 'Collection in progress. Please wait a moment and try again.';
 $string['error_connection'] = 'Connection error.';

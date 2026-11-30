@@ -435,7 +435,7 @@ $string['enable_rpg_mode_help'] = 'Quando ativado, os estudantes podem escolher 
 $string['enabled'] = 'Ativo?';
 $string['enabled_help'] = 'Se desmarcado, este item não aparecerá no jogo, não poderá ser coletado e desaparecerá do inventário dos estudantes se eles já o tiverem (até ser ativado novamente).';
 $string['enablepersonalkeys'] = 'Permitir chaves de IA pessoais';
-$string['enablepersonalkeys_desc'] = 'Os professores podem salvar as próprias chaves de provedores de IA no PlayerHUD. Desligado, as chaves salvas no PlayerHUD deixam de ser usadas e os professores só podem removê-las; as chaves salvas na Central de IA são controladas nas configurações dela. Quem pode usar chaves pessoais também pode ser limitado por papel com a ação autorizada block/playerhud:usepersonalkey. <a href="{$a}">Ver ou apagar as chaves pessoais salvas</a>.';
+$string['enablepersonalkeys_desc'] = 'Os professores podem salvar as próprias chaves de provedores de IA no PlayerHUD. Desligado, as chaves salvas no PlayerHUD deixam de ser usadas e os professores só podem removê-las. Quem pode usar chaves pessoais também pode ser limitado por papel com a ação autorizada block/playerhud:usepersonalkey. <a href="{$a}">Ver ou apagar as chaves pessoais salvas</a>.';
 $string['err_clipboard'] = 'Não foi possível copiar para a área de transferência. Seu navegador pode estar bloqueando esta ação.';
 $string['error_collect_lock'] = 'Coleta em andamento. Aguarde um momento e tente novamente.';
 $string['error_connection'] = 'Erro de conexão.';
