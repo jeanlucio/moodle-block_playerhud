@@ -38,6 +38,20 @@
     gap: 1rem;
 }
 
+/* Bootstrap 4 has no fw-* utilities either: without these, headings, labels and figures marked bold or
+   semibold lose their weight on 4.5. Bootstrap 5's values, so 5.x is unchanged. */
+.path-blocks-playerhud .fw-normal {
+    font-weight: 400;
+}
+
+.path-blocks-playerhud .fw-semibold {
+    font-weight: 600;
+}
+
+.path-blocks-playerhud .fw-bold {
+    font-weight: 700;
+}
+
 .block_playerhud .ph-text-truncate-100,
 .path-blocks-playerhud .ph-text-truncate-100 {
     max-width: 100%;
