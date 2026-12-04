@@ -111,6 +111,8 @@ final class tab_history_test extends advanced_testcase {
         $this->assertArrayHasKey('element', $data['headers']);
         $this->assertArrayHasKey('xp', $data['headers']);
         $this->assertArrayHasKey('details', $data['headers']);
+        // The XP badges of the rows use this label; the {{#str}} helper is shadowed by "str".
+        $this->assertSame(get_string('xp', 'block_playerhud'), $data['str']['xp']);
     }
 
     /**
@@ -246,6 +248,7 @@ final class tab_history_test extends advanced_testcase {
                 'btn_showpaged' => 'Show paged',
                 'empty' => 'No logs.',
                 'col_num' => '#',
+                'xp' => 'XP',
             ],
             'showall' => false,
             'url_toggle_showall' => '#',

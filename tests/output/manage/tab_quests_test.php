@@ -137,6 +137,47 @@ final class tab_quests_test extends advanced_testcase {
     }
 
     /**
+     * The claims column counts each quest's own completions, ignores another instance's quest log,
+     * and sorting by it orders the quests by that count.
+     */
+    public function test_display_counts_claims_per_quest_of_this_instance(): void {
+        global $DB;
+
+        $base = [
+            'description' => '', 'type' => quest::TYPE_XP_TOTAL, 'requirement' => '100', 'reward_xp' => 5,
+            'reward_itemid' => 0, 'req_itemid' => 0, 'reward_itemqty' => 1, 'required_class_id' => '0',
+            'image_todo' => '', 'image_done' => '', 'enabled' => 1, 'timecreated' => time(), 'timemodified' => time(),
+        ];
+        $claims = ['Quest one claim' => 1, 'Quest three claims' => 3, 'Quest no claims' => 0];
+        $otherinstance = $this->make_instance();
+        $claims += ['Quest elsewhere' => 5];
+        foreach ($claims as $name => $count) {
+            $instanceid = $name === 'Quest elsewhere' ? $otherinstance : $this->instanceid;
+            $questid = $DB->insert_record('block_playerhud_quests', (object) ($base + [
+                'blockinstanceid' => $instanceid, 'name' => $name,
+            ]));
+            for ($userid = 1; $userid <= $count; $userid++) {
+                $DB->insert_record('block_playerhud_quest_log', (object) [
+                    'questid' => $questid, 'userid' => 100 + $userid, 'timecreated' => time(), 'xpawarded' => 5,
+                ]);
+            }
+        }
+
+        $html = (new tab_quests($this->instanceid, $this->course->id, 'claims', 'DESC'))->display();
+
+        $this->assertStringNotContainsString('Quest elsewhere', $html);
+        $positions = array_map(
+            static fn(string $name): int => (int) strpos($html, $name),
+            ['Quest three claims', 'Quest one claim', 'Quest no claims']
+        );
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'Sorted by claims, most first.');
+        preg_match_all('/text-center">\s*<span class="badge bg-light text-dark border">(\d+)<\/span>/', $html, $matches);
+        $this->assertSame(['3', '1', '0'], $matches[1]);
+    }
+
+    /**
      * Builds a minimal valid POST payload for creating a level-type quest (no type-specific
      * required fields), with the given description HTML.
      *

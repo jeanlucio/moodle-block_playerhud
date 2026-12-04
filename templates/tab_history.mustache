@@ -161,8 +161,8 @@
                             </div>
                         </td>
                         <td class="text-center">
-                            {{#xp_positive}}<span class="badge bg-success text-white ph-text-xs">+{{xp_gained}} XP</span>{{/xp_positive}}
-                            {{#xp_negative}}<span class="badge bg-danger text-white ph-text-xs">{{xp_gained}} XP</span>{{/xp_negative}}
+                            {{#xp_positive}}<span class="badge bg-success text-white ph-text-xs">+{{xp_gained}} {{str.xp}}</span>{{/xp_positive}}
+                            {{#xp_negative}}<span class="badge bg-danger text-white ph-text-xs">{{xp_gained}} {{str.xp}}</span>{{/xp_negative}}
                             {{^xp_positive}}{{^xp_negative}}<span class="text-muted small">-</span>{{/xp_negative}}{{/xp_positive}}
                         </td>
                         <td class="text-muted small text-wrap ph-table-details-col">

@@ -103,6 +103,33 @@ final class diagnostics_test extends advanced_testcase {
     }
 
     /**
+     * Generic providers are stored in English and shown with the same translated label as the
+     * teacher's AI report; an empty provider is "Unknown", not a bare question mark.
+     */
+    public function test_cards_translate_generic_providers(): void {
+        $this->resetAfterTest(true);
+        $report = $this->make_report();
+        $report['engagement']['airequests'] = [
+            'Gemini' => 4,
+            \block_playerhud\utils::PROVIDER_ASSISTANT => 3,
+            \block_playerhud\utils::PROVIDER_CUSTOM => 2,
+            '' => 1,
+        ];
+
+        $subtitle = $this->export($report)['engagement'][7]['subtitle'];
+
+        $expected = implode(' · ', [
+            'Gemini 4',
+            get_string('ai_provider_assistant', 'block_playerhud') . ' 3',
+            get_string('ai_provider_custom', 'block_playerhud') . ' 2',
+            get_string('ai_provider_unknown', 'block_playerhud') . ' 1',
+        ]);
+        $this->assertStringContainsString($expected, $subtitle);
+        $this->assertStringNotContainsString('· assistant 3', $subtitle);
+        $this->assertStringNotContainsString('· ? 1', $subtitle);
+    }
+
+    /**
      * Only orphans whose course is confirmed deleted start selected; an existing course, or one that
      * could not be found in the log, leaves the row unselected.
      */

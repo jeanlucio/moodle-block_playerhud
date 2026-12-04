@@ -142,7 +142,8 @@ class tab_classes implements renderable {
                 'portrait_emoji' => $portraitemoji,
                 'url_edit'       => $editurl->out(false),
                 'url_delete'     => $deleteurl->out(false),
-                'confirm_msg'    => s(get_string('class_delete_confirm', 'block_playerhud')),
+                // Plain text: the template escapes it once and the script shows it with textContent.
+                'confirm_msg'    => get_string('class_delete_confirm', 'block_playerhud'),
             ];
         }
 

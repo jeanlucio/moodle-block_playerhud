@@ -1123,13 +1123,20 @@ class tab_reports implements renderable, templatable {
                 $iconemoji = $media['is_image'] ? '' : strip_tags($media['content']);
             } else if ($log->action_type === 'item') {
                 $iconemoji = '🎁';
-            } else if ($log->action_type === 'ai_suggestion') {
-                $iconemoji = '💭';
             }
+
+            // Action types are internal keys; an unknown one falls back to "Other" instead of
+            // showing the key. Keys used: report_ai_action_chapter, report_ai_action_chat,
+            // report_ai_action_class, report_ai_action_item, report_ai_action_quest,
+            // report_ai_action_story, report_ai_action_story_outline.
+            $actionkey = 'report_ai_action_' . $log->action_type;
+            $actionlabel = get_string_manager()->string_exists($actionkey, 'block_playerhud')
+                ? get_string($actionkey, 'block_playerhud')
+                : get_string('report_type_other', 'block_playerhud');
 
             $results[] = [
                 'date'          => $logdate,
-                'action_badge'  => $log->action_type,
+                'action_badge'  => $actionlabel,
                 'is_image_icon' => $isimageicon,
                 'icon_url'      => $iconurl,
                 'icon_emoji'    => $iconemoji,

@@ -289,7 +289,8 @@ class scenes {
                 'str_edit'        => get_string('edit'),
                 'url_delete'      => $deleteurl->out(false),
                 'str_delete'      => get_string('delete'),
-                'confirm_msg'     => s(get_string('scene_delete_confirm', 'block_playerhud')),
+                // Plain text: the template escapes it once and the script shows it with textContent.
+                'confirm_msg'     => get_string('scene_delete_confirm', 'block_playerhud'),
             ];
         }
 

@@ -100,6 +100,26 @@ final class tab_items_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The preview button carries the name as students see it: string filters applied, markup removed.
+     */
+    public function test_items_list_preview_name_is_filtered(): void {
+        filter_set_global_state('multilang', TEXTFILTER_ON);
+        filter_set_applies_to_strings('multilang', true);
+        \filter_manager::reset_caches();
+        $this->create_item([
+            'name' => '<span lang="en" class="multilang">Sword</span><span lang="pt_br" class="multilang">Espada</span>',
+        ]);
+
+        preg_match_all('/data-name="([^"]*)"/', $this->render('render_list_view'), $matches);
+
+        $this->assertContains('Sword', $matches[1]);
+        foreach ($matches[1] as $name) {
+            $this->assertStringNotContainsString('multilang', html_entity_decode($name));
+            $this->assertStringNotContainsString('Espada', $name);
+        }
+    }
+
+    /**
      * The all-drops list shows the item and drop names once-escaped.
      *
      * @dataProvider striptags_provider

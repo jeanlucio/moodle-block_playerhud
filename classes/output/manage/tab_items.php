@@ -360,7 +360,8 @@ class tab_items implements renderable {
                     'description_html' => !empty($item->description) ? format_text($item->description, FORMAT_HTML) : "",
 
                     // Preview data-* attributes rendered individually via {{...}} in template.
-                    'preview_data_name' => $item->name,
+                    // Same text as the visible name: the preview shows the item as students see it.
+                    'preview_data_name' => utils::plain_string($item->name),
                     'preview_data_xp' => $item->xp . ' ' . get_string('xp', 'block_playerhud'),
                     'preview_data_image' => $mediadata['is_image']
                         ? $mediadata['url']

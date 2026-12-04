@@ -214,6 +214,7 @@ class tab_history implements renderable, templatable {
                 'search_any'    => get_string('search_any_term', 'block_playerhud'),
                 'col_num'       => get_string('col_number', 'block_playerhud'),
                 'trade_cost'    => get_string('trade_cost', 'block_playerhud'),
+                'xp'            => get_string('xp', 'block_playerhud'),
             ],
         ];
     }

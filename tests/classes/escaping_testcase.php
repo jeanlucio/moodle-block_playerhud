@@ -88,6 +88,40 @@ abstract class escaping_testcase extends advanced_testcase {
     }
 
     /**
+     * Overrides plugin strings through the local language pack, the way an administrator does.
+     *
+     * @param array $strings Replacement texts keyed by string identifier.
+     */
+    protected function customise_strings(array $strings): void {
+        global $CFG;
+
+        $dir = $CFG->dataroot . '/lang/en_local';
+        make_writable_directory($dir);
+        $php = "<?php\ndefined('MOODLE_INTERNAL') || die();\n";
+        foreach ($strings as $key => $value) {
+            $php .= '$string[' . var_export($key, true) . '] = ' . var_export($value, true) . ";\n";
+        }
+        file_put_contents($dir . '/block_playerhud.php', $php);
+        get_string_manager()->reset_caches();
+    }
+
+    /**
+     * Asserts that every delete confirmation attribute reads back, after the one decoding the
+     * browser does, as the given text: the value a script putting it in textContent shows.
+     *
+     * @param string $html The rendered HTML.
+     * @param string $expected The text the confirmation must show.
+     */
+    protected function assert_text_confirmation(string $html, string $expected): void {
+        preg_match_all('/data-confirm-msg="([^"]*)"/', $html, $matches);
+
+        $this->assertNotEmpty($matches[1]);
+        foreach ($matches[1] as $message) {
+            $this->assertSame($expected, html_entity_decode($message, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+    }
+
+    /**
      * Asserts that the canary appears escaped once and never twice.
      *
      * @param string $html The rendered HTML.

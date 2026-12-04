@@ -103,14 +103,15 @@ final class tab_reports_test extends advanced_testcase {
      * Inserts an AI log row directly and returns its id.
      *
      * @param int $timecreated Creation timestamp, to control ordering.
+     * @param string $actiontype Stored action type.
      * @return int The new log row id.
      */
-    private function create_ai_log(int $timecreated): int {
+    private function create_ai_log(int $timecreated, string $actiontype = 'item'): int {
         global $DB;
         return $DB->insert_record('block_playerhud_ai_logs', (object) [
             'blockinstanceid' => $this->instanceid,
             'userid'          => 2,
-            'action_type'     => 'item',
+            'action_type'     => $actiontype,
             'object_name'     => 'Widget',
             'ai_provider'     => 'Gemini',
             'timecreated'     => $timecreated,
@@ -243,6 +244,34 @@ final class tab_reports_test extends advanced_testcase {
 
         $this->assertSame(1, $data['ai_showall']);
         $this->assertCount(35, $data['ai_logs']);
+    }
+
+    /**
+     * The AI log's action column shows a translated label for every action type the plugin
+     * writes, and "Other" for an unknown one, never the internal key.
+     */
+    public function test_export_for_template_ai_logs_translate_action_type(): void {
+        // Every action_type written to block_playerhud_ai_logs by the plugin, plus one it never writes.
+        $types = ['chapter', 'chat', 'class', 'item', 'quest', 'story', 'story_outline', 'something_new'];
+        $now = time();
+        foreach ($types as $i => $type) {
+            // Newest first in the report: give the first type the latest timestamp.
+            $this->create_ai_log($now - $i, $type);
+        }
+
+        $tab = new tab_reports($this->instanceid, $this->course->id);
+        $data = $tab->export_for_template($this->mock_output());
+
+        $badges = array_column($data['ai_logs'], 'action_badge');
+        $expected = [];
+        foreach ($types as $type) {
+            $expected[] = $type === 'something_new'
+                ? get_string('report_type_other', 'block_playerhud')
+                : get_string('report_ai_action_' . $type, 'block_playerhud');
+        }
+        $this->assertSame($expected, $badges);
+        $this->assertNotContains('story_outline', $badges);
+        $this->assertNotContains('something_new', $badges);
     }
 
     /**
@@ -383,6 +412,7 @@ final class tab_reports_test extends advanced_testcase {
                 'no_logs' => 'No logs',
                 'col_num' => '#',
                 'action' => 'Action',
+                'xp' => 'XP',
             ],
             'str_back' => 'Back',
             'url_back' => '#',

@@ -155,6 +155,25 @@ final class player_screens_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The delete confirmation of a character is shown with textContent, so a translation with an
+     * apostrophe, quotes or an ampersand must come out as typed, not as HTML entities.
+     */
+    public function test_classes_tab_delete_confirmation_is_escaped_once(): void {
+        global $DB;
+
+        $message = 'Supprimer ce personnage ? Ceux qui l\'ont choisi & les "héros" le perdent.';
+        $this->customise_strings(['class_delete_confirm' => $message]);
+        $DB->insert_record('block_playerhud_classes', (object) [
+            'blockinstanceid' => $this->blockid, 'name' => 'Warrior', 'base_hp' => 10,
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+
+        $tab = new tab_classes($this->blockid, (int) $this->course->id);
+
+        $this->assert_text_confirmation($tab->display(), $message);
+    }
+
+    /**
      * The drops page of an item shows the item name in its heading and the drop name in its labels once-escaped.
      *
      * @dataProvider striptags_provider

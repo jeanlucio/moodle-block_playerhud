@@ -143,6 +143,20 @@ final class chapters_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The delete confirmation of a scene is shown with textContent, so a translation with an
+     * apostrophe, quotes or an ampersand must come out as typed, not as HTML entities.
+     */
+    public function test_scene_editor_delete_confirmation_is_escaped_once(): void {
+        $message = 'Supprimer cette scène ? Toutes ses choix & "options" seront perdus, aujourd\'hui.';
+        $this->customise_strings(['scene_delete_confirm' => $message]);
+        $_GET['courseid'] = $this->course->id;
+        $_GET['instanceid'] = $this->blockid;
+        $_GET['chapterid'] = $this->chapterid;
+
+        $this->assert_text_confirmation((new scenes())->view_manage_page(), $message);
+    }
+
+    /**
      * Provides both values of the site setting that changes what format_string() returns.
      *
      * @return array

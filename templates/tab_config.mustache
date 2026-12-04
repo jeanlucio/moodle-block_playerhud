@@ -156,20 +156,20 @@
                                                     </span>
                                                     {{/is_quest}}
                                                 </td>
-                                                <td class="text-center">+{{xp_each}} XP</td>
+                                                <td class="text-center">+{{xp_each}} {{#str}} xp, block_playerhud {{/str}}</td>
                                                 <td class="text-center">{{drop_count}}</td>
                                                 <td class="text-center">
                                                     {{#infinite}}<span class="text-muted">∞</span>{{/infinite}}
                                                     {{^infinite}}{{total_uses}}{{/infinite}}
                                                 </td>
-                                                <td class="text-end pe-3 fw-bold text-primary">+{{xp_total}} XP</td>
+                                                <td class="text-end pe-3 fw-bold text-primary">+{{xp_total}} {{#str}} xp, block_playerhud {{/str}}</td>
                                             </tr>
                                             {{/breakdown_rows}}
                                         </tbody>
                                         <tfoot class="table-light">
                                             <tr>
                                                 <td colspan="5" class="ps-3 fw-bold">{{#str}} total_items_xp, block_playerhud {{/str}}</td>
-                                                <td class="text-end pe-3 fw-bold text-primary">+{{total_items_xp}} XP</td>
+                                                <td class="text-end pe-3 fw-bold text-primary">+{{total_items_xp}} {{#str}} xp, block_playerhud {{/str}}</td>
                                             </tr>
                                         </tfoot>
                                     </table>

@@ -301,18 +301,22 @@ class tab_quests implements renderable {
         $countsql = "SELECT COUNT(1) FROM {block_playerhud_quests} WHERE blockinstanceid = :instanceid";
         $totalquests = $DB->count_records_sql($countsql, ['instanceid' => $this->instanceid]);
 
-        // Load quests for this block instance with claims count.
+        // Load quests for this block instance with claims count. The quest log has no instance
+        // column, so the aggregate joins the quests table to count only this instance's claims;
+        // the outer join condition is not pushed into a grouped derived table by the database.
         $sql = "SELECT q.*, COALESCE(ql.claims_count, 0) AS claims
                   FROM {block_playerhud_quests} q
-             LEFT JOIN (SELECT questid, COUNT(id) AS claims_count
-                          FROM {block_playerhud_quest_log}
-                      GROUP BY questid) ql ON ql.questid = q.id
+             LEFT JOIN (SELECT l.questid, COUNT(l.id) AS claims_count
+                          FROM {block_playerhud_quest_log} l
+                          JOIN {block_playerhud_quests} lq ON lq.id = l.questid
+                         WHERE lq.blockinstanceid = :loginstanceid
+                      GROUP BY l.questid) ql ON ql.questid = q.id
                  WHERE q.blockinstanceid = :instanceid
               ORDER BY {$this->sort} {$this->dir}";
 
         $quests = $DB->get_records_sql(
             $sql,
-            ['instanceid' => $this->instanceid],
+            ['instanceid' => $this->instanceid, 'loginstanceid' => $this->instanceid],
             $page * $perpage,
             $perpage
         );

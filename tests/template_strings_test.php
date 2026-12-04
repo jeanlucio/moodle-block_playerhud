@@ -120,4 +120,52 @@ final class template_strings_test extends advanced_testcase {
         $this->assertMatchesRegularExpression('/<label for="ai-respawn"[^>]*>[^<]*\(minutos\)<\/label>/', $html);
         $this->assertStringNotContainsString('(min)', $html);
     }
+
+    /**
+     * The XP unit next to a number in the items library, history, reports, ranking and game balance
+     * tables is the plugin's "xp" string, the same one the header and the PHP-built labels use.
+     */
+    public function test_xp_unit_is_a_language_string(): void {
+        $this->resetAfterTest();
+        $this->customise_strings(['xp' => 'PE']);
+
+        // The history and reports tabs pass their labels in a "str" array, which shadows the {{#str}}
+        // helper, so the unit arrives as str.xp; the example context's copy is dropped by the
+        // renderer helper and is given back here as the PHP side builds it.
+        $withstr = static function (array $context): array {
+            $context['str'] = ['xp' => get_string('xp', 'block_playerhud')];
+            return $context;
+        };
+        // The example context of the reports tab has neither students nor an audit trail.
+        $reportsstudents = static function (array $context) use ($withstr): array {
+            $context = $withstr($context);
+            $context['has_students'] = true;
+            $context['students'] = [['fullname' => 'Ana', 'is_active' => true, 'level' => 2, 'xp' => 150]];
+            return $context;
+        };
+        $reportsaudit = static function (array $context) use ($withstr): array {
+            $context = $withstr($context);
+            $context['is_audit'] = true;
+            $context['has_audit_logs'] = true;
+            $context['audit_logs'] = [
+                ['counter' => 1, 'xp_gained' => 50, 'xp_positive' => true],
+                ['counter' => 2, 'xp_gained' => -20, 'xp_negative' => true],
+            ];
+            return $context;
+        };
+        $renders = [
+            'manage_items_table' => ['manage_items_table', null],
+            'tab_history' => ['tab_history', $withstr],
+            'tab_reports students' => ['tab_reports', $reportsstudents],
+            'tab_reports audit' => ['tab_reports', $reportsaudit],
+            'view_ranking' => ['view_ranking', null],
+            'tab_config' => ['tab_config', null],
+        ];
+        foreach ($renders as $label => [$template, $adjust]) {
+            $html = $this->render_with_example_context($template, $adjust);
+
+            $this->assertMatchesRegularExpression('/\d PE</', $html, $label);
+            $this->assertDoesNotMatchRegularExpression('/\d XP</', $html, $label);
+        }
+    }
 }

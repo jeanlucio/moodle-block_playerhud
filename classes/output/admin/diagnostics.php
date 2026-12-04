@@ -25,6 +25,7 @@
 namespace block_playerhud\output\admin;
 
 use block_playerhud\local\diagnostics\usage;
+use block_playerhud\utils;
 use moodle_url;
 use renderable;
 use templatable;
@@ -167,14 +168,15 @@ class diagnostics implements renderable, templatable {
     /**
      * Summarises AI requests per provider, busiest first.
      *
-     * @param array $providers Request count keyed by provider name.
+     * Generic providers are stored in English and translated by utils::provider_label().
+     *
+     * @param array $providers Request count keyed by stored provider name.
      * @return string Summary such as "Gemini 12 · Groq 3", or '' when there were none.
      */
     protected function providers_summary(array $providers): string {
         $parts = [];
         foreach ($providers as $provider => $count) {
-            $name = ((string) $provider === '') ? '?' : (string) $provider;
-            $parts[] = $name . ' ' . $count;
+            $parts[] = utils::provider_label((string) $provider) . ' ' . $count;
         }
         return implode(' · ', $parts);
     }
