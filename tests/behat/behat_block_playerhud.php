@@ -831,6 +831,24 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Chooses the field a drop's shortcode goes into on the distribute drops screen.
+     *
+     * The row's selects are labelled with aria-label only (a hidden <label> is shown again by Boost
+     * inside .table-responsive), and Behat's field locator does not read aria-label, so the select
+     * is reached by its id, which carries the drop id.
+     *
+     * @param string $dropcode Drop code.
+     * @param string $value Visible text of the option to choose.
+     * @When I set the PlayerHUD distribution field of drop :dropcode to :value
+     */
+    public function i_set_the_playerhud_distribution_field_of_drop(string $dropcode, string $value): void {
+        global $DB;
+
+        $dropid = $DB->get_field('block_playerhud_drops', 'id', ['code' => strtoupper($dropcode)], MUST_EXIST);
+        $this->execute('behat_forms::i_set_the_field_to', ['ph-field-' . $dropid, $value]);
+    }
+
+    /**
      * Asserts that the given CSS element is visible on the page.
      *
      * @param string $selector CSS selector.

@@ -58,6 +58,35 @@ Feature: PlayerHUD drop distribution and character oracle driven by JavaScript
     Then I should see "Pending" in the ".ph-dist-status" "css_element"
     And ".ph-distribute-row.ph-row-inserted" "css_element" should not exist
 
+  Scenario: Teacher undoes an insertion into the page content without reloading first
+    When I click on "Game Master Panel" "link" in the "PlayerHUD" "block"
+    And I click on "Distribute Drops" "link"
+    And I set the PlayerHUD distribution field of drop "GOLD01" to "Page content"
+    And I click on ".ph-dist-check" "css_element"
+    And I click on "#ph-btn-bulk-insert" "css_element"
+    And I should see "Inserted!" in the ".ph-dist-status" "css_element"
+    And I click on ".ph-dist-check" "css_element"
+    And I click on "#ph-btn-bulk-remove" "css_element"
+    And I click on "Yes" "button" in the ".modal.show" "css_element"
+    Then I should see "Pending" in the ".ph-dist-status" "css_element"
+    And ".ph-distribute-row.ph-row-inserted" "css_element" should not exist
+
+  Scenario: An undo the activity refuses is reported instead of reloading in silence
+    Given the following "activities" exist:
+      | activity | name        | intro                        | course | idnumber |
+      | page     | Locked page | [PLAYERHUD_DROP code=GOLD01] | C1     | page2    |
+    And the following "permission overrides" exist:
+      | capability                     | permission | role           | contextlevel    | reference |
+      | moodle/course:manageactivities | Prohibit   | editingteacher | Activity module | page2     |
+    When I click on "Game Master Panel" "link" in the "PlayerHUD" "block"
+    And I click on "Distribute Drops" "link"
+    And I should see "Inserted!" in the ".ph-dist-status" "css_element"
+    And I click on ".ph-dist-check" "css_element"
+    And I click on "#ph-btn-bulk-remove" "css_element"
+    And I click on "Yes" "button" in the ".modal.show" "css_element"
+    Then I should see "you do not currently have permissions to do that"
+    And I should see "Inserted!" in the ".ph-dist-status" "css_element"
+
   # -----------------------------------------------------------------
   # Character oracle (ai_oracle): the checks that run without an AI key.
   # A successful generation needs a real provider and is not covered here.

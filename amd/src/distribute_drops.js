@@ -105,6 +105,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str'], ($, Ajax, Notif
         const fieldVal = $row.find('.ph-select-field').val();
         const fieldLabel = (fieldVal === 'content') ? strings.field_content : strings.field_intro;
 
+        // Undo reads the field from the row, so it must follow the insertion made on this page.
+        $row.attr('data-inserted-field', fieldVal);
+
         // Replace Activity cell with static text.
         $modSelect.closest('td').html(
             `<span class="fw-semibold">${$('<span>').text(activityName).html()}</span>`
@@ -193,7 +196,14 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str'], ($, Ajax, Notif
         let allOk = true;
 
         calls.forEach((promise) => {
-            promise.fail((ex) => {
+            promise.done((resp) => {
+                // A refusal (no permission to edit the activity, invalid field) comes back as a
+                // result, not an exception; reloading would hide it.
+                if (!resp.success) {
+                    allOk = false;
+                    Notification.addNotification({message: resp.message, type: 'error'});
+                }
+            }).fail((ex) => {
                 allOk = false;
                 Notification.exception(ex);
             });

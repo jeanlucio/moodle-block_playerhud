@@ -68,6 +68,18 @@ Feature: PlayerHUD modal behaviour
     Then the page URL has not changed
     And the ".ph-action-collect" element is not visible
 
+  Scenario: An item name that looks like markup stays text after the student collects it in text mode
+    Given a PlayerHUD item "&lt;b class='ph-xss-canary'&gt;Key&lt;/b&gt;" with drop code "XSS01" exists in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And a label with shortcode "[PLAYERHUD_DROP code=XSS01 mode=text]" exists in the course
+    And I am on "Course 1" course homepage
+    And I click on ".ph-action-collect" "css_element"
+    And I wait for the PlayerHUD AJAX collect to complete
+    Then ".text-success.fw-bold[data-mode='text']" "css_element" should exist
+    And "b.ph-xss-canary" "css_element" should not exist
+    And I should see "<b class='ph-xss-canary'>Key</b>"
+
   # -----------------------------------------------------------------
   # Strings — não devem mostrar placeholders [[...]]
   # -----------------------------------------------------------------

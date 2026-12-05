@@ -226,13 +226,20 @@ const updateTextOrImageUi = (trigger, mode, hasTimer, isLimit, resp) => {
             trigger.removeAttr('href').removeClass('ph-action-collect').addClass('ph-item-details-trigger');
             trigger.css({'cursor': 'pointer', 'pointer-events': 'auto', 'opacity': '1'});
 
+            // The label is text: text() returns it without entities, so it goes back in as a text
+            // node. Putting it in an HTML string would turn an item name such as "<img ...>" into markup.
+            const label = trigger.text().trim();
             if (isLimit) {
-                trigger.addClass('text-success fw-bold')
-                    .html(`<i class="fa fa-check" aria-hidden="true"></i> ${trigger.text()}`);
+                trigger.addClass('text-success fw-bold').empty().append(
+                    $('<i>', {'class': 'fa fa-check', 'aria-hidden': 'true'}),
+                    document.createTextNode(` ${label}`)
+                );
             } else {
-                trigger.addClass('ph-text-dimmed')
-                    .html(`<span aria-hidden="true">⏳</span> ${trigger.text()} ` +
-                          `<small class="ph-timer" data-deadline="${resp.cooldown_deadline}">...</small>`);
+                trigger.addClass('ph-text-dimmed').empty().append(
+                    $('<span>', {'aria-hidden': 'true'}).text('⏳'),
+                    document.createTextNode(` ${label} `),
+                    $('<small>', {'class': 'ph-timer', 'data-deadline': resp.cooldown_deadline}).text('...')
+                );
             }
         } else {
             const container = trigger.closest('.ph-drop-image-container');
@@ -723,7 +730,8 @@ export const init = () => {
             } else if (data.respawntimeStr && data.respawntimeStr.trim() !== '') {
                 const textStr = appStrings.cooldownBadge || 'Cooldown';
                 const iconHtml = '<i class="fa fa-clock-o me-1" aria-hidden="true"></i>';
-                modalEls.dropCooldown.html(`${iconHtml}${textStr}: ${data.respawntimeStr}`).show();
+                modalEls.dropCooldown.empty()
+                    .append($(iconHtml), document.createTextNode(`${textStr}: ${data.respawntimeStr}`)).show();
                 showStats = true;
             } else if (maxUsage > 1 || maxUsage === 0) {
                 const textStr = appStrings.immediate || 'Immediate';
