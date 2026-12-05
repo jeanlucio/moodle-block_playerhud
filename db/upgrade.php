@@ -536,6 +536,23 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026112900, 'playerhud');
     }
 
+    if ($oldversion < 2026120500) {
+        // The Privacy Provider finds a user's contexts by userid alone, and these tables only had indexes led by
+        // blockinstanceid, so each request scanned them whole.
+        $index = new \xmldb_index('userid', XMLDB_INDEX_NOTUNIQUE, ['userid']);
+        $tables = [
+            'block_playerhud_user', 'block_playerhud_rpg_progress', 'block_playerhud_ai_logs',
+            'block_playerhud_wizard_runs',
+        ];
+        foreach ($tables as $tablename) {
+            $table = new \xmldb_table($tablename);
+            if (!$dbman->index_exists($table, $index)) {
+                $dbman->add_index($table, $index);
+            }
+        }
+        upgrade_block_savepoint(true, 2026120500, 'playerhud');
+    }
+
     return true;
 }
 

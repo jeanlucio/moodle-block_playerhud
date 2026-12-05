@@ -380,6 +380,30 @@ final class generator_test extends external_base_testcase {
     }
 
     /**
+     * A negative collection limit or respawn time (a typed value, or a direct web service call) is
+     * stored as an infinite drop with no cooldown, as the manual drop form stores it, and the item
+     * then pays no XP: kept negative, it was a drop without limit that paid the full XP each time.
+     */
+    public function test_generate_item_with_a_negative_drop_limit_makes_an_infinite_drop(): void {
+        global $DB;
+
+        $json = '{"name":"Moeda Pirata","description":"Brilha.","emoji":"🪙","location_name":"Baú"}';
+
+        $result = $this->make_generator_answering($json)->generate(
+            'item',
+            'pirata',
+            100,
+            true,
+            ['drop_max' => -1, 'drop_time' => -5]
+        );
+
+        $drop = $DB->get_record('block_playerhud_drops', ['id' => $result['created_drop_ids'][0]], '*', MUST_EXIST);
+        $this->assertSame(0, (int) $drop->maxusage);
+        $this->assertSame(0, (int) $drop->respawntime);
+        $this->assertSame(0, (int) $DB->get_field('block_playerhud_items', 'xp', ['id' => $drop->itemid]));
+    }
+
+    /**
      * An item generated with a drop and no collection limit (the Game Master chat asks for it that
      * way) gets a drop that pays its XP once per student, not an infinite one, which pays nothing.
      */

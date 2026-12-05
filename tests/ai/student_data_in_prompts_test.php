@@ -130,6 +130,18 @@ final class student_data_in_prompts_test extends advanced_testcase {
     }
 
     /**
+     * The assistant's role text names the plugin and its ecosystem but no person: the author's name
+     * and profile URL went to the AI provider with every chat message, with no use for the request.
+     */
+    public function test_assistant_prompt_names_no_person(): void {
+        $prompt = (new context_builder($this->instanceid, (int) $this->course->id))->build();
+
+        $this->assertStringContainsString('PlayerGames ecosystem', $prompt);
+        $this->assertStringNotContainsString('github.com', $prompt);
+        $this->assertStringNotContainsString('created by', $prompt);
+    }
+
+    /**
      * Every generator mode builds its prompt without student data.
      */
     public function test_generator_prompts_have_no_student_data(): void {

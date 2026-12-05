@@ -130,10 +130,10 @@ class generator {
     ): array {
         global $DB;
 
-        // 2. Infinite Rule.
+        // 2. Infinite Rule. A limit of 0 or less is an infinite drop, as save_item() stores it.
         $isinfinitedrop = $createdrop &&
             isset($extraoptions['drop_max']) &&
-            ((int)$extraoptions['drop_max'] === 0);
+            ((int)$extraoptions['drop_max'] <= 0);
 
         if ($isinfinitedrop) {
             $xp = 0;
@@ -333,9 +333,11 @@ class generator {
             // An unset limit means one collection per student, as the balance analysis in generate()
             // assumes: an infinite drop (0) pays no XP, so defaulting to it would leave an item that
             // shows its XP and never grants it.
-            $drop->maxusage = (int)($options['drop_max'] ?? 1);
+            // Negative values (typed, or sent straight to the web service) are normalised as the
+            // manual drop form does: a limit of 0 or less is infinite, and the respawn is never negative.
+            $drop->maxusage = max(0, (int)($options['drop_max'] ?? 1));
             $drop->value = max(1, (int)($options['drop_value'] ?? 1));
-            $minutes = (int)($options['drop_time'] ?? 0);
+            $minutes = max(0, (int)($options['drop_time'] ?? 0));
             $drop->respawntime = $minutes * 60;
             $drop->timecreated = time();
             $drop->timemodified = time();

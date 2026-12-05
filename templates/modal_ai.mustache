@@ -105,7 +105,7 @@
                 <div class="row">
                     <div class="col-6">
                         <label for="ai-maxusage" class="form-label small">{{#str}} maxusage, block_playerhud {{/str}}</label>
-                        <input type="number" class="form-control form-control-sm" id="ai-maxusage" value="0">
+                        <input type="number" class="form-control form-control-sm" id="ai-maxusage" value="0" min="0">
                         <small class="text-muted ph-text-xs">0 = {{#str}} unlimited, block_playerhud {{/str}}</small>
                     </div>
                     <div class="col-6">
@@ -116,7 +116,7 @@
                 <div class="row mt-2">
                     <div class="col-6">
                         <label for="ai-respawn" class="form-label small">{{#str}} respawntime, block_playerhud {{/str}} ({{#str}} time_min, block_playerhud {{/str}})</label>
-                        <input type="number" class="form-control form-control-sm" id="ai-respawn" value="0">
+                        <input type="number" class="form-control form-control-sm" id="ai-respawn" value="0" min="0">
                         <small class="text-muted ph-text-xs">0 = {{#str}} drops_immediate, block_playerhud {{/str}}</small>
                     </div>
                 </div>

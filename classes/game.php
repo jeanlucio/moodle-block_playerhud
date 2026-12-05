@@ -332,8 +332,9 @@ class game {
         // 3. Check Limits & Cooldown (sums block_playerhud_inventory and
         // block_playerhud_stack_log — see drop_guard::get_pickup_count()).
         $qty = max(1, (int)$drop->value);
-        // Infinite drops (0 maxusage) give 0 XP to prevent farming.
-        $isinfinitedrop = ((int)$drop->maxusage === 0);
+        // Infinite drops give 0 XP to prevent farming. A negative limit is unlimited for drop_guard
+        // too (it only counts a limit above 0), so it is infinite here as well.
+        $isinfinitedrop = ((int)$drop->maxusage <= 0);
 
         try {
             drop_guard::check_pickup_allowed($drop->id, $userid, (int)$drop->maxusage, (int)$drop->respawntime);

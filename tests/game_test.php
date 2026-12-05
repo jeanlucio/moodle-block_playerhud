@@ -302,6 +302,24 @@ final class game_test extends advanced_testcase {
     }
 
     /**
+     * A drop stored with a negative limit (an older AI-generated drop, or a restored one) is
+     * unlimited for drop_guard, so it must also follow the anti-farm rule and pay no XP.
+     */
+    public function test_process_collection_negative_limit_drop_pays_no_xp(): void {
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+
+        $user = $this->getDataGenerator()->create_user();
+        $item = $this->create_dummy_item('Endless Berry', 100);
+        $drop = $this->create_dummy_drop($item->id, -1);
+
+        $this->assertTrue(game::process_collection($this->instanceid, $drop->id, $user->id)['success']);
+        $this->assertTrue(game::process_collection($this->instanceid, $drop->id, $user->id)['success']);
+
+        $this->assertEquals(0, game::get_player($this->instanceid, $user->id)->currentxp);
+    }
+
+    /**
      * An item reserved for a character cannot be collected by a player of another character (or of
      * none), even when the drop id is sent directly; a player of the right character collects it.
      */

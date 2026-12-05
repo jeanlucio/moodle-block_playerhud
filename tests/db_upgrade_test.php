@@ -387,6 +387,36 @@ final class db_upgrade_test extends advanced_testcase {
     }
 
     /**
+     * The tables the Privacy Provider reads by user alone get an index led by userid on install, and
+     * the 2026120500 step adds it to a site installed before, without failing when run again: their
+     * only indexes started with blockinstanceid, so get_contexts_for_userid() scanned each table.
+     */
+    public function test_upgrade_adds_the_userid_indexes_the_privacy_provider_needs(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $tables = [
+            'block_playerhud_user', 'block_playerhud_rpg_progress', 'block_playerhud_ai_logs',
+            'block_playerhud_wizard_runs',
+        ];
+        $index = new \xmldb_index('userid', XMLDB_INDEX_NOTUNIQUE, ['userid']);
+        foreach ($tables as $tablename) {
+            $this->assertTrue($dbman->index_exists(new \xmldb_table($tablename), $index), "{$tablename} after install.");
+            $dbman->drop_index(new \xmldb_table($tablename), $index);
+        }
+
+        $this->set_current_version(2026113000);
+        xmldb_block_playerhud_upgrade(2026113000);
+
+        foreach ($tables as $tablename) {
+            $this->assertTrue($dbman->index_exists(new \xmldb_table($tablename), $index), "{$tablename} after upgrade.");
+        }
+
+        $this->set_current_version(2026113000);
+        xmldb_block_playerhud_upgrade(2026113000);
+    }
+
+    /**
      * The non-unique indexes install.xml declares.
      *
      * @return array[] Table name, index name and fields of each.
