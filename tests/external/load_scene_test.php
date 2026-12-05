@@ -59,6 +59,43 @@ final class load_scene_test extends external_base_testcase {
     }
 
     /**
+     * Choice text, class and item names typed as entities reach the response as the literal,
+     * tag-like text the student sees, and the response still validates: PARAM_TEXT declarations
+     * made the web service fail with "invalidresponse" and the scene never opened.
+     */
+    public function test_load_scene_response_keeps_tag_like_names(): void {
+        global $DB;
+
+        $chapter = $this->create_chapter('Chapter 1');
+        $start   = $this->create_node($chapter->id, 'A locked door.', true);
+        $choice  = $this->create_choice($start->id, '&lt;i&gt;Open&lt;/i&gt;');
+        $item    = $this->create_item($this->instanceid, '&lt;b&gt;Key&lt;/b&gt;');
+        $classid = $DB->insert_record('block_playerhud_classes', (object) [
+            'blockinstanceid' => $this->instanceid,
+            'name'            => '&lt;u&gt;Mage&lt;/u&gt;',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        $DB->update_record('block_playerhud_choices', (object) [
+            'id'            => $choice->id,
+            'req_class_id'  => $classid,
+            'cost_itemid'   => $item->id,
+            'cost_item_qty' => 1,
+        ]);
+
+        $result = load_scene::execute($this->instanceid, $this->course->id, (int) $chapter->id);
+        $cleaned = external_api::clean_returnvalue(load_scene::execute_returns(), $result);
+
+        $choicedata = $cleaned['node']['choices'][0];
+        $this->assertSame('<i>Open</i>', $choicedata['text']);
+        $this->assertSame('<u>Mage</u>', $choicedata['req_class_name']);
+        $this->assertSame('<b>Key</b>', $choicedata['cost_item_name']);
+        $this->assertStringContainsString('<u>Mage</u>', $choicedata['str_req_class']);
+        $this->assertStringContainsString('<b>Key</b>', $choicedata['str_cost_item']);
+        $this->assertStringContainsString('<b>Key</b>', $choicedata['str_missing_item']);
+    }
+
+    /**
      * A role that can view but not interact must not have story progress written on its behalf:
      * entering a chapter used to create the player's progress row and save the start scene even
      * for such a role. The scene is still shown, and a role that may interact keeps the saved

@@ -118,7 +118,9 @@ class collect_item extends external_api {
                 'won' => new external_value(PARAM_BOOL, 'If this collection reached 100% of the game', VALUE_OPTIONAL),
             ], 'Game Stats', VALUE_OPTIONAL),
             'item_data' => new external_single_structure([
-                'name' => new external_value(PARAM_TEXT, 'Item Name', VALUE_OPTIONAL),
+                // Plain text (utils::plain_string()), so a name typed as entities arrives decoded
+                // into tag-like text: PARAM_TEXT would reject it. The JS writes it as text.
+                'name' => new external_value(PARAM_RAW, 'Item name as plain text', VALUE_OPTIONAL),
                 'xp' => new external_value(PARAM_INT, 'XP Value', VALUE_OPTIONAL),
                 'qty' => new external_value(PARAM_INT, 'Quantity granted by this collection', VALUE_OPTIONAL),
                 'image' => new external_value(PARAM_RAW, 'Image URL or Emoji', VALUE_OPTIONAL),

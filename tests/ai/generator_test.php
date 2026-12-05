@@ -81,6 +81,27 @@ final class generator_test extends external_base_testcase {
     }
 
     /**
+     * A name with markup is cleaned like the form cleans a typed one (PARAM_TEXT), as the class
+     * and chapter paths already do: stored raw, it came back from generate_ai_content as an
+     * item_name that its PARAM_TEXT return declaration rejected with "invalidresponse".
+     */
+    public function test_save_item_strips_markup_from_an_ai_name(): void {
+        global $DB;
+
+        $generator = new generator($this->instanceid);
+
+        $result = $this->call_save_item($generator, [
+            'name' => '<b>Potion</b>',
+            'description' => 'A short description.',
+            'emoji' => '🧪',
+        ]);
+
+        $item = $DB->get_record('block_playerhud_items', ['blockinstanceid' => $this->instanceid], '*', MUST_EXIST);
+        $this->assertSame('Potion', $item->name);
+        $this->assertSame('Potion', $result['item_name']);
+    }
+
+    /**
      * Regression test for the security-audit finding: an AI-generated description must go
      * through the same sanitize_rich_description() the professor-authored path applies
      * (tab_items.php) — a modal skeleton embedded in the response must not survive intact, since

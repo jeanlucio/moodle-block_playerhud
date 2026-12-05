@@ -82,6 +82,22 @@ final class collect_item_test extends external_base_testcase {
     }
 
     /**
+     * An item name typed as entities reaches the response as the literal, tag-like text the
+     * student sees, and the response still validates: a PARAM_TEXT declaration made the web
+     * service fail with "invalidresponse", so collecting such an item broke the drop.
+     */
+    public function test_collect_item_response_keeps_a_tag_like_item_name(): void {
+        $item   = $this->create_item($this->instanceid, '&lt;b&gt;Key&lt;/b&gt;', ['xp' => 10]);
+        $dropid = $this->create_drop($item->id, 5);
+
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
+
+        $this->assertTrue($cleaned['success']);
+        $this->assertSame('<b>Key</b>', $cleaned['item_data']['name']);
+    }
+
+    /**
      * A non-existent drop is caught and reported as success=false rather than
      * bubbling up an exception.
      */

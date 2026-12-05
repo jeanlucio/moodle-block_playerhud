@@ -290,11 +290,12 @@ class generator {
         global $DB;
 
         // The AI's JSON is untrusted input: coerce to string defensively (a malformed response
-        // could hand back an unexpected type) and clamp name to the column's own char(255) limit,
-        // same defensive pattern already used for AI story text in wizard_run_step.php.
+        // could hand back an unexpected type), clean the name as the item form cleans a typed one
+        // (PARAM_TEXT, also what the generate_ai_content return declares) and clamp it to the
+        // column's own char(255) limit, as generate_class() does for a class name.
         $item = new \stdClass();
         $item->blockinstanceid = $this->instanceid;
-        $item->name = \core_text::substr($this->scalar_text($data['name'] ?? null), 0, 255);
+        $item->name = \core_text::substr(clean_param($this->scalar_text($data['name'] ?? null), PARAM_TEXT), 0, 255);
         $item->description = \block_playerhud\utils::sanitize_rich_description(
             $this->scalar_text($data['description'] ?? null)
         );

@@ -45,24 +45,27 @@ class scene_helper {
         return new external_single_structure([
             'node' => new external_single_structure([
                 'content' => new external_value(PARAM_RAW, 'Scene HTML content'),
+                // Labels and names are plain text (utils::plain_string()): a name typed as entities
+                // arrives decoded into tag-like text, which PARAM_TEXT would reject. The JS writes
+                // them with textContent.
                 'choices' => new external_multiple_structure(
                     new external_single_structure([
                         'id'               => new external_value(PARAM_INT, 'Choice ID'),
-                        'text'             => new external_value(PARAM_TEXT, 'Choice label text'),
+                        'text'             => new external_value(PARAM_RAW, 'Choice label as plain text'),
                         'btnclass'         => new external_value(PARAM_TEXT, 'Bootstrap button class'),
                         'disabled'         => new external_value(PARAM_BOOL, 'Whether the button is disabled'),
-                        'req_class_name'   => new external_value(PARAM_TEXT, 'Required class name, empty if none'),
+                        'req_class_name'   => new external_value(PARAM_RAW, 'Required class name as plain text, empty if none'),
                         'req_class_met'    => new external_value(PARAM_BOOL, 'Whether class requirement is met'),
                         'req_karma_min'    => new external_value(PARAM_INT, 'Minimum karma required, 0 if none'),
                         'req_karma_met'    => new external_value(PARAM_BOOL, 'Whether karma requirement is met'),
-                        'cost_item_name'   => new external_value(PARAM_TEXT, 'Cost item name, empty if none'),
+                        'cost_item_name'   => new external_value(PARAM_RAW, 'Cost item name as plain text, empty if none'),
                         'cost_item_qty'    => new external_value(PARAM_INT, 'Cost item quantity'),
                         'cost_item_met'    => new external_value(PARAM_BOOL, 'Whether item cost is met'),
-                        'str_req_class'    => new external_value(PARAM_TEXT, 'Localised class requirement label'),
+                        'str_req_class'    => new external_value(PARAM_RAW, 'Localised class requirement label, plain text'),
                         'str_req_karma'    => new external_value(PARAM_TEXT, 'Localised karma requirement label'),
                         'str_low_karma'    => new external_value(PARAM_TEXT, 'Localised low karma warning'),
-                        'str_cost_item'    => new external_value(PARAM_TEXT, 'Localised item cost label'),
-                        'str_missing_item' => new external_value(PARAM_TEXT, 'Localised missing item message'),
+                        'str_cost_item'    => new external_value(PARAM_RAW, 'Localised item cost label, plain text'),
+                        'str_missing_item' => new external_value(PARAM_RAW, 'Localised missing item message, plain text'),
                         'is_preview'       => new external_value(PARAM_BOOL, 'Preview mode flag'),
                     ])
                 ),
