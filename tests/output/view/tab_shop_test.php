@@ -189,7 +189,9 @@ final class tab_shop_test extends advanced_testcase {
     }
 
     /**
-     * A one-time trade the student already completed is marked as such.
+     * A one-time trade the student already completed is marked as such, and its requirements no
+     * longer show what the student owns (in red, the count read as missing items), in the full
+     * card or in the compact grid and its popover.
      */
     public function test_export_for_template_marks_completed_onetime_trade(): void {
         global $DB;
@@ -207,5 +209,27 @@ final class tab_shop_test extends advanced_testcase {
 
         $this->assertCount(1, $data['trades']);
         $this->assertTrue($data['trades'][0]['is_completed']);
+        $req = $data['trades'][0]['requirements'][0];
+        $this->assertFalse($req['show_owned']);
+        $this->assertSame('', $req['compact_qty_class']);
+        $this->assertSame('', $req['popover_content']);
+        $this->assertSame('1x Coin', $req['popover_label']);
+    }
+
+    /**
+     * A trade still on offer keeps the owned count, coloured by whether the student can pay.
+     */
+    public function test_export_for_template_shows_the_owned_count_on_an_open_trade(): void {
+        $coinid = $this->create_item('Coin');
+        $hatid = $this->create_item('Hat');
+        $this->create_trade('Trade Hat', $coinid, $hatid, true);
+
+        $tab = new tab_shop(new \stdClass(), $this->make_player(), $this->instanceid, $this->course->id);
+        $data = $tab->export_for_template($this->createMock(\renderer_base::class));
+
+        $req = $data['trades'][0]['requirements'][0];
+        $this->assertTrue($req['show_owned']);
+        $this->assertSame('ph-shop-item-lack', $req['compact_qty_class']);
+        $this->assertStringContainsString('text-danger', $req['popover_content']);
     }
 }

@@ -42,7 +42,7 @@
                 "requirements": [
                     {
                         "qty": 3, "name": "Wood", "is_image": false, "image_content": "🪵",
-                        "user_qty": 5, "qty_class": "text-success",
+                        "user_qty": 5, "show_owned": true, "qty_class": "text-success",
                         "popover_title": "3x Wood",
                         "popover_content": "<span class=\"text-success\">You have: 5</span>",
                         "popover_label": "3x Wood — You have: 5",
@@ -101,9 +101,11 @@
                                                 <span class="fw-bold fs-6">{{qty}}x</span>
                                                 <span class="fw-normal">{{name}}</span>
                                             </div>
+                                            {{#show_owned}}
                                             <small class="fw-bold {{qty_class}} ph-text-xs lh-1 text-wrap w-100">
                                                 {{#str}} trade_you_have, block_playerhud, {{user_qty}} {{/str}}
                                             </small>
+                                            {{/show_owned}}
                                         </div>
                                     </div>
                                     {{/requirements}}

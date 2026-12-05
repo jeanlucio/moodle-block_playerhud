@@ -160,19 +160,30 @@ class tab_shop implements renderable, templatable {
                     $itemname = utils::plain_string($req->name);
                     $youhave = get_string('trade_you_have', 'block_playerhud', $myqty);
                     $colorclass = $hasenough ? 'text-success' : 'text-danger';
-                    $reqsdata[] = [
+                    $popovertitle = $req->qty . 'x ' . $itemname;
+                    $reqdata = [
                         'qty' => $req->qty,
                         'name' => $itemname,
                         'is_image' => $media['is_image'],
                         'image_url' => $media['is_image'] ? $media['url'] : '',
                         'image_content' => $media['is_image'] ? '' : strip_tags($media['content']),
                         'user_qty' => $myqty,
+                        'show_owned' => true,
                         'qty_class' => $colorclass,
-                        'popover_title' => $req->qty . 'x ' . $itemname,
+                        'popover_title' => $popovertitle,
                         'popover_content' => '<span class="' . $colorclass . '">' . s($youhave) . '</span>',
-                        'popover_label' => $req->qty . 'x ' . $itemname . ' — ' . $youhave,
+                        'popover_label' => $popovertitle . ' — ' . $youhave,
                         'compact_qty_class' => $hasenough ? 'ph-shop-item-ok' : 'ph-shop-item-lack',
                     ];
+                    if ($iscompleted) {
+                        // Once the one-time trade is done the owned count means nothing, and in red it
+                        // read as missing items: show the requirement alone, in neutral colours.
+                        $reqdata['show_owned'] = false;
+                        $reqdata['popover_content'] = '';
+                        $reqdata['popover_label'] = $popovertitle;
+                        $reqdata['compact_qty_class'] = '';
+                    }
+                    $reqsdata[] = $reqdata;
                 }
 
                 // 7. Format Rewards using the bulk-loaded media array.
