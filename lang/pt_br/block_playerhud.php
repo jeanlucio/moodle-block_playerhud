@@ -442,7 +442,7 @@ $string['enable_ranking_help'] = 'Se ativado, uma aba "Ranking" estará disponí
 $string['enable_rpg_mode'] = 'Ativar Modo RPG';
 $string['enable_rpg_mode_help'] = 'Quando ativado, os estudantes podem escolher um personagem, acompanhar a história, acumular reputação e ver o retrato em evolução. Quando desativado, todos esses recursos ficam ocultos para estudantes e professores neste curso.';
 $string['enabled'] = 'Ativo?';
-$string['enabled_help'] = 'Se desmarcado, este item não aparecerá no jogo, não poderá ser coletado e desaparecerá do inventário dos estudantes se eles já o tiverem (até ser ativado novamente).';
+$string['enabled_help'] = 'Se desmarcado, este item deixa de aparecer no jogo e não pode mais ser coletado. Os estudantes que já o têm continuam com ele, marcado como arquivado na coleção, e ele continua valendo para as restrições de acesso que o exigem.';
 $string['enablepersonalkeys'] = 'Permitir chaves de IA pessoais';
 $string['enablepersonalkeys_desc'] = 'Os professores podem salvar as próprias chaves de provedores de IA no PlayerHUD. Desligado, as chaves salvas no PlayerHUD deixam de ser usadas e os professores só podem removê-las. Quem pode usar chaves pessoais também pode ser limitado por papel com a ação autorizada block/playerhud:usepersonalkey. <a href="{$a}">Ver ou apagar as chaves pessoais salvas</a>.';
 $string['err_clipboard'] = 'Não foi possível copiar para a área de transferência. Seu navegador pode estar bloqueando esta ação.';

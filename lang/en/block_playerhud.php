@@ -442,7 +442,7 @@ $string['enable_ranking_help'] = 'If enabled, a "Leaderboard" tab will be availa
 $string['enable_rpg_mode'] = 'Enable RPG Mode';
 $string['enable_rpg_mode_help'] = 'When enabled, students can choose a character, follow the story, earn reputation and see their evolving portrait. When disabled, these features are hidden for all students and teachers on this course.';
 $string['enabled'] = 'Enabled?';
-$string['enabled_help'] = 'If unchecked, this item will not appear in the game, cannot be collected, and will disappear from students\' inventories if they already have it (until enabled again).';
+$string['enabled_help'] = 'If unchecked, this item no longer appears in the game and can no longer be collected. Students who already have it keep it, marked as archived in their collection, and it still counts for the access restrictions that require it.';
 $string['enablepersonalkeys'] = 'Allow personal AI keys';
 $string['enablepersonalkeys_desc'] = 'Teachers may save their own AI provider keys in the PlayerHUD. When this is off, the keys saved in the PlayerHUD are no longer used and teachers can only remove them. Who may use personal keys can also be limited by role with the capability block/playerhud:usepersonalkey. <a href="{$a}">Review or delete the saved personal keys</a>.';
 $string['err_clipboard'] = 'Unable to copy to clipboard. Your browser might block this action.';
