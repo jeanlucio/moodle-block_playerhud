@@ -77,6 +77,11 @@ holds a key.
 **Within the chosen tier**, the direct providers are tried in the order Gemini →
 Groq → OpenAI-compatible (first key found is used; if its call fails, the next is tried).
 
+**The course switch comes before every tier.** Where a course turned off "Allow AI tools for this
+course" (Moodle 5.1+), the AI tools are not offered there and the server refuses a generation or
+assistant request before choosing a tier, so no key, the AI Hub included, and no `core_ai` provider
+receives anything — even through a direct web service call.
+
 This also means: if a teacher configured their own key in the AI Hub,
 PlayerHUD uses it automatically — no need to re-enter the key in PlayerHUD.
 

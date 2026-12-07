@@ -673,11 +673,15 @@ class generator {
     /**
      * Tells whether a request from this block would reach any AI source.
      *
-     * The same ladder call_with_fallback() follows: a key of any tier, or core_ai when no tier holds one.
+     * The same ladder call_with_fallback() follows: a key of any tier, or core_ai when no tier holds one. A page
+     * whose course (or activity) has the AI tools turned off has none.
      *
      * @return bool
      */
     public function has_ai_source(): bool {
+        if (!$this->enabled_in_context()) {
+            return false;
+        }
         [$geminikey, $groqkey, $openaikey, $openaiurl] = $this->load_api_keys();
         if (!empty($geminikey) || !empty($groqkey) || !empty($openaikey)) {
             return true;
@@ -686,8 +690,7 @@ class generator {
     }
 
     /**
-     * Returns true when Moodle core_ai has at least one provider configured for text generation
-     * and, on Moodle versions that support it, AI tools are not disabled for this block's page.
+     * Returns true when Moodle core_ai has at least one provider configured for text generation.
      *
      * Compatible with Moodle 4.5+ — the manager is retrieved via the dependency
      * container, which injects the dependencies for the running version.
@@ -705,41 +708,54 @@ class generator {
             $actionclass = \core_ai\aiactions\generate_text::class;
             $manager = \core\di::get(\core_ai\manager::class);
             $providers = $manager->get_providers_for_actions([$actionclass], true);
-            if (empty($providers[$actionclass])) {
-                return false;
-            }
-            return $this->action_enabled_in_context($manager, $actionclass);
+            return !empty($providers[$actionclass]);
         } catch (\Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Checks the per-course/per-module "Enable AI tools" override, when the running Moodle
-     * version supports it.
+     * Tells whether the course (or the activity) of the block's page has the AI tools turned on.
      *
-     * core_ai\manager::is_action_enabled_in_context() was added to Moodle core after 4.5
-     * (course.enableaitools / course_modules.enableaitools do not exist on 4.5, so the method
-     * itself is undefined there). This plugin supports 4.5+5.x, so the check is skipped —
-     * never blocking — on versions where the method does not exist, exactly like every other
-     * class_exists()/method_exists() guarded integration in this codebase.
+     * The switch says whether the course accepts AI tools at all, whoever provides them, so it holds
+     * for every rung of the ladder: the block's own keys, the keys borrowed from the AI Hub and
+     * core_ai. Core answers from Moodle 5.1; before it there is no such switch and the answer is yes.
      *
-     * @param \core_ai\manager $manager The AI manager instance.
-     * @param string $actionclass Fully qualified AI action class name.
      * @return bool
      */
-    protected function action_enabled_in_context(\core_ai\manager $manager, string $actionclass): bool {
+    public function enabled_in_context(): bool {
+        if (!class_exists(\core_ai\manager::class) || !class_exists(\core_ai\aiactions\generate_text::class)) {
+            return true;
+        }
+        try {
+            $manager = \core\di::get(\core_ai\manager::class);
+        } catch (\Throwable $e) {
+            return true;
+        }
         if (!method_exists($manager, 'is_action_enabled_in_context')) {
             return true;
         }
-        return $manager->is_action_enabled_in_context($this->context, $actionclass);
+        return (bool) $manager->is_action_enabled_in_context($this->context, \core_ai\aiactions\generate_text::class);
+    }
+
+    /**
+     * Refuses to go on when the course (or the activity) of the block's page has the AI tools turned off.
+     *
+     * @return void
+     * @throws \moodle_exception When the AI tools are turned off.
+     */
+    protected function require_enabled_in_context(): void {
+        if (!$this->enabled_in_context()) {
+            throw new \moodle_exception('ai_error_disabledincourse', 'block_playerhud');
+        }
     }
 
     /**
      * Generates text via the Moodle core_ai subsystem.
      *
      * Combines system and user prompt parts into a single string (core_ai accepts only
-     * one prompttext field). Compatible with Moodle 4.5+.
+     * one prompttext field). Compatible with Moodle 4.5+. The course's switch for the AI tools was
+     * checked by the caller before any rung of the ladder.
      *
      * @param array $parts Prompt parts with 'system' and 'user' keys.
      * @return array Result with keys: success (bool), data (string), message (string), provider (string).
@@ -751,7 +767,7 @@ class generator {
             $actionclass = \core_ai\aiactions\generate_text::class;
             $manager = \core\di::get(\core_ai\manager::class);
             $providers = $manager->get_providers_for_actions([$actionclass], true);
-            if (empty($providers[$actionclass]) || !$this->action_enabled_in_context($manager, $actionclass)) {
+            if (empty($providers[$actionclass])) {
                 return ['success' => false, 'message' => ''];
             }
             $action = new \core_ai\aiactions\generate_text(
@@ -793,10 +809,13 @@ class generator {
      * @param string $description Short label of what is being generated, reported to the
      *               AI Hub's usage log when a hub-borrowed key serves the request.
      * @return array Result array with keys 'success', 'data', 'provider'.
-     * @throws \moodle_exception If all providers fail or no keys are configured.
+     * @throws \moodle_exception If the AI tools are turned off in the course, all providers fail or no keys
+     *         are configured.
      */
     protected function call_with_fallback(array $parts, string $description = ''): array {
         global $USER;
+
+        $this->require_enabled_in_context();
 
         [$geminikey, $groqkey, $openaikey, $openaiurl, $openaimodel, $keysource] = $this->load_api_keys();
 

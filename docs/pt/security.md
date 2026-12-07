@@ -75,6 +75,8 @@ O PlayerHUD seleciona o provedor de IA **nível por nível**, seguindo a escada 
 
 **Dentro do nível escolhido**, os provedores diretos são testados na ordem Gemini → Groq → OpenAI-compatível (a primeira chave encontrada é usada; se a chamada falhar, o próximo é tentado).
 
+**A opção do curso vem antes de todos os níveis.** Onde um curso desligou "Permitir ferramentas de IA para este curso" (Moodle 5.1+), as ferramentas de IA não são oferecidas ali e o servidor recusa um pedido de geração ou do assistente antes de escolher um nível, então nenhuma chave, a do AI Hub incluída, e nenhum provedor do `core_ai` recebe nada — mesmo numa chamada direta ao web service.
+
 Isso também significa: se o professor configurou sua própria chave no hub PlayerGames, o PlayerHUD a utiliza automaticamente — sem necessidade de recadastrar no PlayerHUD.
 
 ### Provedores diretos suportados

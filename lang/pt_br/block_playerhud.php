@@ -39,6 +39,7 @@ $string['ai_error_apikey'] = 'Chave da API Gemini não configurada nas configura
 $string['ai_error_coreai_empty'] = 'O provedor de IA do Moodle enviou uma resposta vazia.';
 $string['ai_error_coreai_exception'] = 'IA do Moodle: {$a}';
 $string['ai_error_coreai_failed'] = 'O provedor de IA do Moodle não conseguiu responder.';
+$string['ai_error_disabledincourse'] = 'As ferramentas de IA estão desativadas neste curso.';
 $string['ai_error_empty_answer'] = '{$a} respondeu sem nenhum texto.';
 $string['ai_error_no_keys'] = 'Nenhuma chave de IA configurada (nem pelo Mestre, nem pela Instituição).';
 $string['ai_error_offline'] = 'IA Offline: {$a}';

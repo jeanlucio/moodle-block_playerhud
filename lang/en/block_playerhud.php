@@ -39,6 +39,7 @@ $string['ai_error_apikey'] = 'Gemini API Key not configured in plugin settings.'
 $string['ai_error_coreai_empty'] = 'The Moodle AI provider sent an empty answer.';
 $string['ai_error_coreai_exception'] = 'Moodle AI: {$a}';
 $string['ai_error_coreai_failed'] = 'The Moodle AI provider could not answer.';
+$string['ai_error_disabledincourse'] = 'The AI tools are turned off in this course.';
 $string['ai_error_empty_answer'] = '{$a} answered without any text.';
 $string['ai_error_no_keys'] = 'No AI key configured (neither by Game Master nor by Institution).';
 $string['ai_error_offline'] = 'AI Offline: {$a}';

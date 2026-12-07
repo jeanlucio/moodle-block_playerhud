@@ -42,10 +42,13 @@ class chat extends generator {
      * @param array $messages Conversation history as [{role, content}, ...].
      *              Roles must be 'user' or 'assistant'.
      * @return array {reply: string, action: array|null, provider: string}
-     * @throws \moodle_exception If no key is available or all providers fail.
+     * @throws \moodle_exception If the AI tools are turned off in the course, no key is available or all
+     *         providers fail.
      */
     public function send(string $systemprompt, array $messages): array {
         global $USER;
+
+        $this->require_enabled_in_context();
 
         [$geminikey, $groqkey, $openaikey, $openaiurl, $openaimodel, $keysource] = $this->load_api_keys();
 
