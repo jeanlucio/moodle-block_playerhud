@@ -24,7 +24,7 @@
 import $ from 'jquery';
 import Notification from 'core/notification';
 import Ajax from 'core/ajax';
-import Str from 'core/str';
+import Str, {getString} from 'core/str';
 
 /**
  * Globals to hold config strings.
@@ -303,6 +303,56 @@ const updateCardUi = (trigger, hasTimer, isLimit, resp, originalHtml) => {
 };
 
 /**
+ * Refreshes the trade cards on the page that ask for the item just collected.
+ *
+ * The balance comes from the server (collect_item, by the rule the trade itself applies), so this
+ * only redraws the owned count and swaps the trade button: process_trade.php still checks the
+ * balance, the group and the one-time rule when the trade is performed.
+ *
+ * @param {Number} itemId Collected item ID.
+ * @param {Number} balance Units of the item the user can spend now.
+ */
+const updateTradeCards = async(itemId, balance) => {
+    const selector = `.ph-trade-widget-card[data-ph-trade-open] [data-ph-req-itemid="${Number(itemId)}"]`;
+    const rows = document.querySelectorAll(selector);
+    if (!rows.length) {
+        return;
+    }
+
+    let ownedText;
+    try {
+        ownedText = await getString('trade_you_have', 'block_playerhud', balance);
+    } catch (ex) {
+        Notification.exception(ex);
+        return;
+    }
+    const cards = new Set();
+
+    rows.forEach(row => {
+        row.dataset.phReqHave = String(balance);
+        const enough = balance >= Number(row.dataset.phReqQty);
+        const owned = row.querySelector('.ph-trade-owned');
+        if (owned) {
+            owned.textContent = ownedText;
+            owned.classList.toggle('text-success', enough);
+            owned.classList.toggle('text-danger', !enough);
+        }
+        cards.add(row.closest('.ph-trade-widget-card'));
+    });
+
+    cards.forEach(card => {
+        const canAfford = Array.from(card.querySelectorAll('[data-ph-req-itemid]'))
+            .every(row => Number(row.dataset.phReqHave) >= Number(row.dataset.phReqQty));
+        const perform = card.querySelector('[data-ph-trade-action="perform"]');
+        const locked = card.querySelector('[data-ph-trade-action="locked"]');
+        if (perform && locked) {
+            perform.hidden = !canAfford;
+            locked.hidden = canAfford;
+        }
+    });
+};
+
+/**
  * Fires at most one celebration overlay for a collection, by priority:
  * beating the game (100%) > level-up > first PlayerCoin. The coin milestone is
  * independent of XP (coins grant none), so it never coincides with the others.
@@ -390,6 +440,11 @@ const handleCollectionSuccess = (trigger, resp, originalHtml, strings) => {
 
     if (resp.game_data) {
         updateHud(resp.game_data, resp.item_data);
+    }
+
+    // Cards rendered by an older filter carry no data-ph-req-* attributes and keep their page-load state.
+    if (resp.item_data && resp.item_data.itemid && resp.item_data.balance !== undefined) {
+        updateTradeCards(resp.item_data.itemid, resp.item_data.balance);
     }
 
     triggerCelebration(resp);

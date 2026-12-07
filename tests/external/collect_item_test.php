@@ -82,6 +82,31 @@ final class collect_item_test extends external_base_testcase {
     }
 
     /**
+     * The response names the collected item and the units of it the user can spend now, counted by
+     * the rule the trade applies (a consumed unit no longer counts), so the trade cards on the page
+     * can refresh without a reload.
+     */
+    public function test_collect_item_response_reports_the_spendable_balance(): void {
+        global $USER;
+
+        $item   = $this->create_item($this->instanceid, 'Token', ['xp' => 0]);
+        $dropid = $this->create_drop($item->id, 5);
+
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
+        $this->assertSame((int) $item->id, $cleaned['item_data']['itemid']);
+        $this->assertSame(1, $cleaned['item_data']['balance']);
+
+        $this->assertTrue(
+            \block_playerhud\local\external_items::consume($this->instanceid, (int) $item->id, (int) $USER->id, 1)
+        );
+        collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
+        $this->assertSame(2, $cleaned['item_data']['balance'], 'Three collected, one spent.');
+    }
+
+    /**
      * An item name typed as entities reaches the response as the literal, tag-like text the
      * student sees, and the response still validates: a PARAM_TEXT declaration made the web
      * service fail with "invalidresponse", so collecting such an item broke the drop.

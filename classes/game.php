@@ -424,6 +424,10 @@ class game {
         $newcount = $count + 1;
 
         $itemdata = [
+            'itemid' => (int)$item->id,
+            // Units the player can spend now, by the rule trade_manager::execute_trade() applies, so
+            // the trade cards on the page can refresh their owned count without a reload.
+            'balance' => \block_playerhud\local\external_items::get_available_quantity($instanceid, (int)$item->id, $userid),
             'name' => utils::plain_string($item->name),
             'xp' => $earnedxp,
             'qty' => $qty,
