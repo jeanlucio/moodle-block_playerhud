@@ -24,7 +24,7 @@
 import $ from 'jquery';
 import Notification from 'core/notification';
 import Ajax from 'core/ajax';
-import Str, {getString} from 'core/str';
+import {getString, getStrings} from 'core/str';
 
 /**
  * Globals to hold config strings.
@@ -584,16 +584,15 @@ export const init = () => {
         ok: M.util.get_string('ok', 'moodle'),
     };
 
-    // Async update via Str module for AJAX-fragment contexts (e.g. forum posts with
-    // shortcodes) where strings_for_js may not yet have been processed.
-    // Wrapped in try/catch: if Str.get_strings is unavailable for any reason (e.g.
-    // core/str interop differs between Moodle versions), execution continues and the
+    // Async update via core/str for AJAX-fragment contexts (e.g. forum posts with
+    // shortcodes) where strings_for_js may not yet have been processed. core/str has only
+    // named exports, so a default import of it is undefined. If the request fails, the
     // synchronous M.util values above are used as-is.
     (async() => {
         try {
             const [collected, cooldownBadge, immediate, singleCollection,
                 strError, lastCollected, level, xp, noDescription,
-                confirmTitle, yes, cancel, errorTitle, ok] = await Str.get_strings([
+                confirmTitle, yes, cancel, errorTitle, ok] = await getStrings([
                 {key: 'collected', component: 'block_playerhud'},
                 {key: 'drop_cooldown_badge', component: 'block_playerhud'},
                 {key: 'drops_immediate', component: 'block_playerhud'},
@@ -624,7 +623,7 @@ export const init = () => {
             appStrings.errorTitle = errorTitle;
             appStrings.ok = ok;
         } catch (e) {
-            // Str.get_strings unavailable or failed; the M.util fallbacks remain active.
+            // The strings request failed; the M.util fallbacks remain active.
         }
     })();
 
@@ -907,7 +906,7 @@ export const init = () => {
 
             toggleLoading(trigger, false, originalHtml);
             // Uses appStrings (already loaded synchronously via M.util.get_string() in init(),
-            // see the "error" business rule this responds to) instead of a fresh Str.get_strings()
+            // see the "error" business rule this responds to) instead of a fresh getStrings()
             // call — a moodle_exception thrown by a business rule the student can legitimately
             // hit (e.g. the collection limit) reaches this branch as resp.success === false, and
             // must never be able to fail itself just to report that outcome.
