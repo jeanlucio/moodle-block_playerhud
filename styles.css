@@ -1596,6 +1596,10 @@
 .filter_playerhud .ph-report-progress-xs .progress-bar {
     width: var(--ph-progress, 0%);
 }
+.block_playerhud .ph-report-bar .progress-bar,
+.path-blocks-playerhud .ph-report-bar .progress-bar {
+    width: var(--ph-progress, 0%);
+}
 .block_playerhud .ph-opacity-80,
 .path-blocks-playerhud .ph-opacity-80,
 .filter_playerhud .ph-opacity-80 {

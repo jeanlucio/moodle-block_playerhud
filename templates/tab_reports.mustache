@@ -81,9 +81,9 @@
                     {{#charts.has_levels}}
                         {{#charts.levels}}
                             <div class="d-flex align-items-center mb-1 small">
-                                <div class="fw-bold ph-w-50">{{str.level}} {{label}}</div>
+                                <div class="fw-bold ph-w-80 text-nowrap flex-shrink-0">{{str.level}} {{label}}</div>
                                 <div class="flex-grow-1 mx-2">
-                                    <div class="progress ph-h-10" aria-hidden="true">
+                                    <div class="progress ph-h-10 ph-report-bar" aria-hidden="true">
                                         <div class="progress-bar bg-info" style="--ph-progress: {{percent}}%"></div>
                                     </div>
                                 </div>
@@ -125,7 +125,7 @@
                         <div class="d-flex align-items-center mb-1 small">
                             <div class="flex-grow-1 text-truncate me-2" title="{{label}}">{{label}}</div>
                             <div class="ph-w-80 mx-2">
-                                <div class="progress ph-h-10" aria-hidden="true">
+                                <div class="progress ph-h-10 ph-report-bar" aria-hidden="true">
                                     <div class="progress-bar {{#no_claims}}bg-secondary{{/no_claims}}{{^no_claims}}bg-warning{{/no_claims}}"
                                          style="--ph-progress: {{percent}}%"></div>
                                 </div>
