@@ -354,14 +354,7 @@ class execute_chat_action extends external_api {
      * @return array Result with success, message, redirect_url.
      */
     private static function action_open_tab(int $instanceid, int $courseid, array $p): array {
-        $labels = [
-            'items'    => get_string('tab_items', 'block_playerhud'),
-            'quests'   => get_string('tab_quests', 'block_playerhud'),
-            'classes'  => get_string('tab_classes', 'block_playerhud'),
-            'chapters' => get_string('tab_chapters', 'block_playerhud'),
-            'reports'  => get_string('tab_reports', 'block_playerhud'),
-            'config'   => get_string('tab_config', 'block_playerhud'),
-        ];
+        $labels = \block_playerhud\ai\chat::tab_labels();
         $tab = isset($p['tab']) ? clean_param($p['tab'], PARAM_ALPHA) : '';
 
         if (!isset($labels[$tab])) {

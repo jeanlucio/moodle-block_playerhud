@@ -195,9 +195,10 @@ class context_builder {
             $lines[] = "### create_item";
             $lines[] = "Create a new collectible item.";
             $lines[] = "\x60\x60\x60";
-            $lines[] = '{"type":"create_item","label":"Create item: <name> (<xp> XP)",'
-                . '"params":{"theme":"<theme>","xp":<int>,"create_drop":<bool>}}';
+            $lines[] = '{"type":"create_item",'
+                . '"params":{"name":"<name>","theme":"<theme>","xp":<int>,"create_drop":<bool>}}';
             $lines[] = "\x60\x60\x60";
+            $lines[] = "- name: the item name you suggest, in your reply language";
             $lines[] = "- theme: short English description of the item concept";
             $lines[] = "- xp: integer, must be > 0";
             $lines[] = "- create_drop: true if the item should also have a drop location\n";
@@ -207,7 +208,7 @@ class context_builder {
             $lines[] = "### create_quest";
             $lines[] = "Create a new quest milestone.";
             $lines[] = "\x60\x60\x60";
-            $lines[] = '{"type":"create_quest","label":"Create quest: <name>",'
+            $lines[] = '{"type":"create_quest",'
                 . '"params":{"name":"<name>","description":"<desc>",'
                 . '"type":<1|2|3|7>,"target_value":<int>,"reward_xp":<int>}}';
             $lines[] = "\x60\x60\x60";
@@ -219,9 +220,10 @@ class context_builder {
         $lines[] = "Generate a full interactive story chapter with branching nodes and choices.";
         $lines[] = "Use this when the teacher wants to create narrative content for the course.";
         $lines[] = "\x60\x60\x60";
-        $lines[] = '{"type":"create_chapter","label":"Create chapter: <title>",'
-            . '"params":{"theme":"<theme>","karma_gain":<int>,"karma_loss":<int>,"item_qty":<int>}}';
+        $lines[] = '{"type":"create_chapter",'
+            . '"params":{"title":"<title>","theme":"<theme>","karma_gain":<int>,"karma_loss":<int>,"item_qty":<int>}}';
         $lines[] = "\x60\x60\x60";
+        $lines[] = "- title: the chapter title you suggest, in your reply language";
         $lines[] = "- theme: narrative description in the course language (can be long and detailed)";
         $lines[] = "- karma_gain: total positive karma to distribute across choices (0 = none)";
         $lines[] = "- karma_loss: total negative karma to distribute across choices (0 = none)";
@@ -230,7 +232,7 @@ class context_builder {
         $lines[] = "### open_tab";
         $lines[] = "Navigate the teacher to a management tab.";
         $lines[] = "\x60\x60\x60";
-        $lines[] = '{"type":"open_tab","label":"Go to <tab> tab","params":{"tab":"<tab>"}}';
+        $lines[] = '{"type":"open_tab","params":{"tab":"<tab>"}}';
         $lines[] = "\x60\x60\x60";
         $lines[] = "- tab: one of: items, quests, classes, chapters, reports, config";
 
@@ -259,6 +261,6 @@ class context_builder {
             . '{"reply":"Your answer here."}'
             . "\n\n"
             . "With action:\n"
-            . '{"reply":"Here is what I suggest...","action":{"type":"...","label":"...","params":{...}}}';
+            . '{"reply":"Here is what I suggest...","action":{"type":"...","params":{...}}}';
     }
 }

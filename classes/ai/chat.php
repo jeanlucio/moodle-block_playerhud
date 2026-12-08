@@ -111,8 +111,72 @@ class chat extends generator {
         }
 
         $parsed = $this->parse_chat_response($result['data'], $result['provider']);
+        $parsed['action'] = $this->label_action($parsed['action']);
         $this->log_chat($result['provider'], $messages);
         return $parsed;
+    }
+
+    /**
+     * Names of the management tabs the open_tab action may open, keyed by tab.
+     *
+     * @return array Tab label keyed by tab name.
+     */
+    public static function tab_labels(): array {
+        return [
+            'items'    => get_string('tab_items', 'block_playerhud'),
+            'quests'   => get_string('tab_quests', 'block_playerhud'),
+            'classes'  => get_string('tab_classes', 'block_playerhud'),
+            'chapters' => get_string('tab_chapters', 'block_playerhud'),
+            'reports'  => get_string('tab_reports', 'block_playerhud'),
+            'config'   => get_string('tab_config', 'block_playerhud'),
+        ];
+    }
+
+    /**
+     * Writes the label of the confirmation card from the action itself, in the interface language.
+     *
+     * A label written by the AI copied the English wording of the prompt's examples, so the card read
+     * "Create quest: ..." in a Portuguese course. Only the name the AI suggests is kept. An action of an
+     * unknown type keeps its label: the server refuses to run it anyway.
+     *
+     * @param array|null $action Action decoded from the AI reply.
+     * @return array|null The same action with its label replaced.
+     */
+    protected function label_action(?array $action): ?array {
+        if ($action === null || !isset($action['type']) || !is_string($action['type'])) {
+            return $action;
+        }
+        $params = (isset($action['params']) && is_array($action['params'])) ? $action['params'] : [];
+        $text = static function (string $key) use ($params): string {
+            $value = (isset($params[$key]) && is_scalar($params[$key])) ? (string) $params[$key] : '';
+            return \core_text::substr(trim(clean_param($value, PARAM_TEXT)), 0, 255);
+        };
+
+        switch ($action['type']) {
+            case 'create_item':
+                $name = $text('name') !== '' ? $text('name') : $text('theme');
+                $label = get_string('assistant_label_create_item', 'block_playerhud', (object) [
+                    'name' => $name,
+                    'xp' => max(1, (int) ($params['xp'] ?? 10)),
+                ]);
+                break;
+            case 'create_quest':
+                $label = get_string('assistant_label_create_quest', 'block_playerhud', $text('name'));
+                break;
+            case 'create_chapter':
+                $title = $text('title') !== '' ? $text('title') : $text('theme');
+                $label = get_string('assistant_label_create_chapter', 'block_playerhud', $title);
+                break;
+            case 'open_tab':
+                $tabs = self::tab_labels();
+                $tab = $text('tab');
+                $label = get_string('assistant_label_open_tab', 'block_playerhud', $tabs[$tab] ?? $tabs['items']);
+                break;
+            default:
+                return $action;
+        }
+        $action['label'] = $label;
+        return $action;
     }
 
     /**

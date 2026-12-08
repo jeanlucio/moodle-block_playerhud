@@ -28,6 +28,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   instead of its texts: the collect script never managed to load its strings.
 - The initials shown in the sidebar for a student without a profile picture are as large as a
   picture.
+- The card of an action suggested by the assistant was in English in a course in another language
+  ("Create quest: ..."), because the AI copied the English examples of its instructions. The card is
+  now written in the interface language, with the name the AI suggests.
 
 ## [v1.14.0] — 2026-12-05
 
