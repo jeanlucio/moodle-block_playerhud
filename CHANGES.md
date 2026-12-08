@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.15.0] — 2026-12-08
+
+### Added
+- A trade card that filter_playerhud shows in a page refreshes after the student collects one of
+  its items in that page: the owned count and the trade button update without reloading. Needs
+  filter_playerhud v1.10.0 or later.
+
+### Changed
+- Where a course or an activity turns off "Allow AI tools for this course" (Moodle 5.1 and later),
+  the AI tools of the block are no longer offered, and the server refuses an AI request there before
+  it reaches the AI Hub or Moodle's AI providers. Before, only Moodle's AI providers followed the
+  setting.
+- The help of an item's "Enabled" setting says what disabling it really does: students who already
+  have the item keep it, marked as archived in their collection, and it still counts for the access
+  restrictions that require it.
+
+### Fixed
+- The bars of "Students per level" and "Completions per quest" in the reports tab were empty, and
+  the level label is wide enough for its text.
+- A drop shown in content loaded after the page (a forum post, for example) could show string keys
+  instead of its texts: the collect script never managed to load its strings.
+- The initials shown in the sidebar for a student without a profile picture are as large as a
+  picture.
+
 ## [v1.14.0] — 2026-12-05
 
 ### Added
