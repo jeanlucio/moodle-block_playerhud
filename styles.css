@@ -390,6 +390,22 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
     border-radius: 50%;
 }
+/* The core sizes the initials circle only up to 100px: without this, the 120px picture asked for here shrinks to its text.
+   The sidebar is shown on course pages, whose body has no .path-blocks-playerhud, so the block's own wrapper scopes it. */
+.block_playerhud .ph-sidebar-avatar-container .userinitials,
+.path-blocks-playerhud .ph-sidebar-avatar-container .userinitials {
+    width: 120px;
+    height: 120px;
+    font-size: 2.5rem;
+    border: 3px solid var(--light, #fff);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+.block_playerhud .ph-sidebar-avatar-container .userinitials,
+.block_playerhud .ph-sidebar-avatar-container .userpicture,
+.path-blocks-playerhud .ph-sidebar-avatar-container .userinitials,
+.path-blocks-playerhud .ph-sidebar-avatar-container .userpicture {
+    margin-inline-end: 0;
+}
 .block_playerhud .ph-sidebar-grid,
 .path-blocks-playerhud .ph-sidebar-grid {
     display: grid;
