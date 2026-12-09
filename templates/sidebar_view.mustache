@@ -206,12 +206,14 @@
         {{/enable_rpg}}
 
         {{#ranking}}
+        {{! The name is also text inside the link: Bootstrap 5 moves the title away when it turns the tooltip on. }}
         <a href="{{url}}"
            class="btn btn-ph-level-border shadow-sm"
            data-bs-toggle="tooltip" data-bs-placement="bottom"
            title="{{tooltip}}"
            aria-label="{{label}}">
             <span aria-hidden="true">🏆</span>
+            <span class="visually-hidden">{{label}}</span>
         </a>
         {{/ranking}}
 
