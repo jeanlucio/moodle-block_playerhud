@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.16.0] — 2026-12-09
+
+### Changed
+- Classmates see a student in the leaderboard, and the PlayerHUD section of the course profile
+  (level, XP and items), only once the student has XP and has been told so. With the first XP,
+  Huddy tells the student, with a button to leave the leaderboard; with the mascot off, the block
+  shows the same notice. When the leaderboard is off, or the student already left it, the notice
+  speaks of the profile alone. The notice comes back until the student answers it; until then the
+  student sees their own row marked "Not in the leaderboard yet", and the teacher sees every
+  student as before. Students with no XP no longer appear to classmates.
+- After the update no student has answered the notice yet, so classmates see nobody in the
+  leaderboard or in the profile until each student answers it, on their next visit with XP.
+
+### Fixed
+- Two of Huddy's screens due on the same page (a level-up and the leaderboard notice, for example)
+  no longer replace each other: the second one opens when the first is closed.
+- The card of an action suggested by the assistant was in English in a course in another language
+  ("Create quest: ..."), because the AI copied the English examples of its instructions. The card is
+  now written in the interface language, with the name the AI suggests.
+
 ## [v1.15.0] — 2026-12-08
 
 ### Added
@@ -28,9 +48,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   instead of its texts: the collect script never managed to load its strings.
 - The initials shown in the sidebar for a student without a profile picture are as large as a
   picture.
-- The card of an action suggested by the assistant was in English in a course in another language
-  ("Create quest: ..."), because the AI copied the English examples of its instructions. The card is
-  now written in the interface language, with the name the AI suggests.
 
 ## [v1.14.0] — 2026-12-05
 
