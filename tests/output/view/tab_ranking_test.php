@@ -268,6 +268,7 @@ final class tab_ranking_test extends advanced_testcase {
                 'userid' => $student->id,
                 'currentxp' => 10000 - $i,
                 'ranking_visibility' => 1,
+                'milestones' => \block_playerhud\game::MILESTONE_RANKING,
                 'enable_gamification' => 1,
                 'timecreated' => $now,
                 'timemodified' => $now,

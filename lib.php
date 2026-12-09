@@ -104,7 +104,8 @@ function block_playerhud_pluginfile($course, $birecord, $context, $filearea, $ar
  * Adds a PlayerHUD section to the user profile page.
  *
  * Only shown when viewing a profile within a course that has a PlayerHUD block
- * and the student has gamification enabled.
+ * and the student has gamification enabled; classmates see it once the student
+ * answered the notice that they do.
  *
  * @param \core_user\output\myprofile\tree $tree The profile navigation tree.
  * @param stdClass $user The user being viewed.
@@ -156,11 +157,16 @@ function block_playerhud_myprofile_navigation(
         return;
     }
 
-    // Deliberate product decision: the profile does not depend on the leaderboard. Neither the
-    // teacher turning the ranking off (enable_ranking) nor a student hiding from it
-    // (ranking_visibility, the owner's or the viewer's) changes who sees the profile section.
-    // The one opt-out that removes a student from it is enable_gamification, checked above,
-    // which takes them out of the profile and the leaderboard alike.
+    // Classmates see the section only once the student answered the notice that they do
+    // (MILESTONE_RANKING); the student and the Game Master always see it. The profile does not
+    // depend on the leaderboard otherwise: neither the teacher turning the ranking off
+    // (enable_ranking) nor a student hiding from it (ranking_visibility) changes who sees it. The
+    // one opt-out that removes a student from it is enable_gamification, checked above, which takes
+    // them out of the profile and the leaderboard alike.
+    $told = (int)$player->milestones & \block_playerhud\game::MILESTONE_RANKING;
+    if (!$iscurrentuser && !$told && !has_capability('block/playerhud:manage', $blockcontext)) {
+        return;
+    }
 
     $content = new \block_playerhud\output\profile_content((int)$instance->id, (int)$user->id);
     $data = $content->export_for_template($OUTPUT);

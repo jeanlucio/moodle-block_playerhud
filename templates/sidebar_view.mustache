@@ -75,6 +75,7 @@
             "tooltip": "Rank #1",
             "label": "Leaderboard"
         },
+        "ranking_notice": null,
         "url_disable": "#",
         "str_confirm_msg": "Sure?",
         "str_disable_gamification": "Disable",
@@ -104,6 +105,19 @@
             <i class="fa fa-question-circle" aria-hidden="true"></i>
         </a>
     </div>
+
+    {{! Notice that classmates see the student, when the mascot is off. It stays until the student answers. }}
+    {{#ranking_notice}}
+    <div class="alert alert-info small p-2 mb-2 ph-ranking-notice" role="status" data-instanceid="{{instanceid}}">
+        <p class="mb-2">{{text}}</p>
+        <div class="ph-ranking-notice-actions">
+            {{#url_leave}}
+            <a href="{{url_leave}}" class="btn btn-sm btn-outline-secondary" data-action="ranking-leave">{{leave}}</a>
+            {{/url_leave}}
+            <a href="{{url_ok}}" class="btn btn-sm btn-primary" data-action="ranking-ok">{{ok}}</a>
+        </div>
+    </div>
+    {{/ranking_notice}}
 
     {{! Profile picture + name }}
     <div class="text-center mb-2">

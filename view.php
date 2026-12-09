@@ -131,6 +131,28 @@ if ($tab == 'toggle_ranking_pref' && confirm_sesskey()) {
     );
 }
 
+// Logic: the student's answer to the notice that classmates see them, from the block's links when JavaScript is off.
+// The web service answer_ranking_notice does the same in place.
+if ($action === 'answer_ranking_notice' && confirm_sesskey()) {
+    require_capability('block/playerhud:interact', $context);
+    $leaveranking = optional_param('leaveranking', 0, PARAM_BOOL)
+        && \block_playerhud\utils::config_feature_enabled($config, 'ranking');
+    if ($leaveranking) {
+        \block_playerhud\game::toggle_ranking_visibility($instanceid, $USER->id, false);
+    }
+    \block_playerhud\game::mark_ranking_notice_seen($player);
+    // Leaving lands on the Leaderboard tab, which shows the student out of it; "Got it" goes back to the course.
+    $answerurl = $leaveranking
+        ? new moodle_url('/blocks/playerhud/view.php', ['id' => $courseid, 'instanceid' => $instanceid, 'tab' => 'ranking'])
+        : new moodle_url('/course/view.php', ['id' => $courseid]);
+    redirect(
+        $answerurl,
+        get_string($leaveranking ? 'ranking_notice_left' : 'privacy_updated', 'block_playerhud'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
 // Logic: Claim Quest Reward.
 if ($action === 'claim_quest' && !empty($config->enable_quests) && confirm_sesskey()) {
     // Claiming writes quest log, XP and items, like every other write path (collect, trade, use).
@@ -183,6 +205,11 @@ if ($isoptin) {
     echo $OUTPUT->render_from_template('block_playerhud/optin', $data);
 } else {
     // Main HUD Interface (Template Based).
+
+    // With the first XP classmates see the student: the mascot tells them until they answer (the call is queued
+    // at the end of the page, after any other celebration). With the mascot off the block's own notice tells them.
+    $rankingnotice = (!empty($config->enable_huddy) && !$isteacher)
+        ? \block_playerhud\game::ranking_notice_due($config, $player) : '';
 
     // A. Header Stats.
     $headerhtml = '';
@@ -396,6 +423,14 @@ if ($isoptin) {
         $PAGE->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[
             'type'  => 'intro',
             'image' => $introimg,
+        ]]);
+    }
+
+    if ($rankingnotice !== '') {
+        $PAGE->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[
+            'type'       => $rankingnotice,
+            'image'      => (new moodle_url('/blocks/playerhud/pix/huddy/hello.webp'))->out(false),
+            'instanceid' => $instanceid,
         ]]);
     }
 }

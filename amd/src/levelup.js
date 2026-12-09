@@ -22,14 +22,18 @@
  */
 
 import {get_string as getString} from 'core/str';
+import {answer as answerRankingNotice} from 'block_playerhud/ranking_notice';
 
 const OVERLAY_ID = 'ph-levelup-overlay';
 
 /**
  * Per-type preset: which lang strings to use and whether the level number is
- * drawn over the shield in the artwork.
+ * drawn over the shield in the artwork. A preset that asks for an answer (the notices
+ * that classmates see the student) offers "Got it", and closing the overlay in any way
+ * means the same; the ranking one also offers to leave the ranking.
  *
- * @type {Object<string, {titleKey: string, descKey: string, showNumber: boolean}>}
+ * @type {Object<string, {titleKey: string, descKey: string, showNumber: boolean, answers: (boolean|undefined),
+ *     leave: (boolean|undefined)}>}
  */
 const PRESETS = {
     levelup: {titleKey: 'levelup_title', descKey: 'levelup_subtitle', showNumber: true},
@@ -37,7 +41,17 @@ const PRESETS = {
     win: {titleKey: 'win_title', descKey: 'win_desc', showNumber: false},
     firstquest: {titleKey: 'firstquest_title', descKey: 'firstquest_desc', showNumber: false},
     intro: {titleKey: 'intro_title', descKey: 'intro_desc', showNumber: false},
+    ranking: {titleKey: 'ranking_notice_title', descKey: 'ranking_notice_desc', showNumber: false, answers: true, leave: true},
+    profile: {titleKey: 'profile_notice_title', descKey: 'profile_notice_desc', showNumber: false, answers: true},
 };
+
+/**
+ * Overlays waiting their turn: each one opens only once the previous one was closed, so a
+ * milestone shown on the same page as another (a level-up and the ranking notice) is never lost.
+ *
+ * @type {Promise<void>}
+ */
+let queue = Promise.resolve();
 
 /**
  * Removes the current overlay, if any, and detaches its listeners.
@@ -60,23 +74,19 @@ const dismiss = (overlay) => {
         if (previousFocus && typeof previousFocus.focus === 'function') {
             previousFocus.focus();
         }
+        if (overlay.phClosed) {
+            overlay.phClosed();
+        }
     }, 300);
 };
 
 /**
- * Shows a celebration overlay with the mascot.
+ * Opens one overlay and resolves once the user has closed it.
  *
- * Safe to call from both an AJAX response (item collection) and a page-load
- * trigger (quest claim flash). Re-entrant: any existing overlay is replaced.
- *
- * @param {Object} options Celebration descriptor.
- * @param {String} options.type Preset key (e.g. 'levelup', 'coin').
- * @param {String} options.image Absolute URL of the mascot image.
- * @param {Number} [options.level] Reached level (required by the 'levelup' preset).
+ * @param {Object} opts Celebration descriptor, see celebrate().
  * @return {Promise<void>}
  */
-export const celebrate = async(options) => {
-    const opts = options || {};
+const show = async(opts) => {
     const preset = PRESETS[opts.type];
     if (!preset || !opts.image) {
         return;
@@ -87,21 +97,20 @@ export const celebrate = async(options) => {
     if (preset.showNumber && !showNumber) {
         return;
     }
+    const instanceid = parseInt(opts.instanceid, 10);
+    const withAnswer = Boolean(preset.answers) && !isNaN(instanceid) && instanceid > 0;
+    const withLeave = withAnswer && Boolean(preset.leave);
 
     // Remember the focused element so it can be restored when the overlay closes.
     const previousFocus = document.activeElement;
 
-    // Replace any overlay already on screen.
-    const existing = document.getElementById(OVERLAY_ID);
-    if (existing) {
-        dismiss(existing);
-    }
-
     const descArg = preset.showNumber ? reachedLevel : undefined;
-    const [title, subtitle, closeLabel] = await Promise.all([
+    const [title, subtitle, closeLabel, leaveLabel, okLabel] = await Promise.all([
         getString(preset.titleKey, 'block_playerhud'),
         getString(preset.descKey, 'block_playerhud', descArg),
         getString('closebuttontitle', 'moodle'),
+        withLeave ? getString('ranking_notice_leave', 'block_playerhud') : '',
+        withAnswer ? getString('ranking_notice_ok', 'block_playerhud') : '',
     ]);
 
     const titleId = `${OVERLAY_ID}-title`;
@@ -158,32 +167,111 @@ export const celebrate = async(options) => {
     card.appendChild(titleEl);
     card.appendChild(figure);
     card.appendChild(subtitleEl);
+
+    // The notice stays due until the student answers it, so closing it any other way also means "Got it".
+    // Every other overlay just closes.
+    let answered = false;
+    const close = () => {
+        if (withAnswer && !answered) {
+            answered = true;
+            answerRankingNotice(instanceid, false);
+        }
+        dismiss(overlay);
+    };
+
+    const focusables = [closeBtn];
+    let initialFocus = closeBtn;
+    if (withAnswer) {
+        const actions = document.createElement('div');
+        actions.className = 'ph-levelup-actions';
+        if (withLeave) {
+            const leaveBtn = document.createElement('button');
+            leaveBtn.type = 'button';
+            leaveBtn.className = 'btn btn-outline-secondary';
+            leaveBtn.dataset.action = 'ranking-leave';
+            leaveBtn.textContent = leaveLabel;
+            leaveBtn.addEventListener('click', () => {
+                leaveBtn.disabled = true;
+                answered = true;
+                dismiss(overlay);
+                answerRankingNotice(instanceid, true);
+            });
+            actions.appendChild(leaveBtn);
+            focusables.push(leaveBtn);
+        }
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = 'btn btn-primary';
+        okBtn.dataset.action = 'ranking-ok';
+        okBtn.textContent = okLabel;
+        okBtn.addEventListener('click', () => close());
+        actions.appendChild(okBtn);
+        card.appendChild(actions);
+        focusables.push(okBtn);
+        initialFocus = okBtn;
+    }
+
     overlay.appendChild(card);
+    const closed = new Promise((resolve) => {
+        overlay.phClosed = resolve;
+    });
     document.body.appendChild(overlay);
 
     // Stays open until the user dismisses it: close button, a click on the
     // backdrop (outside the card) or the Escape key. Card clicks do not close.
-    closeBtn.addEventListener('click', () => dismiss(overlay));
+    closeBtn.addEventListener('click', () => close());
     overlay.addEventListener('click', (ev) => {
         if (ev.target === overlay) {
-            dismiss(overlay);
+            close();
         }
     });
     overlay.phKeyHandler = (ev) => {
         if (ev.key === 'Escape') {
-            dismiss(overlay);
+            close();
         } else if (ev.key === 'Tab') {
-            // The close button is the only focusable control, so trap focus on it.
+            // Keep focus inside the card, cycling through its buttons.
             ev.preventDefault();
-            closeBtn.focus();
+            const current = focusables.indexOf(document.activeElement);
+            const step = ev.shiftKey ? -1 : 1;
+            focusables[(current + step + focusables.length) % focusables.length].focus();
         }
     };
     document.addEventListener('keydown', overlay.phKeyHandler);
 
     // Trigger the entrance animation on the next frame so the transition runs,
-    // then move focus to the close button for keyboard users.
+    // then move focus into the card for keyboard users.
     window.requestAnimationFrame(() => {
         overlay.classList.add('ph-levelup-in');
-        closeBtn.focus();
+        initialFocus.focus();
     });
+
+    await closed;
+};
+
+/**
+ * Shows a celebration overlay with the mascot.
+ *
+ * Safe to call from both an AJAX response (item collection) and a page-load
+ * trigger (quest claim flash). An overlay already on screen is not replaced:
+ * the new one waits until it is closed.
+ *
+ * @param {Object} options Celebration descriptor.
+ * @param {String} options.type Preset key (e.g. 'levelup', 'coin', 'ranking').
+ * @param {String} options.image Absolute URL of the mascot image.
+ * @param {Number} [options.level] Reached level (required by the 'levelup' preset).
+ * @param {Number} [options.instanceid] Block instance (the 'ranking' and 'profile' presets need it to record the answer).
+ * @return {Promise<void>} Resolves once this overlay was closed.
+ */
+export const celebrate = (options) => {
+    const opts = options || {};
+    const previous = queue;
+    queue = (async() => {
+        await previous;
+        try {
+            await show(opts);
+        } catch (error) {
+            // An overlay that fails to open must not hold back the ones queued after it.
+        }
+    })();
+    return queue;
 };

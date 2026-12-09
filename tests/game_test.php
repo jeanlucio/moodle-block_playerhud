@@ -814,6 +814,7 @@ final class game_test extends advanced_testcase {
                 'blockinstanceid'    => $instanceid,
                 'userid'             => $uid,
                 'currentxp'          => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1,
                 'enable_gamification' => 1,
                 'timecreated'        => $now,
@@ -863,6 +864,7 @@ final class game_test extends advanced_testcase {
         foreach ([$student->id, $other->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -906,6 +908,7 @@ final class game_test extends advanced_testcase {
         foreach ([$student->id => 100, $expired->id => 500] as $uid => $xp) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => $xp,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -954,6 +957,7 @@ final class game_test extends advanced_testcase {
         foreach ([$student->id, $other->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -1007,6 +1011,7 @@ final class game_test extends advanced_testcase {
         foreach ([$studenta->id, $studentb->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -1064,6 +1069,7 @@ final class game_test extends advanced_testcase {
         foreach ([$viewer->id, $other->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -1110,6 +1116,7 @@ final class game_test extends advanced_testcase {
         foreach ([$inmember->id, $outmember->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => 100,
+                'milestones' => game::MILESTONE_RANKING,
                 'ranking_visibility' => 1, 'enable_gamification' => 1,
                 'timecreated' => $now, 'timemodified' => $now,
             ]);
@@ -1358,6 +1365,7 @@ final class game_test extends advanced_testcase {
         foreach ($rows as [$uid, $xp, $tm]) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => $xp,
+                'milestones' => game::MILESTONE_RANKING,
                 'enable_gamification' => 1, 'ranking_visibility' => 1, 'timecreated' => $tm, 'timemodified' => $tm,
             ]);
         }
@@ -1394,6 +1402,7 @@ final class game_test extends advanced_testcase {
         foreach ([[$enrolled->id, 100], [$ghost->id, 500]] as [$uid, $xp]) {
             $DB->insert_record('block_playerhud_user', (object) [
                 'blockinstanceid' => $instanceid, 'userid' => $uid, 'currentxp' => $xp,
+                'milestones' => game::MILESTONE_RANKING,
                 'enable_gamification' => 1, 'ranking_visibility' => 1, 'timecreated' => $now, 'timemodified' => $now,
             ]);
         }
@@ -1655,6 +1664,7 @@ final class game_test extends advanced_testcase {
         $lastgain = time() - 3600;
         $DB->insert_record('block_playerhud_user', (object) [
             'blockinstanceid' => $instanceid, 'userid' => $student->id, 'currentxp' => 40,
+            'milestones' => game::MILESTONE_RANKING,
             'ranking_visibility' => 1, 'enable_gamification' => 1, 'timecreated' => $lastgain, 'timemodified' => $lastgain,
         ]);
 

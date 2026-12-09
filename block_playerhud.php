@@ -320,8 +320,35 @@ class block_playerhud extends block_base {
                 $userpicture = $OUTPUT->user_picture($USER, ['size' => 120]);
             }
 
+            // With the first XP classmates see the student (in the ranking and the course profile): tell them, with
+            // a way out of the ranking when they are in it, until they answer. The mascot tells them when it is on;
+            // otherwise the block itself does.
+            $rankingnotice = $isteacher ? '' : \block_playerhud\game::ranking_notice_due($config, $player);
+            $rankingnoticedata = null;
+            if ($rankingnotice !== '' && empty($config->enable_huddy)) {
+                // Without JavaScript each button is a plain link that records the answer.
+                $answerurl = fn(int $leave): string => (new \moodle_url('/blocks/playerhud/view.php', [
+                    'id' => $COURSE->id,
+                    'instanceid' => $this->instance->id,
+                    'action' => 'answer_ranking_notice',
+                    'leaveranking' => $leave,
+                    'sesskey' => sesskey(),
+                ]))->out(false);
+                $inranking = ($rankingnotice === 'ranking');
+                $rankingnoticedata = [
+                    'instanceid' => (int) $this->instance->id,
+                    'text' => get_string($inranking ? 'ranking_notice_desc' : 'profile_notice_desc', 'block_playerhud'),
+                    'leave' => $inranking ? get_string('ranking_notice_leave', 'block_playerhud') : '',
+                    'ok' => get_string('ranking_notice_ok', 'block_playerhud'),
+                    'url_leave' => $inranking ? $answerurl(1) : '',
+                    'url_ok' => $answerurl(0),
+                ];
+                $this->page->requires->js_call_amd('block_playerhud/ranking_notice', 'init');
+            }
+
             // Final Data.
             $renderdata = [
+                'ranking_notice'   => $rankingnoticedata,
                 'username'         => fullname($USER),
                 'userpicture'      => $userpicture,
                 'enable_rpg'       => !empty($config->enable_rpg),
@@ -392,6 +419,14 @@ class block_playerhud extends block_base {
                 $this->page->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[
                     'type'  => 'firstquest',
                     'image' => (new \moodle_url('/blocks/playerhud/pix/huddy/quest.webp'))->out(false),
+                ]]);
+            }
+
+            if ($rankingnotice !== '' && !empty($config->enable_huddy)) {
+                $this->page->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[
+                    'type'       => $rankingnotice,
+                    'image'      => (new \moodle_url('/blocks/playerhud/pix/huddy/hello.webp'))->out(false),
+                    'instanceid' => (int) $this->instance->id,
                 ]]);
             }
 

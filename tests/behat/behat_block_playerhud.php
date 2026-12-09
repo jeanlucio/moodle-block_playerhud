@@ -160,7 +160,8 @@ class behat_block_playerhud extends behat_base {
      * Creates enrolled students with PlayerHUD player records, ranked by descending XP.
      *
      * The students are named "Ranked001 Player", "Ranked002 Player"... and Ranked001 holds the
-     * most XP, so each one's ranking position equals its number.
+     * most XP, so each one's ranking position equals its number. They were all told that they are
+     * in the ranking, so their classmates see them.
      *
      * @param int $count Number of students to create.
      * @param string $shortname Course shortname.
@@ -189,6 +190,7 @@ class behat_block_playerhud extends behat_base {
                 'currentxp'           => 10000 - $i,
                 'enable_gamification' => 1,
                 'ranking_visibility'  => 1,
+                'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
                 'timecreated'         => $now,
                 'timemodified'        => $now,
             ];
@@ -199,20 +201,50 @@ class behat_block_playerhud extends behat_base {
     /**
      * Sets a user's PlayerHUD XP in a course, creating their player record if needed.
      *
+     * The user was already told that they are in the ranking, so the notice does not cover what the
+     * scenario clicks; the notice itself is tested with the step that leaves this out.
+     *
      * @param string $username Moodle username.
      * @param int $xp XP to set.
      * @param string $shortname Course shortname.
      * @Given :username has :xp PlayerHUD XP in course :shortname
      */
     public function user_has_playerhud_xp(string $username, int $xp, string $shortname): void {
+        $this->set_playerhud_xp($username, $xp, $shortname, true);
+    }
+
+    /**
+     * Sets a user's PlayerHUD XP in a course without telling them that they are in the ranking.
+     *
+     * @param string $username Moodle username.
+     * @param int $xp XP to set.
+     * @param string $shortname Course shortname.
+     * @Given :username has :xp PlayerHUD XP and was not told about the PlayerHUD ranking in course :shortname
+     */
+    public function user_has_playerhud_xp_not_told(string $username, int $xp, string $shortname): void {
+        $this->set_playerhud_xp($username, $xp, $shortname, false);
+    }
+
+    /**
+     * Sets a user's PlayerHUD XP in a course, creating their player record if needed.
+     *
+     * @param string $username Moodle username.
+     * @param int $xp XP to set.
+     * @param string $shortname Course shortname.
+     * @param bool $told Whether the user was told that they are in the ranking.
+     * @return void
+     */
+    private function set_playerhud_xp(string $username, int $xp, string $shortname, bool $told): void {
         global $DB;
 
         $user = $DB->get_record('user', ['username' => $username], '*', MUST_EXIST);
         $instance = $this->get_playerhud_instance($shortname);
         $player = $DB->get_record('block_playerhud_user', ['blockinstanceid' => $instance->id, 'userid' => $user->id]);
+        $bit = \block_playerhud\game::MILESTONE_RANKING;
 
         if ($player) {
             $player->currentxp = $xp;
+            $player->milestones = $told ? ((int) $player->milestones | $bit) : ((int) $player->milestones & ~$bit);
             $player->timemodified = time();
             $DB->update_record('block_playerhud_user', $player);
             return;
@@ -223,6 +255,7 @@ class behat_block_playerhud extends behat_base {
             'currentxp'           => $xp,
             'enable_gamification' => 1,
             'ranking_visibility'  => 1,
+            'milestones'          => $told ? $bit : 0,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);
@@ -586,6 +619,21 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Turns the Huddy mascot off in the PlayerHUD block of a course, so the block itself shows its notices.
+     *
+     * @param string $shortname Course shortname.
+     * @Given the PlayerHUD mascot is turned off in course :shortname
+     */
+    public function playerhud_mascot_is_turned_off(string $shortname): void {
+        global $DB;
+
+        $instance = $this->get_playerhud_instance($shortname);
+        $config = \block_playerhud\utils::get_block_config($instance);
+        $config->enable_huddy = 0;
+        $DB->set_field('block_instances', 'configdata', base64_encode(serialize($config)), ['id' => $instance->id]);
+    }
+
+    /**
      * Returns the PlayerHUD block instance placed in a course.
      *
      * @param string $shortname Course shortname.
@@ -737,6 +785,8 @@ class behat_block_playerhud extends behat_base {
                 'currentxp'           => 10,
                 'enable_gamification' => 1,
                 'ranking_visibility'  => 1,
+                // Already told that they are in the ranking, so the notice does not cover the page.
+                'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
                 'timecreated'         => time(),
                 'timemodified'        => time(),
             ]);

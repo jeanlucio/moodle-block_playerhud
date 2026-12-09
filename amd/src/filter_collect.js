@@ -24,6 +24,7 @@
 import $ from 'jquery';
 import Notification from 'core/notification';
 import Ajax from 'core/ajax';
+import Config from 'core/config';
 import {getString, getStrings} from 'core/str';
 
 /**
@@ -356,25 +357,36 @@ const updateTradeCards = async(itemId, balance) => {
  * Fires at most one celebration overlay for a collection, by priority:
  * beating the game (100%) > level-up > first PlayerCoin. The coin milestone is
  * independent of XP (coins grant none), so it never coincides with the others.
+ * The notice that the first XP put the student in the ranking comes after it: the server
+ * recorded it as shown, so it must not be dropped, and the overlay waits for the previous one.
  *
  * @param {Object} resp The ajax response.
+ * @param {Number} instanceid Block instance the item was collected for.
  */
-const triggerCelebration = (resp) => {
+const triggerCelebration = (resp, instanceid) => {
     const filterCfg = window.block_playerhud_filter || {};
     const gameData = resp.game_data || {};
-    let celebration = null;
+    const celebrations = [];
 
     if (gameData.won && filterCfg.winImg) {
-        celebration = {type: 'win', image: filterCfg.winImg};
+        celebrations.push({type: 'win', image: filterCfg.winImg});
     } else if (gameData.leveled_up && filterCfg.levelupImg) {
-        celebration = {type: 'levelup', level: gameData.level, image: filterCfg.levelupImg};
+        celebrations.push({type: 'levelup', level: gameData.level, image: filterCfg.levelupImg});
     } else if (resp.milestone === 'coin' && filterCfg.coinImg) {
-        celebration = {type: 'coin', image: filterCfg.coinImg};
+        celebrations.push({type: 'coin', image: filterCfg.coinImg});
+    }
+    // The notice that classmates see the student: in the ranking and the profile, or in the profile alone.
+    if (resp.milestone === 'ranking' || resp.milestone === 'profile') {
+        celebrations.push({
+            type: resp.milestone,
+            image: `${Config.wwwroot}/blocks/playerhud/pix/huddy/hello.webp`,
+            instanceid,
+        });
     }
 
-    if (celebration && window.block_playerhud_huddy_enabled !== false) {
+    if (celebrations.length && window.block_playerhud_huddy_enabled !== false) {
         require(['block_playerhud/levelup'], (Levelup) => {
-            Levelup.celebrate(celebration);
+            celebrations.forEach((celebration) => Levelup.celebrate(celebration));
         });
     }
 };
@@ -386,8 +398,9 @@ const triggerCelebration = (resp) => {
  * @param {Object} resp The ajax response.
  * @param {String} originalHtml The original HTML.
  * @param {Object} strings Localized strings.
+ * @param {Number} instanceid Block instance the item was collected for.
  */
-const handleCollectionSuccess = (trigger, resp, originalHtml, strings) => {
+const handleCollectionSuccess = (trigger, resp, originalHtml, strings, instanceid) => {
     const mode = trigger.attr('data-mode') || 'card';
     const hasTimer = (resp.cooldown_deadline && resp.cooldown_deadline > 0);
     const isLimit = resp.limit_reached;
@@ -447,7 +460,7 @@ const handleCollectionSuccess = (trigger, resp, originalHtml, strings) => {
         updateTradeCards(resp.item_data.itemid, resp.item_data.balance);
     }
 
-    triggerCelebration(resp);
+    triggerCelebration(resp, instanceid);
 };
 
 /**
@@ -900,7 +913,7 @@ export const init = () => {
                 args: params
             }])[0];
             if (resp.success) {
-                handleCollectionSuccess(trigger, resp, originalHtml, appStrings);
+                handleCollectionSuccess(trigger, resp, originalHtml, appStrings, params.instanceid);
                 return;
             }
 

@@ -172,6 +172,14 @@
                                                     </span>
                                                 {{/is_hidden_marker}}
 
+                                                {{! NOT SHOWN TO CLASSMATES YET: NO XP, OR NOT TOLD ABOUT THE RANKING }}
+                                                {{#is_unranked_marker}}
+                                                    <span class="badge bg-light text-dark border ph-badge-tiny">
+                                                        <i class="fa fa-hourglass-start me-1" aria-hidden="true"></i>
+                                                        {{#str}} ranking_not_yet, block_playerhud {{/str}}
+                                                    </span>
+                                                {{/is_unranked_marker}}
+
                                                 {{! PAUSED STUDENT INDICATOR (TEACHER VIEW) }}
                                                 {{#is_paused}}
                                                     <span class="badge bg-danger text-white ph-badge-tiny"

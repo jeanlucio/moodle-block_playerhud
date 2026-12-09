@@ -2559,6 +2559,18 @@ div.modal-dialog .visually-hidden {
     font-weight: 600;
     color: var(--body-color, #1d2125);
 }
+.block_playerhud .ph-ranking-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.ph-levelup-overlay .ph-levelup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
     .ph-levelup-overlay,

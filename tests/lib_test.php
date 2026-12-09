@@ -408,6 +408,7 @@ final class lib_test extends advanced_testcase {
             'currentxp'           => 30,
             'enable_gamification' => 1,
             'ranking_visibility'  => 1,
+            'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);
@@ -419,6 +420,38 @@ final class lib_test extends advanced_testcase {
         $tree = new tree();
         block_playerhud_myprofile_navigation($tree, (object) ['id' => 2], false, $this->course);
 
+        $this->assertArrayHasKey('playerhud', $tree->categories);
+    }
+
+    /**
+     * A classmate does not see the section of a student who has not answered the notice that
+     * classmates see them yet, and sees it once they have; the student and the Game Master see it
+     * before (see the owner and manager tests below).
+     */
+    public function test_myprofile_navigation_hides_section_from_classmates_until_the_student_answers(): void {
+        global $DB;
+
+        $this->resolve_real_renderer();
+        $owner = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $DB->insert_record('block_playerhud_user', (object) [
+            'blockinstanceid'     => $this->instanceid,
+            'userid'              => $owner->id,
+            'currentxp'           => 30,
+            'enable_gamification' => 1,
+            'ranking_visibility'  => 1,
+            'milestones'          => \block_playerhud\game::MILESTONE_INTRO,
+            'timecreated'         => time(),
+            'timemodified'        => time(),
+        ]);
+        $this->setUser($this->getDataGenerator()->create_and_enrol($this->course, 'student'));
+
+        $tree = new tree();
+        block_playerhud_myprofile_navigation($tree, $owner, false, $this->course);
+        $this->assertEmpty($tree->categories);
+
+        \block_playerhud\game::mark_ranking_notice_seen(\block_playerhud\game::get_player($this->instanceid, (int) $owner->id));
+        $tree = new tree();
+        block_playerhud_myprofile_navigation($tree, $owner, false, $this->course);
         $this->assertArrayHasKey('playerhud', $tree->categories);
     }
 
@@ -503,6 +536,7 @@ final class lib_test extends advanced_testcase {
             'currentxp'           => 30,
             'enable_gamification' => 1,
             'ranking_visibility'  => 0,
+            'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);
@@ -537,6 +571,7 @@ final class lib_test extends advanced_testcase {
             'currentxp'           => 30,
             'enable_gamification' => 1,
             'ranking_visibility'  => 1,
+            'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);

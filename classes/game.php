@@ -35,6 +35,12 @@ class game {
     /** @var int Milestone bitmask: mascot introduction shown. */
     const MILESTONE_INTRO = 4;
 
+    /**
+     * @var int Milestone bitmask: the student answered the notice that classmates see them (their name and XP in
+     * the ranking, their level, XP and items in the course profile). Until then classmates see neither.
+     */
+    const MILESTONE_RANKING = 8;
+
     /** @var int Lowest karma a player can have. */
     const KARMA_MIN = -999;
 
@@ -416,6 +422,15 @@ class game {
             $milestone = 'coin';
         }
 
+        // With the first XP classmates see the student (in the ranking and the course profile), so the mascot tells
+        // them, until they answer it. A coin grants no XP, so the two never meet. With the mascot off the block
+        // itself tells them on the next page.
+        $huddyon = !isset($config->enable_huddy) || !empty($config->enable_huddy);
+        $isstaff = has_capability('block/playerhud:manage', \context_block::instance($instanceid), $userid);
+        if ($milestone === '' && $huddyon && !$isstaff) {
+            $milestone = self::ranking_notice_due($config, $player);
+        }
+
         // Prepare Item Data for Stash update.
         $context = \context_block::instance($instanceid);
         $media = \block_playerhud\utils::get_item_display_data($item, $context);
@@ -545,6 +560,48 @@ class game {
     }
 
     /**
+     * Which notice, if any, must tell a student that classmates see them.
+     *
+     * Classmates see a student in the ranking, and the PlayerHUD section of their course profile, only once the
+     * student was told (MILESTONE_RANKING). The notice is due when the student plays and has XP and was not told:
+     * 'ranking' when the teacher has the ranking on and the student did not leave it (classmates see them in the
+     * ranking and in the profile), 'profile' otherwise (only the profile). Nothing is recorded here: the notice can
+     * be drawn where the student does not see it (a closed block drawer), so it stays due until the student
+     * answers it (mark_ranking_notice_seen()). The caller leaves teachers out.
+     *
+     * @param \stdClass $config Block configuration.
+     * @param \stdClass $player Player record.
+     * @return string 'ranking', 'profile', or '' when no notice is due.
+     */
+    public static function ranking_notice_due(\stdClass $config, \stdClass $player): string {
+        $due = (int) $player->enable_gamification === 1
+            && (int) $player->currentxp > 0
+            && !((int) $player->milestones & self::MILESTONE_RANKING);
+        if (!$due) {
+            return '';
+        }
+        $inranking = utils::config_feature_enabled($config, 'ranking') && (int) $player->ranking_visibility === 1;
+
+        return $inranking ? 'ranking' : 'profile';
+    }
+
+    /**
+     * Records that the student answered the notice that classmates see them.
+     *
+     * Only the bitmask is written. timemodified is the ranking's tie-breaker and moves only with an XP gain, and
+     * saving the whole row would overwrite what a concurrent request changed since $player was read.
+     *
+     * @param \stdClass $player Player record, whose milestones are updated in place.
+     * @return void
+     */
+    public static function mark_ranking_notice_seen(\stdClass $player): void {
+        global $DB;
+
+        $player->milestones = (int) $player->milestones | self::MILESTONE_RANKING;
+        $DB->set_field('block_playerhud_user', 'milestones', $player->milestones, ['id' => $player->id]);
+    }
+
+    /**
      * Toggle user visibility in ranking.
      *
      * @param int $blockinstanceid The block instance ID.
@@ -666,11 +723,16 @@ class game {
             $params = array_merge($params, $eparams);
         }
 
+        // Only the students the others see are counted: with XP, and told that they are in the ranking.
+        $params['told'] = self::MILESTONE_RANKING;
+        $toldclause = $DB->sql_bitand('milestones', ':told') . ' <> 0';
         $sql = "SELECT COUNT(id)
                   FROM {block_playerhud_user}
                  WHERE blockinstanceid = :pid
                    AND enable_gamification = 1
                    AND ranking_visibility = 1
+                   AND currentxp > 0
+                   AND $toldclause
                    $excludeclause
                    $groupclause
                    $enrolledclause
@@ -791,7 +853,7 @@ class game {
         // Only include users actively enrolled in the course.
         [$esql, $eparams] = get_enrolled_sql($coursecontext, '', 0, true);
         $sql = "SELECT $userfields, u.id as userid,
-                       pu.currentxp, pu.ranking_visibility, pu.enable_gamification, pu.timemodified
+                       pu.currentxp, pu.ranking_visibility, pu.enable_gamification, pu.milestones, pu.timemodified
                   FROM {block_playerhud_user} pu
                   JOIN {user} u ON pu.userid = u.id
                   JOIN ($esql) je ON je.id = u.id
@@ -845,7 +907,9 @@ class game {
             // Status.
             $ispaused = ($usr->enable_gamification == 0);
             $ishidden = ($usr->ranking_visibility == 0);
-            $iscompetitor = (!$ispaused && !$ishidden);
+            // Classmates see a student only once they have XP and were told that they are in the ranking.
+            $isunranked = ((int) $usr->currentxp <= 0 || !((int) $usr->milestones & self::MILESTONE_RANKING));
+            $iscompetitor = (!$ispaused && !$ishidden && !$isunranked);
 
             $shoulddisplay = ($iscompetitor || $isteacher || $isme);
 
@@ -900,6 +964,7 @@ class game {
             $usr->is_me = $isme;
             $usr->is_paused = $ispaused;
             $usr->is_hidden_marker = ($ishidden && !$ispaused);
+            $usr->is_unranked_marker = ($isunranked && !$ishidden && !$ispaused);
 
             $individualranking[] = $usr;
         }

@@ -162,6 +162,15 @@ $functions = [
         'loginrequired' => true,
     ],
 
+    'block_playerhud_answer_ranking_notice' => [
+        'classname'     => 'block_playerhud\external\answer_ranking_notice',
+        'methodname'    => 'execute',
+        'description'   => 'Record the calling student\'s answer to the notice that classmates see them',
+        'type'          => 'write',
+        'ajax'          => true,
+        'loginrequired' => true,
+    ],
+
     'block_playerhud_setup_playercoin_drop' => [
         'classname'     => 'block_playerhud\external\setup_playercoin_drop',
         'methodname'    => 'execute',
