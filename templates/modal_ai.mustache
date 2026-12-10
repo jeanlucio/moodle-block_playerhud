@@ -66,7 +66,7 @@
             <div class="row mb-3">
                 <div class="col-12 col-md-7">
                     <label for="ai-theme" class="form-label fw-bold">{{#str}} ai_prompt_theme_item, block_playerhud {{/str}}</label>
-                    <input type="text" class="form-control" id="ai-theme" placeholder="{{#str}} ai_theme_placeholder, block_playerhud {{/str}}">
+                    <input type="text" class="form-control" id="ai-theme" aria-describedby="ph-ai-notice" placeholder="{{#str}} ai_theme_placeholder, block_playerhud {{/str}}">
                 </div>
                 <div class="col-12 col-md-5 mt-3 mt-md-0">
                     <label for="ai-tone" class="form-label fw-bold">{{#str}} ai_tone_label, block_playerhud {{/str}}</label>
@@ -75,6 +75,11 @@
                         <option value="{{value}}">{{label}}</option>
                         {{/tone_options}}
                     </select>
+                </div>
+                <div class="col-12">
+                    <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="ph-ai-notice">
+                        {{#str}} ai_privacy_notice, block_playerhud {{/str}}
+                    </p>
                 </div>
             </div>
 

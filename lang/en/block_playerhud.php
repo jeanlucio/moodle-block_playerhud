@@ -59,6 +59,7 @@ $string['ai_oracle_partial_error'] = 'Note: {$a} character(s) could not be gener
 $string['ai_oracle_success'] = 'Character \'{$a}\' created and saved.';
 $string['ai_oracle_success_multi'] = '{$a} characters created!';
 $string['ai_oracle_theme_placeholder'] = 'e.g. a brave warrior who masters fire and storms...';
+$string['ai_privacy_notice'] = 'What you type here is sent to an AI provider. Do not include personal data of students.';
 $string['ai_prompt_theme_item'] = 'Theme (e.g. Mythology, Chemistry)';
 $string['ai_provider_assistant'] = 'Game Master assistant';
 $string['ai_provider_coreai'] = 'Moodle AI';

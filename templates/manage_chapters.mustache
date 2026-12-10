@@ -270,7 +270,11 @@
                         <textarea id="ph-story-theme"
                                   class="form-control"
                                   rows="3"
+                                  aria-describedby="ph-story-notice"
                                   placeholder="{{str_story_theme_placeholder}}"></textarea>
+                        <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="ph-story-notice">
+                            {{#str}} ai_privacy_notice, block_playerhud {{/str}}
+                        </p>
                     </div>
                     <hr class="my-3">
                     <p class="fw-semibold small text-muted text-uppercase mb-2">

@@ -109,7 +109,8 @@
                           class="form-control ph-assistant-textarea"
                           rows="2"
                           placeholder="{{placeholder}}"
-                          aria-label="{{placeholder}}"></textarea>
+                          aria-label="{{placeholder}}"
+                          aria-describedby="ph-assistant-notice"></textarea>
                 <button id="ph-assistant-send"
                         type="button"
                         class="btn btn-primary"
@@ -122,6 +123,9 @@
                     </span>
                 </button>
             </div>
+            <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="ph-assistant-notice">
+                {{#str}} ai_privacy_notice, block_playerhud {{/str}}
+            </p>
             <div class="mt-2 d-flex justify-content-between align-items-center">
                 <p class="ph-assistant-disclaimer text-muted small mb-0">
                     <i class="fa fa-info-circle me-1" aria-hidden="true"></i>{{disclaimer}}

@@ -71,7 +71,7 @@
                     <label for="ph-wizard-theme" class="form-label fw-bold">
                         {{#str}} wizard_theme_label, block_playerhud {{/str}}
                     </label>
-                    <input type="text" class="form-control" id="ph-wizard-theme"
+                    <input type="text" class="form-control" id="ph-wizard-theme" aria-describedby="ph-wizard-notice"
                            placeholder="{{#str}} wizard_theme_placeholder, block_playerhud {{/str}}">
                 </div>
                 <div class="col-6 col-md-4">
@@ -117,6 +117,11 @@
                             </button>
                         </div>
                     </div>
+                </div>
+                <div class="col-12 mt-0">
+                    <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="ph-wizard-notice">
+                        {{#str}} ai_privacy_notice, block_playerhud {{/str}}
+                    </p>
                 </div>
             </div>
 

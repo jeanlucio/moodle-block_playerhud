@@ -59,6 +59,7 @@ $string['ai_oracle_partial_error'] = 'Atenção: {$a} personagem(ns) não pôde(
 $string['ai_oracle_success'] = 'Personagem \'{$a}\' criado e salvo com sucesso.';
 $string['ai_oracle_success_multi'] = '{$a} personagens criados com sucesso!';
 $string['ai_oracle_theme_placeholder'] = 'ex: um guerreiro corajoso que domina o fogo e as tempestades...';
+$string['ai_privacy_notice'] = 'O que você digitar aqui é enviado a um provedor de IA. Não inclua dados pessoais de estudantes.';
 $string['ai_prompt_theme_item'] = 'Tema (ex: Mitologia, Química)';
 $string['ai_provider_assistant'] = 'Assistente Game Master';
 $string['ai_provider_coreai'] = 'IA do Moodle';

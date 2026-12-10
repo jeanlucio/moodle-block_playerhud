@@ -211,7 +211,11 @@
                     <textarea id="ph-oracle-theme"
                               class="form-control"
                               rows="3"
+                              aria-describedby="ph-oracle-notice"
                               placeholder="{{str_oracle_theme_placeholder}}"></textarea>
+                    <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="ph-oracle-notice">
+                        {{#str}} ai_privacy_notice, block_playerhud {{/str}}
+                    </p>
                 </div>
                 <div class="mb-3">
                     <label for="ph-oracle-count" class="form-label fw-semibold">
