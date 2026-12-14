@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.17.0] — 2026-12-14
+
+### Added
+- The AI forms tell teachers that what they type is sent to an AI provider, and ask them not to
+  include personal data of students: the item generator, the gamification wizard, the AI Assistant
+  tab, and the generators of story chapters and classes. The fields point to the notice, so screen
+  readers read it with them.
+
 ## [v1.16.0] — 2026-12-09
 
 ### Changed
