@@ -44,3 +44,6 @@ require_capability('block/playerhud:manage', $context);
 // 3. Delegate to the controller.
 $controller = new \block_playerhud\controller\export();
 $controller->execute($courseid, $instanceid, $format, $course->shortname);
+
+// The controller only streams the file; this entry point owns ending the request.
+exit;

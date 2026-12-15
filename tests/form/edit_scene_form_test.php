@@ -41,9 +41,10 @@ final class edit_scene_form_test extends advanced_testcase {
      *
      * @param string[] $contents HTML content of each existing scene.
      * @param array $currentdata Values the form is pre-filled with, such as choice_text_0.
+     * @param string $name When given, an item and a class with this name are created for the selects.
      * @return string The rendered form HTML.
      */
-    private function render_form_for(array $contents, array $currentdata = []): string {
+    private function render_form_for(array $contents, array $currentdata = [], string $name = ''): string {
         global $DB, $PAGE;
 
         $course = $this->getDataGenerator()->create_course();
@@ -65,6 +66,16 @@ final class edit_scene_form_test extends advanced_testcase {
         foreach ($contents as $content) {
             $DB->insert_record('block_playerhud_story_nodes', (object) [
                 'chapterid' => $chapterid, 'content' => $content, 'is_start' => 0,
+            ]);
+        }
+
+        if ($name !== '') {
+            $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $instanceid, 'name' => $name, 'xp' => 0, 'enabled' => 1,
+                'timecreated' => time(), 'timemodified' => time(),
+            ]);
+            $DB->insert_record('block_playerhud_classes', (object) [
+                'blockinstanceid' => $instanceid, 'name' => $name, 'timecreated' => time(), 'timemodified' => time(),
             ]);
         }
 
@@ -193,5 +204,34 @@ final class edit_scene_form_test extends advanced_testcase {
             'second press' => [4, 5],
             'a tampered counter is capped' => [100000, \block_playerhud\controller\scenes::MAX_REPEATS],
         ];
+    }
+
+    /**
+     * Item and class names are escaped once in the cost and class selects of each choice, under both
+     * values of the site setting that decides what format_string() does with markup.
+     *
+     * @dataProvider striptags_provider
+     * @param int $striptags Value of formatstringstriptags.
+     */
+    public function test_item_and_class_names_are_escaped_once(int $striptags): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('formatstringstriptags', $striptags);
+
+        $html = $this->render_form_for(['Cena'], [], 'Cafe & "Co" > 3');
+
+        foreach (['choice_cost_0', 'choice_req_class_0', 'choice_set_class_0'] as $select) {
+            $this->assertSame(1, preg_match('/<select[^>]*name="' . $select . '".*?<\/select>/s', $html, $matches), $select);
+            $this->assertStringContainsString('>Cafe &amp; &quot;Co&quot; &gt; 3<', $matches[0], $select);
+        }
+    }
+
+    /**
+     * Values of the formatstringstriptags site setting.
+     *
+     * @return array[] The setting value.
+     */
+    public static function striptags_provider(): array {
+        return ['strip tags on' => [1], 'strip tags off' => [0]];
     }
 }

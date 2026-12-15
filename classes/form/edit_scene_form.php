@@ -89,7 +89,7 @@ class edit_scene_form extends \moodleform {
         );
         $itemoptionsraw = [0 => '--- ' . get_string('none') . ' ---'];
         foreach ($itemrecords as $it) {
-            $itemoptionsraw[$it->id] = format_string($it->name);
+            $itemoptionsraw[$it->id] = \block_playerhud\utils::plain_string($it->name);
         }
 
         $classrecords = $DB->get_records(
@@ -100,7 +100,7 @@ class edit_scene_form extends \moodleform {
         );
         $classoptionsraw = [0 => '--- ' . get_string('none') . ' ---'];
         foreach ($classrecords as $cl) {
-            $classoptionsraw[$cl->id] = format_string($cl->name);
+            $classoptionsraw[$cl->id] = \block_playerhud\utils::plain_string($cl->name);
         }
 
         // Determine repeater count.

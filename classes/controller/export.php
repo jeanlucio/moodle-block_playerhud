@@ -25,11 +25,19 @@ namespace block_playerhud\controller;
  */
 class export {
     /**
+     * Dataformat writers the export may use, the default first. Only spreadsheets: the cells are plain text,
+     * and the writers that print markup (html, pdf) do not escape them.
+     *
+     * @var string[]
+     */
+    public const FORMATS = ['csv', 'excel', 'ods'];
+
+    /**
      * Executes the export process using Moodle core dataformat.
      *
      * @param int $courseid The course ID.
      * @param int $instanceid The block instance ID.
-     * @param string $format The export format (csv, excel, etc).
+     * @param string $format The export format, one of {@see self::FORMATS}; anything else falls back to CSV.
      * @param string $courseshortname The course shortname for the filename.
      * @return void
      */
@@ -38,10 +46,13 @@ class export {
 
         $filename = 'playerhud_grades_' . \block_playerhud\utils::plain_string($courseshortname) . '_' . date('Ymd');
 
+        if (!in_array($format, self::FORMATS, true)) {
+            $format = self::FORMATS[0];
+        }
+
         // Trigger download using Moodle Native API.
         // This handles all HTTP headers, buffering, and encoding automatically.
         \core\dataformat::download_data($filename, $format, $columns, $exportdata);
-        die();
     }
 
     /**

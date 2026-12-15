@@ -341,4 +341,42 @@ final class export_test extends advanced_testcase {
         $this->assertSame('older@example.com', $rows[0][2]);
         $this->assertSame('recent@example.com', $rows[1][2]);
     }
+
+    /**
+     * Only the spreadsheet formats reach the writer. The others enabled on the site fall back to CSV: the ones
+     * that print the cells as markup (html, pdf) would turn a decoded name into a live tag.
+     *
+     * @dataProvider refused_formats_provider
+     * @param string $format The requested format.
+     */
+    public function test_execute_falls_back_to_csv_for_other_formats(string $format): void {
+        $this->make_instance();
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student', ['email' => 'one@example.com']);
+        $this->seed_player($student->id, 100);
+
+        ob_start();
+        (new export())->execute($this->course->id, $this->instanceid, $format, $this->course->shortname);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('one@example.com,', $output);
+        $this->assertStringNotContainsString('<t', $output);
+    }
+
+    /**
+     * Formats the export does not offer.
+     *
+     * @return array[] The requested format.
+     */
+    public static function refused_formats_provider(): array {
+        return ['html' => ['html'], 'json' => ['json'], 'not installed' => ['nosuchformat']];
+    }
+
+    /**
+     * No format the export accepts prints the cells as markup.
+     */
+    public function test_accepted_formats_do_not_print_markup(): void {
+        foreach (export::FORMATS as $format) {
+            $this->assertFalse(\core\dataformat::get_format_instance($format)->supports_html(), $format);
+        }
+    }
 }
