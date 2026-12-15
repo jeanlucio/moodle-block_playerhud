@@ -524,7 +524,7 @@ class game {
     public static function get_game_stats(\stdClass $config, int $blockinstanceid, int $currentxp): array {
         [$xpperlevel, $maxlevels] = self::level_settings($config);
 
-        $totalgamexp = analytics::game_xp_totals($blockinstanceid)['total_xp'];
+        $totalgamexp = analytics::total_game_xp($blockinstanceid);
 
         $level = self::xp_to_level((int)$currentxp, $xpperlevel, $maxlevels);
 
@@ -979,19 +979,27 @@ class game {
 
         if ($groups) {
             $groupids = array_keys($groups);
-            [$gsql, $gparams] = $DB->get_in_or_equal($groupids);
+            [$gsql, $gparams] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'grp');
+            [$mgrsql, $mgrparams] = $DB->get_in_or_equal(array_keys($managerids), SQL_PARAMS_NAMED, 'mgr', false);
 
+            // The same students the individual ranking shows to classmates, for everyone who looks: in a group of one
+            // the average is that student's own XP.
+            $toldclause = $DB->sql_bitand('pu.milestones', ':told') . ' <> 0';
             $sqlgrp = "SELECT gm.groupid, SUM(pu.currentxp) as total, COUNT(pu.id) as qtd,
                                 MAX(pu.timemodified) as last_xp_change
                          FROM {groups_members} gm
                          JOIN {block_playerhud_user} pu ON pu.userid = gm.userid
-                        WHERE pu.blockinstanceid = ?
+                         JOIN ($esql) je ON je.id = pu.userid
+                        WHERE pu.blockinstanceid = :pid
                           AND pu.enable_gamification = 1
                           AND pu.ranking_visibility = 1
+                          AND pu.currentxp > 0
+                          AND $toldclause
+                          AND pu.userid $mgrsql
                           AND gm.groupid $gsql
                      GROUP BY gm.groupid";
 
-            $params = array_merge([$blockinstanceid], $gparams);
+            $params = ['pid' => $blockinstanceid, 'told' => self::MILESTONE_RANKING] + $eparams + $mgrparams + $gparams;
             $allgroupstats = $DB->get_records_sql($sqlgrp, $params);
 
             // Current user's own group IDs, from the map already loaded above instead of a

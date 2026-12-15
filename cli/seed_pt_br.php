@@ -787,6 +787,8 @@ function seed_upsert_user_xp(int $instanceid, int $userid, int $xp, ?array $exis
         'currentxp'          => $xp,
         'enable_gamification' => 1,
         'ranking_visibility' => 1,
+        // Already told that classmates see them, so the ranking has people in it from the start.
+        'milestones'         => \block_playerhud\game::MILESTONE_RANKING,
         'last_inventory_view' => 0,
         'last_shop_view'     => 0,
         'timecreated'        => $now,

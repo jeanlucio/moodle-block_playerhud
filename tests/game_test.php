@@ -230,6 +230,32 @@ final class game_test extends advanced_testcase {
     }
 
     /**
+     * The XP total depends only on the block instance, and one page asks for it several times (the header, the tab,
+     * the block itself): it is read from the database once per request and once per instance.
+     */
+    public function test_get_game_stats_reads_the_total_once_per_request(): void {
+        global $DB;
+
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+
+        $config = (object) ['xp_per_level' => 100, 'max_levels' => 10];
+        $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Quest', 'description' => '', 'type' => 1, 'requirement' => '1',
+            'reward_xp' => 70, 'enabled' => 1, 'timecreated' => time(), 'timemodified' => time(),
+        ]);
+
+        $first = game::get_game_stats($config, $this->instanceid, 10);
+        $reads = $DB->perf_get_reads();
+        $second = game::get_game_stats($config, $this->instanceid, 20);
+
+        $this->assertSame(0, $DB->perf_get_reads() - $reads);
+        $this->assertSame(70, $first['total_game_xp']);
+        $this->assertSame(70, $second['total_game_xp']);
+        $this->assertSame(0, game::get_game_stats($config, $this->instanceid + 1, 0)['total_game_xp']);
+    }
+
+    /**
      * get_game_stats()'s total_game_xp must always match economy_health()'s total_items_xp
      * for the same instance, since both are now backed by the same shared calculation
      * (analytics::game_xp_totals()) instead of two independent implementations.

@@ -1,11 +1,13 @@
 # 🏆 Comportamento do Ranking de Grupos
 
-Quando o ranking de grupos está habilitado, a média de XP de cada grupo é calculada **apenas com os membros que estão participando ativamente** — ou seja, membros que tenham simultaneamente:
+Quando o ranking de grupos está habilitado, a média de XP de cada grupo é calculada **apenas com os membros que estão participando ativamente** — os mesmos estudantes que os colegas veem no ranking individual:
 
 * **Gamificação ativa** (`enable_gamification = 1`)
 * **Ranking visível** (`ranking_visibility = 1`)
+* **Já tem XP e já respondeu ao aviso** de que os colegas o veem no ranking
+* **Matrícula ativa** no curso, como estudante (quem gerencia o bloco não conta)
 
-Membros que optaram por não participar da gamificação ou que ocultaram seu ranking são completamente excluídos da soma e da contagem do grupo. O denominador usado para calcular a média reflete apenas a quantidade de participantes ativos, não o total de membros do grupo.
+Os demais membros são completamente excluídos da soma e da contagem do grupo, e um grupo em que ninguém atende a essas condições não aparece no ranking. A regra é a mesma para estudantes e professores, então todos veem a mesma média. O denominador usado para calcular a média reflete apenas a quantidade de participantes ativos, não o total de membros do grupo.
 
 **Implicação prática:** um grupo com muitos membros inativos pode apresentar uma média mais alta do que o esperado, pois o cálculo é feito sobre um subconjunto menor. Professores devem ter em mente que a média exibida não representa todos os matriculados no grupo — apenas os que estão participando ativamente do ranking.
 

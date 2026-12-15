@@ -1,11 +1,13 @@
 # 🏆 Group Ranking Behavior
 
-When the group ranking is enabled, each group's average XP is calculated **only from members who are actively participating** — meaning members who have both:
+When the group ranking is enabled, each group's average XP is calculated **only from members who are actively participating** — the same students classmates see in the individual ranking:
 
 * **Gamification enabled** (`enable_gamification = 1`)
 * **Ranking visible** (`ranking_visibility = 1`)
+* **Already has XP and has answered the notice** saying that classmates see them in the ranking
+* **Active enrolment** in the course, as a student (whoever manages the block is not counted)
 
-Members who have opted out of gamification or hidden their ranking are completely excluded from the group's sum and count. The denominator used to calculate the average reflects only the number of active participants, not the total group size.
+Every other member is completely excluded from the group's sum and count, and a group where nobody meets these conditions is not listed. The rule is the same for students and teachers, so everyone sees the same average. The denominator used to calculate the average reflects only the number of active participants, not the total group size.
 
 **Practical implication:** a group with many opted-out members may show a higher average than expected, because the average is computed over a smaller subset. Teachers should be aware that a group's displayed average does not represent all enrolled members — only those actively participating in the ranking.
 

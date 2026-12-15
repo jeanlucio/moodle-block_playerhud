@@ -285,4 +285,46 @@ final class ranking_notice_test extends \advanced_testcase {
         $player = game::get_player($this->instanceid, (int) $teacher->id);
         $this->assertSame(0, (int) $player->milestones & game::MILESTONE_RANKING);
     }
+
+    /**
+     * The group ranking averages the same students the individual one shows: a student not told yet, one hidden or
+     * paused, a teacher and a student whose enrolment is suspended stay out of the average and of the member count,
+     * for classmates and for the teacher alike. A group left with nobody is not listed, or a group of one would
+     * show the XP of a student who does not know they are seen.
+     *
+     * @return void
+     */
+    public function test_group_ranking_counts_only_the_students_classmates_see(): void {
+        global $DB;
+
+        $generator = $this->getDataGenerator();
+        $viewer = $this->make_player('Viewer', 100, true);
+        $teacher = $this->make_player('Teacher', 900, true, 'editingteacher');
+        $suspended = $this->make_player('Suspended', 900, true);
+        $DB->set_field('user_enrolments', 'status', ENROL_USER_SUSPENDED, ['userid' => $suspended->id]);
+        $hidden = $this->make_player('Hidden', 900, true);
+        game::toggle_ranking_visibility($this->instanceid, (int) $hidden->id, false);
+        $paused = $this->make_player('Paused', 900, true);
+        game::toggle_gamification($this->instanceid, (int) $paused->id, false);
+
+        $mixed = $generator->create_group(['courseid' => $this->course->id]);
+        foreach ([$viewer, $teacher, $suspended, $hidden, $paused, $this->make_player('Untold', 900, false)] as $user) {
+            groups_add_member($mixed->id, $user->id);
+        }
+        $alone = $generator->create_group(['courseid' => $this->course->id]);
+        $untold = $this->make_player('Alone', 377, false);
+        groups_add_member($alone->id, $untold->id);
+
+        foreach ([[$viewer, false], [$teacher, true]] as [$user, $isteacher]) {
+            $groups = game::get_leaderboard($this->instanceid, (int) $user->id, $isteacher)['groups'];
+
+            $this->assertSame([(int) $mixed->id], array_map('intval', array_column($groups, 'id')));
+            $this->assertSame(100, (int) $groups[0]->average_xp);
+            $this->assertSame(1, (int) $groups[0]->member_count);
+        }
+
+        game::mark_ranking_notice_seen(game::get_player($this->instanceid, (int) $untold->id));
+        $groups = game::get_leaderboard($this->instanceid, (int) $viewer->id, false)['groups'];
+        $this->assertSame([377, 100], array_map('intval', array_column($groups, 'average_xp')), 'told and stayed');
+    }
 }

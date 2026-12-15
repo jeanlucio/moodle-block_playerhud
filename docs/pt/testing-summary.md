@@ -30,10 +30,10 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `form/edit_class_form_test.php` | 1 |
 | `form/edit_item_form_test.php` | 8 |
 | `form/edit_quest_form_test.php` | 4 |
-| `form/edit_scene_form_test.php` | 10 |
+| `form/edit_scene_form_test.php` | 12 |
 | `form/edit_trade_form_test.php` | 3 |
 | `form/name_length_test.php` | 9 |
-| `game_test.php` | 59 |
+| `game_test.php` | 60 |
 | `gamemaster_test.php` | 6 |
 | `instance_delete_test.php` | 3 |
 | `item_delete_cascade_test.php` | 27 |
@@ -42,7 +42,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `privacy_provider_test.php` | 25 |
 | `quest_closed_activity_test.php` | 8 |
 | `quest_test.php` | 54 |
-| `ranking_notice_test.php` | 4 |
+| `ranking_notice_test.php` | 5 |
 | `rpg_classes_test.php` | 3 |
 | `story_manager_test.php` | 40 |
 | `suggest_trades_state_test.php` | 4 |
@@ -52,7 +52,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `trade_test.php` | 14 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 45 |
-| **Subtotal** | **590** |
+| **Subtotal** | **594** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
 
@@ -113,14 +113,14 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `chapters_test.php` | 22 |
 | `classes_test.php` | 9 |
 | `drops_test.php` | 20 |
-| `export_test.php` | 11 |
+| `export_test.php` | 15 |
 | `items_test.php` | 28 |
 | `manage_entry_points_test.php` | 42 |
 | `quests_test.php` | 14 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 4 |
 | `trades_test.php` | 13 |
-| **Subtotal** | **195** |
+| **Subtotal** | **199** |
 
 ### Testes de Saída / Renderer (`tests/output/`)
 
@@ -153,7 +153,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **168** |
 
-| **Total geral** | **1372** |
+| **Total geral** | **1380** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

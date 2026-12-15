@@ -37,6 +37,33 @@ namespace block_playerhud\local;
  */
 class analytics {
     /**
+     * The total XP of game_xp_totals(), read once per request.
+     *
+     * Kept for the request only: the total also depends on the activities of other plugins (see the
+     * playerhud_grant_potential callback), and nothing tells this block when those change.
+     *
+     * @param int $instanceid The block instance ID.
+     * @return int The total XP a student can earn.
+     */
+    public static function total_game_xp(int $instanceid): int {
+        $cache = \cache::make_from_params(
+            \cache_store::MODE_REQUEST,
+            'block_playerhud',
+            'totalgamexp',
+            [],
+            ['simplekeys' => true, 'simpledata' => true]
+        );
+
+        $total = $cache->get($instanceid);
+        if ($total === false) {
+            $total = (int) self::game_xp_totals($instanceid)['total_xp'];
+            $cache->set($instanceid, $total);
+        }
+
+        return $total;
+    }
+
+    /**
      * Sum the XP a student can actually earn from this instance's own items and quests.
      *
      * Only counts XP that is genuinely paid out through a designed acquisition channel: a
@@ -61,7 +88,12 @@ class analytics {
         $totalxp = 0;
         $breakdown = [];
 
-        $items = $DB->get_records('block_playerhud_items', ['blockinstanceid' => $instanceid, 'enabled' => 1]);
+        $items = $DB->get_records(
+            'block_playerhud_items',
+            ['blockinstanceid' => $instanceid, 'enabled' => 1],
+            '',
+            'id, name, xp'
+        );
         if ($items) {
             // Preload all drops for this instance to avoid an N+1 query problem.
             $sql = "SELECT d.id, d.itemid, d.maxusage, d.value
