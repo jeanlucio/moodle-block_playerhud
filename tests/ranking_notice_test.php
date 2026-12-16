@@ -327,4 +327,28 @@ final class ranking_notice_test extends \advanced_testcase {
         $groups = game::get_leaderboard($this->instanceid, (int) $viewer->id, false)['groups'];
         $this->assertSame([377, 100], array_map('intval', array_column($groups, 'average_xp')), 'told and stayed');
     }
+
+    /**
+     * The block tells the student their first quest is ready without moving the date the ranking breaks ties by.
+     *
+     * @return void
+     */
+    public function test_the_first_quest_notice_keeps_the_tie_breaker(): void {
+        global $DB;
+
+        $student = $this->make_player('Ana', 10, true);
+        $conditions = ['blockinstanceid' => $this->instanceid, 'userid' => $student->id];
+        $DB->set_field('block_playerhud_user', 'timemodified', 1000, $conditions);
+        $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Start', 'description' => '', 'type' => quest::TYPE_XP_TOTAL,
+            'requirement' => '5', 'reward_xp' => 10, 'reward_itemid' => 0, 'enabled' => 1, 'image_todo' => '',
+            'image_done' => '', 'timecreated' => time(), 'timemodified' => time(),
+        ]);
+
+        $this->render_block($student);
+
+        $player = $DB->get_record('block_playerhud_user', $conditions, '*', MUST_EXIST);
+        $this->assertSame(game::MILESTONE_FIRSTQUEST, (int) $player->milestones & game::MILESTONE_FIRSTQUEST);
+        $this->assertSame(1000, (int) $player->timemodified);
+    }
 }

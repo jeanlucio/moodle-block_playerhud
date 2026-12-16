@@ -412,9 +412,7 @@ class block_playerhud extends block_base {
             $firstquestpending = $config->enable_huddy && !$isteacher && $hasclaimable
                 && !((int)$player->milestones & \block_playerhud\game::MILESTONE_FIRSTQUEST);
             if ($firstquestpending) {
-                $player->milestones = (int)$player->milestones | \block_playerhud\game::MILESTONE_FIRSTQUEST;
-                $player->timemodified = time();
-                $DB->update_record('block_playerhud_user', $player);
+                \block_playerhud\game::mark_milestone($player, \block_playerhud\game::MILESTONE_FIRSTQUEST);
 
                 $this->page->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[
                     'type'  => 'firstquest',

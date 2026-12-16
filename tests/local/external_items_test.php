@@ -26,6 +26,7 @@
 namespace block_playerhud\local;
 
 use advanced_testcase;
+use block_playerhud\tests\racing_database;
 use stdClass;
 
 /**
@@ -397,7 +398,8 @@ final class external_items_test extends advanced_testcase {
         $result = external_items::consume($instanceid, $itemid, $user->id, 2);
 
         $this->assertTrue($result);
-        $this->assertSame(0, $DB->count_records('block_playerhud_stack', ['userid' => $user->id]));
+        // The balance row that stands for the copies while they are spent holds no units.
+        $this->assertSame('0', $DB->get_field('block_playerhud_stack', 'qty', ['userid' => $user->id], MUST_EXIST));
         $this->assertSame(2, $DB->count_records_select(
             'block_playerhud_inventory',
             "userid = :uid AND itemid = :iid AND source = 'consumed'",
@@ -461,6 +463,107 @@ final class external_items_test extends advanced_testcase {
             "userid = :uid AND itemid = :iid AND source = 'consumed'",
             ['uid' => $user->id, 'iid' => $itemid]
         ));
+    }
+
+    /**
+     * Units another request spends while this one waits for the balance row are not spent again.
+     *
+     * @return void
+     */
+    public function test_consume_refuses_units_spent_by_a_concurrent_request(): void {
+        global $DB;
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($instanceid, $itemid, $userid, 5, 'test', true);
+        $conditions = ['userid' => $userid, 'itemid' => $itemid];
+
+        $consumed = racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field('block_playerhud_stack', 'qty', 2, $conditions),
+            static fn(): ?bool => external_items::consume($instanceid, $itemid, $userid, 5)
+        );
+
+        $this->assertFalse($consumed);
+        $this->assertSame(2, external_items::get_available_quantity($instanceid, $itemid, $userid));
+        $this->assertSame(1, $DB->count_records('block_playerhud_stack_log', $conditions));
+    }
+
+    /**
+     * Legacy copies another request spends while this one waits for the balance row are not spent again,
+     * even for a user who never had a balance row for the item.
+     *
+     * @return void
+     */
+    public function test_consume_refuses_legacy_copies_spent_by_a_concurrent_request(): void {
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $this->make_legacy_inventory($userid, $itemid, 2);
+
+        $consumed = racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field(
+                'block_playerhud_inventory',
+                'source',
+                'consumed',
+                ['userid' => $userid, 'itemid' => $itemid]
+            ),
+            static fn(): ?bool => external_items::consume($instanceid, $itemid, $userid, 2)
+        );
+
+        $this->assertFalse($consumed);
+        $this->assertSame(0, external_items::get_available_quantity($instanceid, $itemid, $userid));
+    }
+
+    /**
+     * Units another request receives or spends while this one waits for the balance row are kept by a grant.
+     *
+     * @return void
+     */
+    public function test_grant_keeps_a_concurrent_balance_change(): void {
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($instanceid, $itemid, $userid, 5, 'test', true);
+
+        racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field(
+                'block_playerhud_stack',
+                'qty',
+                1,
+                ['userid' => $userid, 'itemid' => $itemid]
+            ),
+            static fn(): int => external_items::grant($instanceid, $itemid, $userid, 3, 'test', true)
+        );
+
+        $this->assertSame(4, external_items::get_available_quantity($instanceid, $itemid, $userid));
+    }
+
+    /**
+     * A refused spend inside a transaction of the caller leaves that transaction usable.
+     *
+     * @return void
+     */
+    public function test_consume_refusal_keeps_the_transaction_of_the_caller(): void {
+        global $DB;
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($instanceid, $itemid, $userid, 5, 'test', true);
+
+        $transaction = $DB->start_delegated_transaction();
+        $consumed = racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field('block_playerhud_stack', 'qty', 0, ['itemid' => $itemid]),
+            static fn(): ?bool => external_items::consume($instanceid, $itemid, $userid, 5)
+        );
+        $DB->set_field('block_playerhud_items', 'name', 'Saved by the caller', ['id' => $itemid]);
+        $transaction->allow_commit();
+
+        $this->assertFalse($consumed);
+        $this->assertSame('Saved by the caller', external_items::get_name_plain($instanceid, $itemid));
     }
 
     /**

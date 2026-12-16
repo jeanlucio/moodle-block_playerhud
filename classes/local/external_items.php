@@ -66,12 +66,59 @@ class external_items {
      * classes\controller\items, revoke_stack_log_entry()), so no two of them can ever race each
      * other's read-modify-write of block_playerhud_stack.qty for the same user+item.
      *
+     * The lock alone is not enough when the caller has a transaction open, because it is released before
+     * that transaction commits: every one of them also calls reserve_stack() before reading the balance.
+     *
      * @param int $itemid PlayerHUD item ID.
      * @param int $userid User ID.
      * @return string
      */
     public static function stack_lock_key(int $itemid, int $userid): string {
         return 'stack_usr_' . $userid . '_item_' . $itemid;
+    }
+
+    /**
+     * Reserves the balance row of a user+item for the current transaction and returns it as it is now,
+     * creating it with no units when the user never had one.
+     *
+     * The write comes first on purpose: it changes nothing, but the database then holds the row until the
+     * outermost transaction commits, so another request that spends or receives the same item waits for that
+     * commit and reads the balance it left, instead of spending the same units again. The row also stands
+     * for the user's legacy block_playerhud_inventory copies of the item, which must be read after it is
+     * reserved. Must be called inside a transaction.
+     *
+     * @param int $itemid PlayerHUD item ID.
+     * @param int $userid User ID.
+     * @return \stdClass The block_playerhud_stack row.
+     */
+    public static function reserve_stack(int $itemid, int $userid): \stdClass {
+        global $DB;
+
+        $conditions = ['userid' => $userid, 'itemid' => $itemid];
+        $DB->set_field('block_playerhud_stack', 'userid', $userid, $conditions);
+        $stack = $DB->get_record('block_playerhud_stack', $conditions);
+        if (!$stack) {
+            $stack = (object) ($conditions + ['qty' => 0, 'timemodified' => time()]);
+            $stack->id = $DB->insert_record('block_playerhud_stack', $stack);
+        }
+        return $stack;
+    }
+
+    /**
+     * Counts the legacy block_playerhud_inventory copies of an item a user can still spend.
+     *
+     * @param int $itemid PlayerHUD item ID.
+     * @param int $userid User ID.
+     * @return int
+     */
+    private static function count_legacy_copies(int $itemid, int $userid): int {
+        global $DB;
+
+        return $DB->count_records_select(
+            'block_playerhud_inventory',
+            "userid = :userid AND itemid = :itemid AND source NOT IN ('revoked', 'consumed')",
+            ['userid' => $userid, 'itemid' => $itemid]
+        );
     }
 
     /**
@@ -136,19 +183,10 @@ class external_items {
             $now = time();
             $transaction = $DB->start_delegated_transaction();
             try {
-                $stack = $DB->get_record('block_playerhud_stack', ['userid' => $userid, 'itemid' => $itemid]);
-                if ($stack) {
-                    $stack->qty = (int)$stack->qty + $qty;
-                    $stack->timemodified = $now;
-                    $DB->update_record('block_playerhud_stack', $stack);
-                } else {
-                    $DB->insert_record('block_playerhud_stack', (object)[
-                        'userid'       => $userid,
-                        'itemid'       => $itemid,
-                        'qty'          => $qty,
-                        'timemodified' => $now,
-                    ]);
-                }
+                $stack = self::reserve_stack($itemid, $userid);
+                $stack->qty = (int)$stack->qty + $qty;
+                $stack->timemodified = $now;
+                $DB->update_record('block_playerhud_stack', $stack);
 
                 $logid = (int) $DB->insert_record('block_playerhud_stack_log', (object)[
                     'userid'      => $userid,
@@ -229,25 +267,27 @@ class external_items {
         }
 
         try {
-            $stack = $DB->get_record('block_playerhud_stack', ['userid' => $userid, 'itemid' => $itemid]);
-            $stackqty = $stack ? (int)$stack->qty : 0;
-
-            $legacycount = $DB->count_records_select(
-                'block_playerhud_inventory',
-                "userid = :userid AND itemid = :itemid AND source NOT IN ('revoked', 'consumed')",
-                ['userid' => $userid, 'itemid' => $itemid]
-            );
-
-            if (($stackqty + $legacycount) < $qty) {
+            // The common refusal, without writing anything. The answer that counts is the one below.
+            if (self::get_available_quantity($blockinstanceid, $itemid, $userid) < $qty) {
                 return false;
             }
 
-            $fromstack = min($qty, $stackqty);
-            $fromlegacy = $qty - $fromstack;
             $now = time();
 
             $transaction = $DB->start_delegated_transaction();
             try {
+                $stack = self::reserve_stack($itemid, $userid);
+                $stackqty = (int)$stack->qty;
+                if (($stackqty + self::count_legacy_copies($itemid, $userid)) < $qty) {
+                    // Another request spent them while this one waited for the row. Nothing was written,
+                    // so this closes the transaction instead of undoing the one of the caller.
+                    $transaction->allow_commit();
+                    return false;
+                }
+
+                $fromstack = min($qty, $stackqty);
+                $fromlegacy = $qty - $fromstack;
+
                 if ($fromstack > 0) {
                     $stack->qty = $stackqty - $fromstack;
                     $stack->timemodified = $now;
@@ -442,11 +482,7 @@ class external_items {
             return 0;
         }
 
-        $legacycount = $DB->count_records_select(
-            'block_playerhud_inventory',
-            "userid = :userid AND itemid = :itemid AND source NOT IN ('revoked', 'consumed')",
-            ['userid' => $userid, 'itemid' => $itemid]
-        );
+        $legacycount = self::count_legacy_copies($itemid, $userid);
         $stackqty = $DB->get_field('block_playerhud_stack', 'qty', ['userid' => $userid, 'itemid' => $itemid]);
 
         return $legacycount + ($stackqty !== false ? (int)$stackqty : 0);

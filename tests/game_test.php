@@ -19,6 +19,7 @@ namespace block_playerhud;
 use advanced_testcase;
 use block_playerhud\game;
 use block_playerhud\local\external_items;
+use block_playerhud\tests\racing_database;
 use block_playerhud\utils;
 
 /**
@@ -792,17 +793,92 @@ final class game_test extends advanced_testcase {
             'id' => $stale->id, 'currentxp' => 100, 'ranking_visibility' => 0,
         ]);
 
-        \block_playerhud\tests\recording_lock_factory::start();
         $applied = game::change_xp($stale, 30, $this->instanceid);
 
-        $this->assertTrue(\block_playerhud\tests\recording_lock_factory::was_requested(
-            'xp_usr_' . $stale->userid . '_inst_' . $this->instanceid
-        ));
         $this->assertSame(30, $applied);
         $stored = $DB->get_record('block_playerhud_user', ['id' => $stale->id], '*', MUST_EXIST);
         $this->assertSame(130, (int) $stored->currentxp);
         $this->assertSame(0, (int) $stored->ranking_visibility);
         $this->assertSame(130, (int) $stale->currentxp);
+    }
+
+    /**
+     * What changes one column of a player while another request awards them XP.
+     *
+     * @return array
+     */
+    public static function player_writes_provider(): array {
+        return [
+            'An XP change' => [
+                static fn(\stdClass $player): int => game::change_xp($player, 10, (int) $player->blockinstanceid),
+                160,
+            ],
+            'Turning the game off' => [
+                static fn(\stdClass $player) => game::toggle_gamification(
+                    (int) $player->blockinstanceid,
+                    (int) $player->userid,
+                    false
+                ),
+                150,
+            ],
+            'Hiding from the ranking' => [
+                static fn(\stdClass $player) => game::toggle_ranking_visibility(
+                    (int) $player->blockinstanceid,
+                    (int) $player->userid,
+                    false
+                ),
+                150,
+            ],
+            'Reaching a milestone' => [
+                static fn(\stdClass $player) => game::mark_milestone($player, game::MILESTONE_INTRO),
+                150,
+            ],
+        ];
+    }
+
+    /**
+     * XP awarded by another request while this one waits for the player row is never overwritten.
+     *
+     * @dataProvider player_writes_provider
+     * @param \Closure $write The change under test; receives the player.
+     * @param int $expected XP expected at the end, from 100 and the 50 the other request awards.
+     */
+    public function test_player_writes_keep_concurrent_xp(\Closure $write, int $expected): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+
+        $player = game::get_player($this->instanceid, (int) $this->getDataGenerator()->create_user()->id);
+        game::change_xp($player, 100, $this->instanceid);
+
+        racing_database::run(
+            'block_playerhud_user',
+            static fn(\moodle_database $db) => $db->set_field('block_playerhud_user', 'currentxp', 150, ['id' => $player->id]),
+            static fn() => $write($player)
+        );
+
+        $this->assertSame($expected, (int) $DB->get_field('block_playerhud_user', 'currentxp', ['id' => $player->id]));
+    }
+
+    /**
+     * A milestone keeps the ones recorded since the player was read, and the date the ranking breaks ties by.
+     */
+    public function test_mark_milestone_keeps_other_milestones_and_the_tie_breaker(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+
+        $stale = game::get_player($this->instanceid, (int) $this->getDataGenerator()->create_user()->id);
+        $DB->update_record('block_playerhud_user', (object) [
+            'id' => $stale->id, 'milestones' => game::MILESTONE_RANKING, 'timemodified' => 1000,
+        ]);
+
+        game::mark_milestone($stale, game::MILESTONE_INTRO);
+
+        $stored = $DB->get_record('block_playerhud_user', ['id' => $stale->id], '*', MUST_EXIST);
+        $this->assertSame(game::MILESTONE_RANKING | game::MILESTONE_INTRO, (int) $stored->milestones);
+        $this->assertSame((int) $stored->milestones, (int) $stale->milestones);
+        $this->assertSame(1000, (int) $stored->timemodified);
     }
 
     /**

@@ -155,8 +155,8 @@ class game {
     public static function toggle_gamification(int $blockinstanceid, int $userid, bool $status): void {
         global $DB;
         $player = self::get_player($blockinstanceid, $userid);
-        $player->enable_gamification = ($status) ? 1 : 0;
-        $DB->update_record('block_playerhud_user', $player);
+        // Only the preference is written: the whole row would put back the XP it had when it was read.
+        $DB->set_field('block_playerhud_user', 'enable_gamification', $status ? 1 : 0, ['id' => $player->id]);
     }
 
     /**
@@ -219,6 +219,47 @@ class game {
     }
 
     /**
+     * Reserves a player row for the current transaction and returns it as it is now.
+     *
+     * The write comes first on purpose: it changes nothing, but the database then holds the row until the
+     * outermost transaction commits, so another request that changes the same player waits for that commit
+     * and reads what it left. Must be called inside a transaction.
+     *
+     * @param \stdClass $player Player record (block_playerhud_user) with id and userid.
+     * @return \stdClass The stored row.
+     */
+    private static function reserve_player(\stdClass $player): \stdClass {
+        global $DB;
+
+        $DB->set_field('block_playerhud_user', 'userid', (int) $player->userid, ['id' => (int) $player->id]);
+        return $DB->get_record('block_playerhud_user', ['id' => (int) $player->id], '*', MUST_EXIST);
+    }
+
+    /**
+     * Records that a one-time milestone was reached.
+     *
+     * Only the bitmask is written. timemodified is the ranking's tie-breaker and moves only with an XP gain, and
+     * saving the whole row would overwrite what a concurrent request changed since $player was read.
+     *
+     * @param \stdClass $player Player record, whose milestones are updated in place.
+     * @param int $milestone One of the MILESTONE_* bits.
+     * @return void
+     */
+    public static function mark_milestone(\stdClass $player, int $milestone): void {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $player->milestones = (int) self::reserve_player($player)->milestones | $milestone;
+            $DB->set_field('block_playerhud_user', 'milestones', $player->milestones, ['id' => $player->id]);
+            $transaction->allow_commit();
+        } catch (\Exception $e) {
+            $transaction->rollback($e);
+            throw $e;
+        }
+    }
+
+    /**
      * Applies a signed XP change to a player, persists it and fires xp_changed.
      *
      * Central point for every XP gain and loss so the event always fires. The
@@ -229,8 +270,9 @@ class game {
      * earliest to reach an XP wins). A loss is a correction by the game master, so the player
      * keeps the date they reached their XP instead of falling behind everyone they tied with.
      *
-     * The balance is read again under a per-player lock, so a stale $player never overwrites an
-     * XP change made since it was loaded; on return $player carries the saved currentxp.
+     * The balance is read again once the row is reserved (see reserve_player()), so a stale $player never
+     * overwrites an XP change made since it was loaded, even when the caller has a transaction of its
+     * own open; on return $player carries the saved currentxp.
      *
      * @param \stdClass $player Player record (block_playerhud_user) with id, userid, currentxp.
      * @param int $delta Signed XP change (positive to award, negative to deduct).
@@ -240,35 +282,33 @@ class game {
     public static function change_xp(\stdClass $player, int $delta, int $instanceid): int {
         global $DB;
 
-        // Callers read the player row earlier, some under other locks, so adding the delta to
-        // that copy and saving the whole row would overwrite an XP change made in between (and
-        // any other column changed since). The balance is read again under a lock of its own
-        // and only the XP columns are written.
-        $lockfactory = \core\lock\lock_config::get_lock_factory('block_playerhud');
-        $lock = $lockfactory->get_lock('xp_usr_' . (int) $player->userid . '_inst_' . $instanceid, 10);
-        if (!$lock) {
-            throw new \moodle_exception('error_xp_lock', 'block_playerhud');
-        }
-
+        // Callers read the player row earlier, so adding the delta to that copy and saving the whole
+        // row would overwrite an XP change made in between (and any other column changed since).
+        // Only the XP columns are written, from the balance read after the row is reserved. A lock
+        // would not do: it would be released before a transaction opened by the caller commits.
+        $transaction = $DB->start_delegated_transaction();
         try {
-            $old = (int) $DB->get_field('block_playerhud_user', 'currentxp', ['id' => $player->id], MUST_EXIST);
+            $old = (int) self::reserve_player($player)->currentxp;
             $new = max(0, $old + $delta);
             $applied = $new - $old;
 
-            $player->currentxp = $old;
-            if ($applied === 0) {
-                return 0;
-            }
-
-            $update = (object) ['id' => (int) $player->id, 'currentxp' => $new];
-            if ($applied > 0) {
-                $update->timemodified = time();
-                $player->timemodified = $update->timemodified;
-            }
-            $DB->update_record('block_playerhud_user', $update);
             $player->currentxp = $new;
-        } finally {
-            $lock->release();
+            if ($applied !== 0) {
+                $update = (object) ['id' => (int) $player->id, 'currentxp' => $new];
+                if ($applied > 0) {
+                    $update->timemodified = time();
+                    $player->timemodified = $update->timemodified;
+                }
+                $DB->update_record('block_playerhud_user', $update);
+            }
+            $transaction->allow_commit();
+        } catch (\Exception $e) {
+            $transaction->rollback($e);
+            throw $e;
+        }
+
+        if ($applied === 0) {
+            return 0;
         }
 
         $context = \context_block::instance($instanceid);
@@ -414,11 +454,7 @@ class game {
         $milestone = '';
         $iscoin = (isset($item->action_type) && $item->action_type === 'playercoin');
         if ($iscoin && !((int)$player->milestones & self::MILESTONE_COIN)) {
-            // Only the bitmask is written. timemodified is the ranking's tie-breaker and moves only
-            // with an XP gain, and saving the whole row would overwrite what a concurrent request
-            // changed since $player was read.
-            $player->milestones = (int)$player->milestones | self::MILESTONE_COIN;
-            $DB->set_field('block_playerhud_user', 'milestones', $player->milestones, ['id' => $player->id]);
+            self::mark_milestone($player, self::MILESTONE_COIN);
             $milestone = 'coin';
         }
 
@@ -588,17 +624,11 @@ class game {
     /**
      * Records that the student answered the notice that classmates see them.
      *
-     * Only the bitmask is written. timemodified is the ranking's tie-breaker and moves only with an XP gain, and
-     * saving the whole row would overwrite what a concurrent request changed since $player was read.
-     *
      * @param \stdClass $player Player record, whose milestones are updated in place.
      * @return void
      */
     public static function mark_ranking_notice_seen(\stdClass $player): void {
-        global $DB;
-
-        $player->milestones = (int) $player->milestones | self::MILESTONE_RANKING;
-        $DB->set_field('block_playerhud_user', 'milestones', $player->milestones, ['id' => $player->id]);
+        self::mark_milestone($player, self::MILESTONE_RANKING);
     }
 
     /**
@@ -611,8 +641,8 @@ class game {
     public static function toggle_ranking_visibility(int $blockinstanceid, int $userid, bool $visible): void {
         global $DB;
         $player = self::get_player($blockinstanceid, $userid);
-        $player->ranking_visibility = ($visible) ? 1 : 0;
-        $DB->update_record('block_playerhud_user', $player);
+        // Only the preference is written: the whole row would put back the XP it had when it was read.
+        $DB->set_field('block_playerhud_user', 'ranking_visibility', $visible ? 1 : 0, ['id' => $player->id]);
     }
 
     /**

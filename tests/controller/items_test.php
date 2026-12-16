@@ -27,6 +27,7 @@ namespace block_playerhud\controller;
 
 use advanced_testcase;
 use block_playerhud\local\external_items;
+use block_playerhud\tests\racing_database;
 use stdClass;
 
 /**
@@ -655,6 +656,51 @@ final class items_test extends advanced_testcase {
         $this->assertFalse(items::revoke_stack_log_entry($logid, $instanceb));
 
         $this->assertSame(1, external_items::get_available_quantity($instancea, $itemid, (int) $user->id));
+    }
+
+    /**
+     * A legacy copy the student spends while the revoke waits stays spent, and its XP stays with the student.
+     */
+    public function test_revoke_item_leaves_a_copy_spent_meanwhile(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid, 30);
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed_player($instanceid, (int) $user->id, 100);
+        $invid = $this->seed_inventory((int) $user->id, $itemid, 0, 'map', 30);
+
+        $revoked = racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field('block_playerhud_inventory', 'source', 'consumed', ['id' => $invid]),
+            static fn(): bool => items::revoke_item($invid, $instanceid)
+        );
+
+        $this->assertFalse($revoked);
+        $this->assertSame('consumed', $DB->get_field('block_playerhud_inventory', 'source', ['id' => $invid]));
+        $this->assertSame(100, (int) $DB->get_field('block_playerhud_user', 'currentxp', ['userid' => $user->id]));
+    }
+
+    /**
+     * Units the student spends while the revoke of a grant waits are not given back by it.
+     */
+    public function test_revoke_stack_log_entry_keeps_a_concurrent_spend(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid, 0);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $first = external_items::grant($instanceid, $itemid, $userid, 2, 'teacher', true);
+        external_items::grant($instanceid, $itemid, $userid, 5, 'teacher', true);
+
+        $revoked = racing_database::run(
+            'block_playerhud_stack',
+            static fn(\moodle_database $db) => $db->set_field('block_playerhud_stack', 'qty', 3, ['itemid' => $itemid]),
+            static fn(): bool => items::revoke_stack_log_entry($first, $instanceid)
+        );
+
+        $this->assertTrue($revoked);
+        $this->assertSame(1, (int) $DB->get_field('block_playerhud_stack', 'qty', ['itemid' => $itemid]));
     }
 
     /**

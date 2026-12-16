@@ -415,9 +415,7 @@ if ($isoptin) {
         && !((int)$player->milestones & \block_playerhud\game::MILESTONE_INTRO)
     ) {
         // First visit to the student area: Huddy introduces himself, once.
-        $player->milestones = (int)$player->milestones | \block_playerhud\game::MILESTONE_INTRO;
-        $player->timemodified = time();
-        $DB->update_record('block_playerhud_user', $player);
+        \block_playerhud\game::mark_milestone($player, \block_playerhud\game::MILESTONE_INTRO);
 
         $introimg = (new moodle_url('/blocks/playerhud/pix/huddy/hello.webp'))->out(false);
         $PAGE->requires->js_call_amd('block_playerhud/levelup', 'celebrate', [[

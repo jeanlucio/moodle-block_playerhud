@@ -129,14 +129,16 @@ class items {
         }
 
         try {
-            // A concurrent revoke or consume holding the lock before us may have spent this copy.
-            $inv = $DB->get_record_sql($sql, $params);
-            if (!$inv || in_array($inv->source, ['revoked', 'consumed'], true)) {
-                return false;
-            }
-
             $transaction = $DB->start_delegated_transaction();
             try {
+                // A concurrent revoke or consume may have spent this copy before we got here.
+                \block_playerhud\local\external_items::reserve_stack((int) $inv->itemid, (int) $inv->userid);
+                $inv = $DB->get_record_sql($sql, $params);
+                if (!$inv || in_array($inv->source, ['revoked', 'consumed'], true)) {
+                    $transaction->allow_commit();
+                    return false;
+                }
+
                 $player = $DB->get_record(
                     'block_playerhud_user',
                     ['blockinstanceid' => $instanceid, 'userid' => $inv->userid]
@@ -208,21 +210,19 @@ class items {
         }
 
         try {
-            // A concurrent request holding the lock before us may have revoked this same entry.
-            if ((int) $DB->get_field('block_playerhud_stack_log', 'timerevoked', ['id' => $log->id]) > 0) {
-                return false;
-            }
-
-            $stack = $DB->get_record('block_playerhud_stack', ['userid' => $log->userid, 'itemid' => $log->itemid]);
-            $currentqty = $stack ? (int) $stack->qty : 0;
-            $toremove = min((int) $log->delta, $currentqty);
-            if ($toremove <= 0) {
-                return false;
-            }
-
             $now = time();
             $transaction = $DB->start_delegated_transaction();
             try {
+                $stack = \block_playerhud\local\external_items::reserve_stack((int) $log->itemid, (int) $log->userid);
+                $currentqty = (int) $stack->qty;
+                $toremove = min((int) $log->delta, $currentqty);
+                // A concurrent request may have revoked this same entry before we got here.
+                $timerevoked = (int) $DB->get_field('block_playerhud_stack_log', 'timerevoked', ['id' => $log->id]);
+                if ($timerevoked > 0 || $toremove <= 0) {
+                    $transaction->allow_commit();
+                    return false;
+                }
+
                 $stack->qty = $currentqty - $toremove;
                 $stack->timemodified = $now;
                 $DB->update_record('block_playerhud_stack', $stack);
