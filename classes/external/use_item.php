@@ -140,6 +140,18 @@ class use_item extends external_api {
 
             $av   = !empty($item->action_value) ? json_decode($item->action_value, true) : [];
             $days = max(1, (int)($av['days'] ?? 1));
+
+            if ((int)($av['cmid'] ?? 0) === \block_playerhud\utils::ACTIVITY_MISSING) {
+                return [
+                    'action'       => 'deadline_extension',
+                    'equipped'     => false,
+                    'avatar_html'  => '',
+                    'success'      => false,
+                    'message'      => get_string('item_lp_activity_missing', 'block_playerhud'),
+                    'new_deadline' => '',
+                ];
+            }
+
             $cmid = !empty($av['cmid']) ? (int)$av['cmid'] : $targetcmid;
 
             if ($cmid <= 0) {

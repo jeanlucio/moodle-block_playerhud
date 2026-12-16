@@ -187,6 +187,14 @@ class edit_item_form extends \moodleform {
 
             $lpactivities = $this->_customdata['lp_activities'] ?? [];
             $cmidoptions = [0 => get_string('item_power_extension_cmid_any', 'block_playerhud')] + $lpactivities;
+            // The stored activity is not among the eligible ones (removed, left out of a restore, or its
+            // late penalty turned off). Without an option of its own the select would fall back to "any
+            // activity" and saving the form for any other reason would widen the item.
+            $currentcmid = (int) ($this->_customdata['extension_cmid'] ?? 0);
+            if (!isset($cmidoptions[$currentcmid])) {
+                $cmidoptions[$currentcmid] = (string) ($this->_customdata['extension_cmid_name']
+                    ?? get_string('item_lp_missing_option', 'block_playerhud'));
+            }
             $mform->addElement(
                 'select',
                 'extension_cmid',

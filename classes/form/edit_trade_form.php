@@ -93,6 +93,14 @@ class edit_trade_form extends \moodleform {
             }
         }
 
+        // The group this trade is restricted to is gone (deleted, or left out of a restore). Without an
+        // option of its own the select would fall back to "all participants" and saving the form for any
+        // other reason would open the trade to everyone.
+        $currentgroupid = (int) ($this->_customdata['groupid'] ?? 0);
+        if (!isset($groupoptions[$currentgroupid])) {
+            $groupoptions[$currentgroupid] = get_string('trade_group_missing', 'block_playerhud');
+        }
+
         // Section: General Settings.
         $mform->addElement('header', 'general', get_string('trade_config_hdr', 'block_playerhud'));
 

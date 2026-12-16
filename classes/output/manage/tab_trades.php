@@ -139,6 +139,14 @@ class tab_trades implements renderable, templatable {
                     $securecode = utils::legacy_trade_code((int) $trade->id, $trade->timecreated);
                 }
 
+                $warnings = [];
+                if ($trade->groupmissing) {
+                    $warnings[] = get_string('trade_group_missing_warning', 'block_playerhud');
+                }
+                if ($disablednames) {
+                    $warnings[] = get_string('trade_unavailable_warning', 'block_playerhud', implode(', ', $disablednames));
+                }
+
                 $tradesdata[] = [
                     'id' => $trade->id,
                     'name' => utils::plain_string($trade->name),
@@ -153,9 +161,7 @@ class tab_trades implements renderable, templatable {
                     'compact_reqs' => count($reqsdata) > 3,
                     'compact_rews' => count($rewsdata) > 3,
                     'is_unavailable' => $trade->unavailable,
-                    'unavailable_warning' => $trade->unavailable
-                        ? get_string('trade_unavailable_warning', 'block_playerhud', implode(', ', $disablednames))
-                        : '',
+                    'unavailable_warning' => implode(' ', $warnings),
                 ];
             }
         }

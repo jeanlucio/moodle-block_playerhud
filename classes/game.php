@@ -1207,9 +1207,11 @@ class game {
         }
 
         // 4. A trade is unavailable (cannot be traded, though still shown to teachers for
-        // management) when any requirement or reward item is disabled.
+        // management) when any requirement or reward item is disabled, or when the group it was
+        // restricted to did not come in a restore.
         foreach ($trades as $trade) {
-            $trade->unavailable = false;
+            $trade->groupmissing = (int) $trade->groupid === trade_manager::GROUP_MISSING;
+            $trade->unavailable = $trade->groupmissing;
             foreach (array_merge($trade->requirements, $trade->rewards) as $tradeitem) {
                 if (!$tradeitem->enabled) {
                     $trade->unavailable = true;

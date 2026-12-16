@@ -44,6 +44,12 @@ class utils {
     /** @var string Provider stored for an action the Game Master assistant carried out. */
     public const PROVIDER_ASSISTANT = 'assistant';
 
+    /**
+     * @var int Pinned activity (the cmid in action_value) of a deadline item whose activity did not come in the
+     *      restore. Not 0, which means "any activity": the item stays closed until the teacher picks another one.
+     */
+    public const ACTIVITY_MISSING = -1;
+
     /** @var string Inline formatting tags kept by the rich-text sanitizers, in strip_tags() format. */
     private const RICH_TEXT_TAGS = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
 

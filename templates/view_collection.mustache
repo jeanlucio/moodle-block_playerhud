@@ -183,6 +183,9 @@
                     {{#str}} item_use, block_playerhud {{/str}}
                 </button>
                 {{/lp_warning}}
+                {{#lp_activity_missing}}
+                <p class="small text-muted mb-1">{{#str}} item_lp_activity_missing, block_playerhud {{/str}}</p>
+                {{/lp_activity_missing}}
                 {{/is_deadline}}
 
             </div>

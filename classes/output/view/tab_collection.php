@@ -364,25 +364,21 @@ class tab_collection implements renderable, templatable {
                             ? get_string('item_lp_day', 'block_playerhud')
                             : get_string('item_lp_days', 'block_playerhud', $days);
                         $itemobj['lp_days_str'] = $daysstr;
-                        if ($cmid > 0) {
+                        if ($cmid !== 0) {
+                            $coursecontext = \context_block::instance($this->instanceid)->get_course_context();
+                            $cm = get_fast_modinfo($coursecontext->instanceid)->cms[$cmid] ?? null;
                             $itemobj['lp_has_multiple'] = false;
-                            $itemobj['lp_warning']      = false;
-                            $actname = '';
-                            try {
-                                $coursecontext = \context_block::instance($this->instanceid)
-                                    ->get_course_context();
-                                $cm = get_fast_modinfo($coursecontext->instanceid)->get_cm($cmid);
-                                if ($cm->uservisible) {
-                                    $actname = \block_playerhud\utils::plain_string($cm->name);
-                                }
-                            } catch (\moodle_exception $e) {
-                                debugging($e->getMessage(), DEBUG_DEVELOPER);
-                            }
+                            // An activity that is gone (removed, or left out of a restore) closes the item: say
+                            // so instead of offering a button that can only fail.
+                            $itemobj['lp_activity_missing'] = $cm === null;
+                            $itemobj['lp_warning']          = $cm === null;
+                            $actname = $cm && $cm->uservisible ? \block_playerhud\utils::plain_string($cm->name) : '';
                             $itemobj['lp_activities'] = $actname
                                 ? [['cmid' => $cmid, 'name' => $actname, 'days_str' => $daysstr]]
                                 : [];
                         } else {
                             $lpacts = $this->get_lp_activities();
+                            $itemobj['lp_activity_missing'] = false;
                             $itemobj['lp_has_multiple'] = count($lpacts) > 1;
                             $itemobj['lp_activities']   = array_map(
                                 fn($c, $n) => [

@@ -113,6 +113,7 @@ class trades {
             'courseid'     => $courseid,
             'db_req_count' => $dbreqcount,
             'db_give_count' => $dbgivecount,
+            'groupid'      => $trade ? (int) $trade->groupid : 0,
         ]);
 
         if ($tradeid && !$mform->is_submitted()) {

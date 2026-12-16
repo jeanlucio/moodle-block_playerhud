@@ -26,6 +26,13 @@ namespace block_playerhud;
  */
 class trade_manager {
     /**
+     * @var int Value of groupid when the group or grouping a trade was restricted to did not come in the restore.
+     *      Nobody belongs to it, so the trade stays closed until the teacher picks another group. The column holds
+     *      groups as positive ids and groupings as negative ones, so the marker is a number no grouping reaches.
+     */
+    public const GROUP_MISSING = -9999999999;
+
+    /**
      * Executes a trade transaction securely, checking balances, limits, and enforcing atomic operations.
      *
      * @param int $tradeid The trade ID.
@@ -51,7 +58,7 @@ class trade_manager {
                 if (groups_is_member($trade->groupid, $userid)) {
                     $authorized = true;
                 }
-            } else {
+            } else if ((int) $trade->groupid !== self::GROUP_MISSING) {
                 $groupingid = abs($trade->groupid);
                 $usergroups = groups_get_all_groups($courseid, $userid, $groupingid);
                 if (!empty($usergroups)) {

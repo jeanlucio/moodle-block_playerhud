@@ -176,14 +176,14 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
 
         // The "deadline_extension" power may pin a specific course module in action_value
         // ({"cmid":N,...}). Course modules belong to later tasks in the restore plan, so that
-        // old cmid cannot be remapped here yet. Default it to "any activity" (cmid=0) and
-        // queue the real fixup for after_restore(), once every course module is in place.
+        // old cmid cannot be remapped here yet. Close the item (never 0, which is "any activity")
+        // and queue the real fixup for after_restore(), once every course module is in place.
         $oldcmid = 0;
         if ($data->action_type === 'deadline_extension' && !empty($data->action_value)) {
             $actionvalue = json_decode($data->action_value, true);
             if (is_array($actionvalue) && !empty($actionvalue['cmid'])) {
                 $oldcmid = (int)$actionvalue['cmid'];
-                $actionvalue['cmid'] = 0;
+                $actionvalue['cmid'] = \block_playerhud\utils::ACTIVITY_MISSING;
                 $data->action_value = json_encode($actionvalue);
             }
         }
@@ -493,13 +493,14 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
         // unrelated group/grouping in the target course. Groups/groupings are restored earlier
         // in restore_root_task (restore_groups_structure_step), so the mapping already exists
         // by the time this runs. No mapping (e.g. a backup taken without groups, or the group
-        // since deleted) zeroes the restriction explicitly rather than persisting a foreign ID.
+        // since deleted) closes the trade, as core does with a group restriction: clearing it would
+        // open to everyone a trade made for one group.
         $groupid = (int) $data->groupid;
-        if ($groupid > 0) {
-            $data->groupid = $this->get_mappingid('group', $groupid) ?: 0;
-        } else if ($groupid < 0) {
-            $newgroupingid = $this->get_mappingid('grouping', abs($groupid));
-            $data->groupid = $newgroupingid ? -$newgroupingid : 0;
+        if ($groupid !== 0) {
+            $data->groupid = $this->remap_trade_group($groupid);
+            if ($data->groupid === \block_playerhud\trade_manager::GROUP_MISSING) {
+                $this->log("PlayerHUD trade '{$data->name}' is restricted to a group that was not restored", \backup::LOG_WARNING);
+            }
         }
 
         // The code is kept so the shortcodes restored with the content still resolve. A backup made
@@ -509,6 +510,33 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
         }
         $newid = $DB->insert_record('block_playerhud_trades', $data);
         $this->set_mapping('playerhud_trade', $oldid, $newid);
+    }
+
+    /**
+     * Maps the group (positive) or grouping (negative) a trade is restricted to.
+     *
+     * @param int $oldid The backed-up groupid value, never 0.
+     * @return int The value in the target course, or trade_manager::GROUP_MISSING when there is none.
+     */
+    private function remap_trade_group(int $oldid): int {
+        global $DB;
+
+        $sign = $oldid <=> 0;
+        $newid = (int) $this->get_mappingid($oldid > 0 ? 'group' : 'grouping', abs($oldid));
+        if ($newid) {
+            return $sign * $newid;
+        }
+
+        // Restoring into the course the backup came from, without the groups: the original is still there.
+        $table = $oldid > 0 ? 'groups' : 'groupings';
+        if (
+            $this->task->is_samesite()
+            && $DB->record_exists($table, ['id' => abs($oldid), 'courseid' => $this->get_courseid()])
+        ) {
+            return $oldid;
+        }
+
+        return \block_playerhud\trade_manager::GROUP_MISSING;
     }
 
     /**
@@ -607,6 +635,9 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
 
         $data->blockinstanceid = $this->task->get_blockid();
         unset($data->id);
+
+        // The only date the plugin schedules: it moves with the course start date, as the activities' dates do.
+        $data->unlock_date = $this->apply_date_offset($data->unlock_date ?? 0);
 
         $newid = $DB->insert_record('block_playerhud_chapters', $data);
         $this->set_mapping('playerhud_chapter', $oldid, $newid);
@@ -897,13 +928,22 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
         // Batch-load every deferred item once instead of a get_record() per iteration.
         $items = $DB->get_records_list('block_playerhud_items', 'id', array_keys($this->deferreditemcmids));
 
+        // Restoring into the course the backup came from, without the activities: the originals are still there.
+        $coursecms = $this->task->is_samesite()
+            ? $DB->get_records_list('course_modules', 'id', array_unique($this->deferreditemcmids), '', 'id, course')
+            : [];
+
         foreach ($this->deferreditemcmids as $itemid => $oldcmid) {
-            $newcmid = $this->get_mappingid('course_module', $oldcmid);
-            if (!$newcmid) {
-                continue;
-            }
             $item = $items[$itemid] ?? null;
             if (!$item || empty($item->action_value)) {
+                continue;
+            }
+            $newcmid = (int) $this->get_mappingid('course_module', $oldcmid);
+            if (!$newcmid && (int) ($coursecms[$oldcmid]->course ?? 0) === (int) $this->get_courseid()) {
+                $newcmid = $oldcmid;
+            }
+            if (!$newcmid) {
+                $this->log("PlayerHUD item '{$item->name}' extends an activity that was not restored", \backup::LOG_WARNING);
                 continue;
             }
             $actionvalue = json_decode($item->action_value, true);

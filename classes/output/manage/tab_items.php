@@ -92,10 +92,16 @@ class tab_items implements renderable {
             if (class_exists('\local_latepenalty\recalculator')) {
                 $lpactivities = $this->get_lp_activities();
             }
+            $extensioncmid = $editid ? $this->get_extension_cmid((int) $editid) : 0;
+            $modinfo = get_fast_modinfo($this->courseid);
             $this->mform = new edit_item_form($actionurl->out(false), [
                 'instanceid' => $this->instanceid,
                 'lp_activities' => $lpactivities,
                 'itemid' => $editid,
+                'extension_cmid' => $extensioncmid,
+                'extension_cmid_name' => isset($modinfo->cms[$extensioncmid])
+                    ? format_string($modinfo->cms[$extensioncmid]->name)
+                    : null,
             ]);
 
             if ($this->mform->is_cancelled()) {
@@ -134,7 +140,7 @@ class tab_items implements renderable {
                 $record->action_type = $data->action_type ?? '';
                 if ($record->action_type === 'deadline_extension') {
                     $days = max(1, (int)($data->extension_days ?? 1));
-                    $cmid = max(0, (int)($data->extension_cmid ?? 0));
+                    $cmid = max(utils::ACTIVITY_MISSING, (int)($data->extension_cmid ?? 0));
                     $record->action_value = json_encode(['days' => $days, 'cmid' => $cmid]);
                 } else {
                     $record->action_value = '';
@@ -415,12 +421,10 @@ class tab_items implements renderable {
                             ? get_string('item_lp_day', 'block_playerhud')
                             : get_string('item_lp_days', 'block_playerhud', $days);
                         $actlabel = get_string('item_lp_any_activity', 'block_playerhud');
-                        if ($cmid > 0) {
-                            try {
-                                $actlabel = utils::plain_string($modinfo->get_cm($cmid)->name);
-                            } catch (\moodle_exception $e) {
-                                debugging($e->getMessage(), DEBUG_DEVELOPER);
-                            }
+                        if ($cmid !== 0) {
+                            $actlabel = isset($modinfo->cms[$cmid])
+                                ? utils::plain_string($modinfo->cms[$cmid]->name)
+                                : get_string('item_lp_missing_option', 'block_playerhud');
                         }
                         return $daysstr . ' · ' . $actlabel;
                     })(),
@@ -812,6 +816,28 @@ class tab_items implements renderable {
             'icon_class' => $icon,
             'active' => $active,
         ];
+    }
+
+    /**
+     * The activity a deadline item of this instance is pinned to.
+     *
+     * @param int $itemid Item ID.
+     * @return int The course module id, 0 for any activity or utils::ACTIVITY_MISSING.
+     */
+    protected function get_extension_cmid(int $itemid): int {
+        global $DB;
+
+        $item = $DB->get_record(
+            'block_playerhud_items',
+            ['id' => $itemid, 'blockinstanceid' => $this->instanceid],
+            'action_type, action_value'
+        );
+        if (!$item || $item->action_type !== 'deadline_extension') {
+            return 0;
+        }
+        $actionvalue = json_decode((string) $item->action_value, true);
+
+        return (int) ($actionvalue['cmid'] ?? 0);
     }
 
     /**
