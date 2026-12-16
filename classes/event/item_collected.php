@@ -28,7 +28,8 @@ namespace block_playerhud\event;
  * Fired whenever a user collects an item from a drop.
  *
  * The 'other' payload carries the 'itemid', 'dropid' and 'xp' actually awarded
- * (0 for an infinite drop, mirroring the anti-farm rule).
+ * (0 for an infinite drop, mirroring the anti-farm rule). The object is the row the pickup
+ * added to the ledger (block_playerhud_stack_log).
  *
  * @package    block_playerhud
  * @copyright  2026 Jean Lúcio
@@ -37,7 +38,7 @@ namespace block_playerhud\event;
 class item_collected extends \core\event\base {
     #[\Override]
     protected function init(): void {
-        $this->data['objecttable'] = 'block_playerhud_inventory';
+        $this->data['objecttable'] = 'block_playerhud_stack_log';
         $this->data['crud']        = 'c';
         $this->data['edulevel']    = self::LEVEL_PARTICIPATING;
     }

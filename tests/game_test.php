@@ -706,6 +706,8 @@ final class game_test extends advanced_testcase {
         global $DB;
         $logid = (int) $DB->get_field('block_playerhud_stack_log', 'id', ['userid' => $user->id]);
         $this->assertSame($logid, (int) $event->objectid);
+        // The declared table must be the one the object id belongs to.
+        $this->assertSame('block_playerhud_stack_log', $event->objecttable);
     }
 
     /**
@@ -1086,11 +1088,6 @@ final class game_test extends advanced_testcase {
         assign_capability('moodle/site:accessallgroups', CAP_ALLOW, $studentrole->id, $coursecontext->id, true);
         accesslib_clear_all_caches_for_unit_testing();
 
-        // The capability check inside get_leaderboard() reads the session user, matching the
-        // real call site (view.php always derives $currentuserid from $USER->id) — must be set
-        // here for the same reason.
-        $this->setUser($viewer);
-
         $now = time();
         foreach ([$viewer->id, $other->id] as $uid) {
             $DB->insert_record('block_playerhud_user', (object) [
@@ -1106,6 +1103,86 @@ final class game_test extends advanced_testcase {
 
         $this->assertContains($mygroup->id, $groupids);
         $this->assertContains($othergroup->id, $groupids);
+    }
+
+    /**
+     * Who reads the ranking in a course with separate groups, and the place they must get.
+     *
+     * @return array
+     */
+    public static function separate_groups_rank_provider(): array {
+        return [
+            'In no group, with access to all groups' => [true, false, 4],
+            'In a group, with access to all groups' => [true, true, 4],
+            'In no group' => [false, false, 1],
+            'In a group' => [false, true, 2],
+        ];
+    }
+
+    /**
+     * Under SEPARATEGROUPS, the rank shown in the block is the same the Ranking tab shows, for a non-editing
+     * teacher who plays: among everyone with moodle/site:accessallgroups, among their own groups without it.
+     *
+     * @dataProvider separate_groups_rank_provider
+     * @param bool $accessall Whether the viewer holds moodle/site:accessallgroups.
+     * @param bool $ingroup Whether the viewer belongs to a group.
+     * @param int $expected Rank expected in both places.
+     */
+    public function test_get_user_rank_agrees_with_leaderboard_under_separategroups(
+        bool $accessall,
+        bool $ingroup,
+        int $expected
+    ): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $generator = $this->getDataGenerator();
+
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $coursecontext = \context_course::instance($course->id);
+        $instanceid = $DB->insert_record('block_instances', (object) [
+            'blockname' => 'playerhud', 'parentcontextid' => $coursecontext->id,
+            'showinsubcontexts' => 0, 'pagetypepattern' => 'course-view-*', 'subpagepattern' => null,
+            'defaultregion' => 'side-pre', 'defaultweight' => 0,
+            'configdata' => base64_encode(serialize(new \stdClass())),
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+
+        $viewer = $generator->create_and_enrol($course, 'teacher');
+        $viewergroup = $generator->create_group(['courseid' => $course->id]);
+        $othergroup = $generator->create_group(['courseid' => $course->id]);
+        $xpbyuser = [$viewer->id => 100];
+        // One student in the viewer's group and two in the other one, all ahead of the viewer.
+        foreach ([$viewergroup->id, $othergroup->id, $othergroup->id] as $groupid) {
+            $student = $generator->create_and_enrol($course, 'student');
+            $generator->create_group_member(['groupid' => $groupid, 'userid' => $student->id]);
+            $xpbyuser[$student->id] = 500;
+        }
+        if ($ingroup) {
+            $generator->create_group_member(['groupid' => $viewergroup->id, 'userid' => $viewer->id]);
+        }
+        if ($accessall) {
+            $roleid = $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
+            assign_capability('moodle/site:accessallgroups', CAP_ALLOW, $roleid, $coursecontext->id, true);
+        }
+
+        $now = time();
+        foreach ($xpbyuser as $userid => $xp) {
+            $DB->insert_record('block_playerhud_user', (object) [
+                'blockinstanceid' => $instanceid, 'userid' => $userid, 'currentxp' => $xp,
+                'milestones' => game::MILESTONE_RANKING,
+                'ranking_visibility' => 1, 'enable_gamification' => 1,
+                'timecreated' => $now, 'timemodified' => $now,
+            ]);
+        }
+
+        $entries = game::get_leaderboard($instanceid, (int) $viewer->id, false)['individual'];
+        $mine = array_values(array_filter(
+            $entries,
+            static fn($entry): bool => (int) $entry->userid === (int) $viewer->id
+        ));
+        $this->assertCount(1, $mine);
+        $this->assertSame($expected, (int) $mine[0]->rank);
+        $this->assertSame($expected, game::get_user_rank($instanceid, (int) $viewer->id, 100));
     }
 
     /**

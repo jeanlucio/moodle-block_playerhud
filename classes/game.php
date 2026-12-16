@@ -616,9 +616,30 @@ class game {
     }
 
     /**
+     * The groups a user's ranking is limited to, decided in one place so that the rank shown in the block
+     * and the Ranking tab always agree.
+     *
+     * The limit applies under SEPARATEGROUPS only. moodle/site:accessallgroups is the core capability for
+     * bypassing it, same as core itself uses elsewhere (e.g. groups_get_activity_group()).
+     *
+     * @param int $courseid Course of the block instance.
+     * @param int $userid User whose ranking is shown.
+     * @return int[]|null Group ids, empty for a user in no group; null when there is no limit.
+     */
+    private static function ranking_group_ids(int $courseid, int $userid): ?array {
+        if (groups_get_course_groupmode(get_course($courseid)) != SEPARATEGROUPS) {
+            return null;
+        }
+        if (has_capability('moodle/site:accessallgroups', \context_course::instance($courseid), $userid)) {
+            return null;
+        }
+        return array_map('intval', array_values(groups_get_user_groups($courseid, $userid)[0] ?? []));
+    }
+
+    /**
      * Get the rank of a specific user considering tie-breakers.
      * EXCLUDES users with 'manage' capability (Teachers/Admins) from the count.
-     * When SEPARATEGROUPS is active, only counts users in the same group.
+     * When SEPARATEGROUPS is active, only counts users in the same group (see ranking_group_ids()).
      *
      * @param int $blockinstanceid Instance ID.
      * @param int $userid User ID.
@@ -688,24 +709,15 @@ class game {
 
         // SEPARATEGROUPS: restrict count to same-group members only.
         $groupclause = '';
-        if ($courseid > 0) {
-            $course = get_course($courseid);
-            if (groups_get_course_groupmode($course) == SEPARATEGROUPS) {
-                $usergroups = groups_get_user_groups($courseid, $userid);
-                $usergroupids = $usergroups[0] ?? [];
-                if (!empty($usergroupids)) {
-                    [$sgsql, $sgparams] = $DB->get_in_or_equal(
-                        array_values($usergroupids),
-                        SQL_PARAMS_NAMED,
-                        'grp'
-                    );
-                    $groupclause = "AND userid IN "
-                        . "(SELECT DISTINCT gm.userid FROM {groups_members} gm WHERE gm.groupid $sgsql)";
-                    $params = array_merge($params, $sgparams);
-                } else {
-                    return 1;
-                }
-            }
+        $usergroupids = $courseid > 0 ? self::ranking_group_ids($courseid, $userid) : null;
+        if ($usergroupids === []) {
+            return 1;
+        }
+        if ($usergroupids !== null) {
+            [$sgsql, $sgparams] = $DB->get_in_or_equal($usergroupids, SQL_PARAMS_NAMED, 'grp');
+            $groupclause = "AND userid IN "
+                . "(SELECT DISTINCT gm.userid FROM {groups_members} gm WHERE gm.groupid $sgsql)";
+            $params = array_merge($params, $sgparams);
         }
 
         // RANKING LOGIC:
@@ -814,34 +826,21 @@ class game {
         // SEPARATEGROUPS: build the set of allowed user IDs for individual ranking, and the
         // group filter for the group ranking below — both driven by the same groupmode check,
         // so a student never sees another group's members OR another group's aggregate XP.
-        // moodle/site:accessallgroups is the core capability for bypassing this, same as core
-        // itself uses elsewhere (e.g. groups_get_activity_group()).
         $coursecontext = \context_course::instance($courseid);
         $alloweduserids = null; // Null = no restriction.
         $groupfilteruserid = 0; // 0 = no restriction (groups_get_all_groups()'s own "all" value).
-        if (!$isteacher) {
-            $course = get_course($courseid);
-            if (
-                groups_get_course_groupmode($course) == SEPARATEGROUPS
-                && !has_capability('moodle/site:accessallgroups', $coursecontext)
-            ) {
-                $usergroups = groups_get_user_groups($courseid, $currentuserid);
-                $usergroupids = $usergroups[0] ?? [];
-                if (!empty($usergroupids)) {
-                    [$sgsql, $sgparams] = $DB->get_in_or_equal(
-                        array_values($usergroupids),
-                        SQL_PARAMS_NAMED,
-                        'sgm'
-                    );
-                    $membersql = "SELECT DISTINCT gm.userid FROM {groups_members} gm WHERE gm.groupid $sgsql";
-                    $memberids = $DB->get_fieldset_sql($membersql, $sgparams);
-                    $alloweduserids = array_flip($memberids);
-                } else {
-                    // No groups: show only the current user.
-                    $alloweduserids = [$currentuserid => true];
-                }
-                $groupfilteruserid = $currentuserid;
+        $usergroupids = $isteacher ? null : self::ranking_group_ids($courseid, $currentuserid);
+        if ($usergroupids !== null) {
+            if (!empty($usergroupids)) {
+                [$sgsql, $sgparams] = $DB->get_in_or_equal($usergroupids, SQL_PARAMS_NAMED, 'sgm');
+                $membersql = "SELECT DISTINCT gm.userid FROM {groups_members} gm WHERE gm.groupid $sgsql";
+                $memberids = $DB->get_fieldset_sql($membersql, $sgparams);
+                $alloweduserids = array_flip($memberids);
+            } else {
+                // No groups: show only the current user.
+                $alloweduserids = [$currentuserid => true];
             }
+            $groupfilteruserid = $currentuserid;
         }
 
         // 2. Search Users.
