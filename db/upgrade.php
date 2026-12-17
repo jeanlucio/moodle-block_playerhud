@@ -553,6 +553,23 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026120500, 'playerhud');
     }
 
+    if ($oldversion < 2026121700) {
+        // Editing or deleting an item reads and deletes the rows of these tables by itemid alone, and listing a game
+        // joins them by itemid; their only indexes started with userid, dropid or blockinstanceid.
+        $index = new \xmldb_index('itemid', XMLDB_INDEX_NOTUNIQUE, ['itemid']);
+        $tables = [
+            'block_playerhud_drops', 'block_playerhud_inventory', 'block_playerhud_stack', 'block_playerhud_stack_log',
+            'block_playerhud_trade_reqs', 'block_playerhud_trade_rewards',
+        ];
+        foreach ($tables as $tablename) {
+            $table = new \xmldb_table($tablename);
+            if (!$dbman->index_exists($table, $index)) {
+                $dbman->add_index($table, $index);
+            }
+        }
+        upgrade_block_savepoint(true, 2026121700, 'playerhud');
+    }
+
     return true;
 }
 

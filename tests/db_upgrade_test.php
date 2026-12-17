@@ -417,6 +417,35 @@ final class db_upgrade_test extends advanced_testcase {
     }
 
     /**
+     * The tables read and deleted by item alone get an index on itemid on install, and the 2026121700 step adds it
+     * to a site installed before, without failing when run again.
+     */
+    public function test_upgrade_adds_the_itemid_indexes(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $tables = [
+            'block_playerhud_drops', 'block_playerhud_inventory', 'block_playerhud_stack', 'block_playerhud_stack_log',
+            'block_playerhud_trade_reqs', 'block_playerhud_trade_rewards',
+        ];
+        $index = new \xmldb_index('itemid', XMLDB_INDEX_NOTUNIQUE, ['itemid']);
+        foreach ($tables as $tablename) {
+            $this->assertTrue($dbman->index_exists(new \xmldb_table($tablename), $index), "{$tablename} after install.");
+            $dbman->drop_index(new \xmldb_table($tablename), $index);
+        }
+
+        $this->set_current_version(2026121000);
+        xmldb_block_playerhud_upgrade(2026121000);
+
+        foreach ($tables as $tablename) {
+            $this->assertTrue($dbman->index_exists(new \xmldb_table($tablename), $index), "{$tablename} after upgrade.");
+        }
+
+        $this->set_current_version(2026121000);
+        xmldb_block_playerhud_upgrade(2026121000);
+    }
+
+    /**
      * The non-unique indexes install.xml declares.
      *
      * @return array[] Table name, index name and fields of each.
