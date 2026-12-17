@@ -652,18 +652,31 @@ class game {
      * The limit applies under SEPARATEGROUPS only. moodle/site:accessallgroups is the core capability for
      * bypassing it, same as core itself uses elsewhere (e.g. groups_get_activity_group()).
      *
+     * A group whose members may not know who else is in it does not count: limiting the ranking to it would
+     * tell the user exactly that.
+     *
      * @param int $courseid Course of the block instance.
      * @param int $userid User whose ranking is shown.
      * @return int[]|null Group ids, empty for a user in no group; null when there is no limit.
      */
     private static function ranking_group_ids(int $courseid, int $userid): ?array {
+        global $DB;
+
         if (groups_get_course_groupmode(get_course($courseid)) != SEPARATEGROUPS) {
             return null;
         }
-        if (has_capability('moodle/site:accessallgroups', \context_course::instance($courseid), $userid)) {
+        $context = \context_course::instance($courseid);
+        if (has_capability('moodle/site:accessallgroups', $context, $userid)) {
             return null;
         }
-        return array_map('intval', array_values(groups_get_user_groups($courseid, $userid)[0] ?? []));
+        $groupids = array_map('intval', array_values(groups_get_user_groups($courseid, $userid)[0] ?? []));
+        if (empty($groupids) || has_capability('moodle/course:viewhiddengroups', $context, $userid)) {
+            return $groupids;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED);
+        $params += ['all' => GROUPS_VISIBILITY_ALL, 'members' => GROUPS_VISIBILITY_MEMBERS];
+        $select = "id $insql AND visibility IN (:all, :members)";
+        return array_map('intval', $DB->get_fieldset_select('groups', 'id', $select, $params));
     }
 
     /**
@@ -830,15 +843,23 @@ class game {
         $coursectx = \context_block::instance($blockinstanceid)->get_course_context(false);
         $courseid = $coursectx ? (int) $coursectx->instanceid : 0;
 
-        // 1. Groups Map.
+        $coursecontext = \context_course::instance($courseid);
+
+        // 1. Groups Map, with only the memberships the viewer may know about. The capability is checked here
+        // because \core_group\visibility::can_view_all_groups() answers yes while its cache is empty.
         $usergroupsmap = [];
         $allgroupids = [];
+        $viewhiddengroups = has_capability('moodle/course:viewhiddengroups', $coursecontext);
+        [$visiblesql, $visibleparams] = $viewhiddengroups
+            ? ['1 = 1', []]
+            : \core_group\visibility::sql_member_visibility_where('g', 'gm', 'u');
         $sqlgroups = "SELECT gm.userid, g.id AS groupid, g.name
                         FROM {groups} g
                         JOIN {groups_members} gm ON g.id = gm.groupid
-                       WHERE g.courseid = :courseid";
+                        JOIN {user} u ON u.id = gm.userid
+                       WHERE g.courseid = :courseid AND $visiblesql";
 
-        $memberships = $DB->get_recordset_sql($sqlgroups, ['courseid' => $courseid]);
+        $memberships = $DB->get_recordset_sql($sqlgroups, ['courseid' => $courseid] + $visibleparams);
         foreach ($memberships as $rec) {
             $groupid = (int) $rec->groupid;
             $usergroupsmap[$rec->userid][] = ['id' => $groupid, 'name' => utils::plain_string($rec->name)];
@@ -856,7 +877,6 @@ class game {
         // SEPARATEGROUPS: build the set of allowed user IDs for individual ranking, and the
         // group filter for the group ranking below — both driven by the same groupmode check,
         // so a student never sees another group's members OR another group's aggregate XP.
-        $coursecontext = \context_course::instance($courseid);
         $alloweduserids = null; // Null = no restriction.
         $groupfilteruserid = 0; // 0 = no restriction (groups_get_all_groups()'s own "all" value).
         $usergroupids = $isteacher ? null : self::ranking_group_ids($courseid, $currentuserid);
@@ -1006,6 +1026,22 @@ class game {
         $groupranking = [];
         $groups = groups_get_all_groups($courseid, $groupfilteruserid);
 
+        // The viewer's own group IDs, from the map already loaded above instead of a groups_is_member() DB call per
+        // course group.
+        $mygroupids = array_column($usergroupsmap[$currentuserid] ?? [], 'id');
+
+        // Core also lists a group where each member sees only their own membership: the member count and the average
+        // of that group would speak of the others, so it stays out, as the one nobody may see does.
+        if (!$viewhiddengroups) {
+            $groups = array_filter($groups, static function (\stdClass $group) use ($mygroupids): bool {
+                return match ((int) $group->visibility) {
+                    GROUPS_VISIBILITY_ALL => true,
+                    GROUPS_VISIBILITY_MEMBERS => in_array((int) $group->id, $mygroupids, true),
+                    default => false,
+                };
+            });
+        }
+
         if ($groups) {
             $groupids = array_keys($groups);
             [$gsql, $gparams] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'grp');
@@ -1030,10 +1066,6 @@ class game {
 
             $params = ['pid' => $blockinstanceid, 'told' => self::MILESTONE_RANKING] + $eparams + $mgrparams + $gparams;
             $allgroupstats = $DB->get_records_sql($sqlgrp, $params);
-
-            // Current user's own group IDs, from the map already loaded above instead of a
-            // groups_is_member() DB call per course group.
-            $mygroupids = array_column($usergroupsmap[$currentuserid] ?? [], 'id');
 
             foreach ($groups as $grp) {
                 if (isset($allgroupstats[$grp->id]) && $allgroupstats[$grp->id]->qtd > 0) {

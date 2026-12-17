@@ -9,6 +9,8 @@ Quando o ranking de grupos está habilitado, a média de XP de cada grupo é cal
 
 Os demais membros são completamente excluídos da soma e da contagem do grupo, e um grupo em que ninguém atende a essas condições não aparece no ranking. A regra é a mesma para estudantes e professores, então todos veem a mesma média. O denominador usado para calcular a média reflete apenas a quantidade de participantes ativos, não o total de membros do grupo.
 
+**Visibilidade dos grupos:** o ranking segue a visibilidade definida em cada grupo do Moodle. O estudante não vê o nome de um grupo oculto, nem quem participa de um grupo em que cada membro vê só a própria participação; nenhum dos dois aparece no ranking de grupos para os estudantes, porque o número de membros e a média falariam dos outros membros. O professor, que pode ver grupos ocultos, continua vendo todos.
+
 **Implicação prática:** um grupo com muitos membros inativos pode apresentar uma média mais alta do que o esperado, pois o cálculo é feito sobre um subconjunto menor. Professores devem ter em mente que a média exibida não representa todos os matriculados no grupo — apenas os que estão participando ativamente do ranking.
 
 ### Integração com o PlayerGroup

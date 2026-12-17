@@ -43,6 +43,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `privacy_provider_test.php` | 25 |
 | `quest_closed_activity_test.php` | 8 |
 | `quest_test.php` | 54 |
+| `ranking_group_visibility_test.php` | 6 |
 | `ranking_notice_test.php` | 6 |
 | `restore_into_existing_block_test.php` | 8 |
 | `restore_missing_target_test.php` | 11 |
@@ -55,7 +56,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `trade_test.php` | 14 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 45 |
-| **Subtotal** | **629** |
+| **Subtotal** | **635** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
 
@@ -156,7 +157,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **169** |
 
-| **Total geral** | **1422** |
+| **Total geral** | **1428** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

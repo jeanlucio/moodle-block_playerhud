@@ -9,6 +9,8 @@ When the group ranking is enabled, each group's average XP is calculated **only 
 
 Every other member is completely excluded from the group's sum and count, and a group where nobody meets these conditions is not listed. The rule is the same for students and teachers, so everyone sees the same average. The denominator used to calculate the average reflects only the number of active participants, not the total group size.
 
+**Group visibility:** the ranking follows the visibility set in each Moodle group. A student does not see the name of a hidden group, nor who takes part in a group where each member sees only their own membership; neither kind appears in the group ranking for students, because the member count and the average would speak of the other members. Teachers, who may see hidden groups, still see them all.
+
 **Practical implication:** a group with many opted-out members may show a higher average than expected, because the average is computed over a smaller subset. Teachers should be aware that a group's displayed average does not represent all enrolled members — only those actively participating in the ranking.
 
 ### Integration with PlayerGroup
