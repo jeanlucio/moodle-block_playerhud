@@ -300,6 +300,11 @@ class generator {
             $this->scalar_text($data['description'] ?? null)
         );
         $item->image = \core_text::substr(clean_param($this->scalar_text($data['emoji'] ?? ''), PARAM_TEXT), 0, 255);
+        // A value starting with "http" would be shown as an image fetched from a host nobody chose, so the AI gets
+        // the default emoji instead, as a generated class does and as the item form refuses such a value.
+        if (strpos(trim($item->image), 'http') === 0) {
+            $item->image = '🎁';
+        }
         $item->xp = $targetxp;
 
         $item->enabled = 1;

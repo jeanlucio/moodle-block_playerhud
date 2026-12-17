@@ -1695,6 +1695,37 @@ final class generator_test extends external_base_testcase {
     }
 
     /**
+     * Emoji fields as the AI may answer them.
+     *
+     * @return array[]
+     */
+    public static function ai_emoji_provider(): array {
+        return [
+            'an image address' => ['https://example.com/sword.png', '🎁'],
+            'an address without TLS and with a space' => [' http://exa mple', '🎁'],
+            'an emoji' => ['⚔️', '⚔️'],
+        ];
+    }
+
+    /**
+     * An address the AI puts in the emoji field is not shown as an image fetched from a host nobody chose: the item gets
+     * the default emoji, as a generated class does.
+     *
+     * @dataProvider ai_emoji_provider
+     * @param string $emoji Emoji field of the answer.
+     * @param string $expected Image saved on the item.
+     */
+    public function test_save_item_does_not_take_an_address_from_the_ai(string $emoji, string $expected): void {
+        global $DB;
+
+        $result = $this->call_save_item(new generator($this->instanceid), [
+            'name' => 'Sword', 'description' => 'Sharp.', 'emoji' => $emoji,
+        ]);
+
+        $this->assertSame($expected, $DB->get_field('block_playerhud_items', 'image', ['id' => $result['item_id']]));
+    }
+
+    /**
      * The messages the teacher reads name the custom endpoint as translated, while the result keeps the stored name.
      */
     public function test_ai_error_messages_name_the_provider_as_translated(): void {
