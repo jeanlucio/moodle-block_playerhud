@@ -547,15 +547,17 @@ final class game_test extends advanced_testcase {
     }
 
     /**
-     * get_avatar_item returns the record when the item is enabled and belongs to the instance.
+     * get_avatar_item returns the record when the item is an enabled avatar of the instance that the user owns.
      */
     public function test_get_avatar_item_returns_record_for_enabled_item(): void {
         $this->resetAfterTest(true);
         $this->setup_block_instance();
 
-        $item = $this->create_dummy_item('Vampire', 0);
+        $item = $this->create_power_item('Vampire', 'avatar_profile', '🧛');
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($this->instanceid, (int) $item->id, $userid, 1, 'test', true);
 
-        $result = game::get_avatar_item($this->instanceid, $item->id);
+        $result = game::get_avatar_item($this->instanceid, (int) $item->id, $userid);
 
         $this->assertNotNull($result);
         $this->assertEquals($item->id, (int) $result->id);
@@ -571,10 +573,12 @@ final class game_test extends advanced_testcase {
         $this->resetAfterTest(true);
         $this->setup_block_instance();
 
-        $item = $this->create_dummy_item('Disabled Avatar', 0);
+        $item = $this->create_power_item('Disabled Avatar', 'avatar_profile', '🧛');
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($this->instanceid, (int) $item->id, $userid, 1, 'test', true);
         $DB->set_field('block_playerhud_items', 'enabled', 0, ['id' => $item->id]);
 
-        $result = game::get_avatar_item($this->instanceid, $item->id);
+        $result = game::get_avatar_item($this->instanceid, (int) $item->id, $userid);
 
         $this->assertNull($result);
     }
@@ -605,6 +609,7 @@ final class game_test extends advanced_testcase {
             'blockinstanceid' => $instanceb,
             'name'            => 'Foreign Avatar',
             'image'           => '🧛',
+            'action_type'     => 'avatar_profile',
             'description'     => '',
             'xp'              => 0,
             'enabled'         => 1,
@@ -613,7 +618,10 @@ final class game_test extends advanced_testcase {
             'timemodified'    => time(),
         ]);
 
-        $result = game::get_avatar_item($this->instanceid, $foreignitemid);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        external_items::grant($instanceb, $foreignitemid, $userid, 1, 'test', true);
+
+        $result = game::get_avatar_item($this->instanceid, $foreignitemid, $userid);
 
         $this->assertNull($result);
     }

@@ -151,6 +151,7 @@ final class header_test extends advanced_testcase {
             'timecreated'     => time(),
             'timemodified'    => time(),
         ]);
+        \block_playerhud\local\external_items::grant($this->instanceid, $itemid, (int) $this->user->id, 1, 'test', true);
         set_user_preference('block_playerhud_avatar_' . $this->instanceid, $itemid, $this->user->id);
 
         $player = (object) [

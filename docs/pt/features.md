@@ -5,7 +5,7 @@
 * 🎛 **Progressão Configurável:** O professor define a quantidade de níveis e o XP necessário para cada nível.
 * 🎒 **Sistema de Inventário:** Itens colecionáveis com **Tempo de Recarga (intervalo mínimo entre coletas)** e limite configurável.
 * 🔢 **Quantidade de Item:** Itens mantêm um saldo numérico real em vez de uma linha por unidade coletada. A **Quantidade por coleta** de um drop controla quantas unidades ele concede a cada coleta (independente do limite de coleta), quests podem premiar qualquer quantidade do item, e trocas podem exigir/entregar qualquer quantidade por item. Saldos altos são exibidos de forma compacta (ex.: `1.5k`) na aba Coleção, nos detalhes do item e no histórico de auditoria.
-* 🎯 **Poderes de Item:** Um item pode carregar um efeito especial além do XP — virar o avatar de perfil do aluno, conceder uma extensão de prazo numa atividade escolhida (requer o plugin opcional [Late Penalty](latepenalty.html)), ou funcionar como a PlayerCoin colecionável.
+* 🎯 **Poderes de Item:** Um item pode carregar um efeito especial além do XP — virar o avatar de perfil do estudante (enquanto ele tiver o item), conceder uma extensão de prazo numa atividade escolhida (requer o plugin opcional [Late Penalty](latepenalty.html)), ou funcionar como a PlayerCoin colecionável.
 * 📜 **Sistema de Missões:** Missões manuais (nível/XP), de coleção, de conclusão de atividade, de comércio e de capítulo, com uma ferramenta de sugestão heurística.
 * 📍 **Sistema de Drops:** Posicione itens nas seções do curso via shortcodes.
 * 🎁 **Distribuição Automática de Drops:** Insira em lote os drops pendentes na atividade do curso com melhor correspondência de nome, com um clique — com desfazer por item.

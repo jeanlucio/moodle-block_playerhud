@@ -552,6 +552,58 @@ class external_items {
     }
 
     /**
+     * Keeps, from a list with one item per user, the users who can still spend at least one unit of theirs.
+     *
+     * Same balance as get_available_quantity(), for many users at once. The caller has already checked that
+     * the items belong to its block instance.
+     *
+     * @param int[] $itembyuser PlayerHUD item ID keyed by user ID.
+     * @return int[] The entries whose user still has the item.
+     */
+    public static function filter_owned(array $itembyuser): array {
+        global $DB;
+
+        if (empty($itembyuser)) {
+            return [];
+        }
+
+        [$usersql, $userparams] = $DB->get_in_or_equal(array_keys($itembyuser), SQL_PARAMS_NAMED, 'us');
+        [$itemsql, $itemparams] = $DB->get_in_or_equal(
+            array_values(array_unique($itembyuser)),
+            SQL_PARAMS_NAMED,
+            'it'
+        );
+        $params = $userparams + $itemparams;
+
+        $balances = [
+            $DB->get_recordset_sql(
+                "SELECT DISTINCT userid, itemid
+                   FROM {block_playerhud_inventory}
+                  WHERE userid $usersql AND itemid $itemsql AND source NOT IN ('revoked', 'consumed')",
+                $params
+            ),
+            $DB->get_recordset_sql(
+                "SELECT userid, itemid
+                   FROM {block_playerhud_stack}
+                  WHERE userid $usersql AND itemid $itemsql AND qty > 0",
+                $params
+            ),
+        ];
+
+        $owned = [];
+        foreach ($balances as $balance) {
+            foreach ($balance as $row) {
+                if ((int) $itembyuser[$row->userid] === (int) $row->itemid) {
+                    $owned[(int) $row->userid] = (int) $row->itemid;
+                }
+            }
+            $balance->close();
+        }
+
+        return $owned;
+    }
+
+    /**
      * Returns how many distinct item types a user has ever obtained within a block instance —
      * the possession count behind quest::TYPE_UNIQUE_ITEMS.
      *

@@ -1224,20 +1224,72 @@ class game {
     }
 
     /**
-     * Fetch an enabled item that may serve as an avatar for the given instance.
+     * Fetch the item equipped as an avatar, while it still is one and the user still has it.
+     *
+     * The equipped item is only a user preference, which no path that takes an item away (a trade, a story
+     * choice, a game, a revocation) clears. Checking here covers all of them, and an item earned again is
+     * shown as equipped again.
      *
      * @param int $instanceid Block instance ID.
      * @param int $itemid Item ID.
-     * @return \stdClass|null Item record or null if not found / disabled.
+     * @param int $userid Owner of the avatar, 0 for the current user.
+     * @return \stdClass|null Item record, or null if it is gone, disabled, no longer an avatar or not owned.
      */
-    public static function get_avatar_item(int $instanceid, int $itemid): ?\stdClass {
-        global $DB;
+    public static function get_avatar_item(int $instanceid, int $itemid, int $userid = 0): ?\stdClass {
+        global $DB, $USER;
+
         $record = $DB->get_record('block_playerhud_items', [
             'id'              => $itemid,
             'blockinstanceid' => $instanceid,
             'enabled'         => 1,
+            'action_type'     => 'avatar_profile',
         ]);
-        return $record ?: null;
+        if (!$record) {
+            return null;
+        }
+
+        $owned = local\external_items::get_available_quantity($instanceid, $itemid, $userid ?: (int) $USER->id);
+        return $owned > 0 ? $record : null;
+    }
+
+    /**
+     * Bulk variant of get_avatar_item(): the avatar each of the users has equipped and still owns.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int[] $userids User IDs.
+     * @return \stdClass[] Item records keyed by user ID, without the users who show no avatar.
+     */
+    public static function get_equipped_avatars(int $instanceid, array $userids): array {
+        global $DB;
+
+        if (empty($userids)) {
+            return [];
+        }
+
+        [$usersql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'pu');
+        $equipped = array_filter(array_map('intval', $DB->get_records_select_menu(
+            'user_preferences',
+            "name = :prefname AND userid $usersql",
+            $params + ['prefname' => 'block_playerhud_avatar_' . $instanceid],
+            '',
+            'userid, value'
+        )));
+        if (empty($equipped)) {
+            return [];
+        }
+
+        [$itemsql, $params] = $DB->get_in_or_equal(array_values(array_unique($equipped)), SQL_PARAMS_NAMED, 'it');
+        $items = $DB->get_records_select(
+            'block_playerhud_items',
+            "id $itemsql AND blockinstanceid = :iid AND enabled = 1 AND action_type = :power",
+            $params + ['iid' => $instanceid, 'power' => 'avatar_profile']
+        );
+
+        $equipped = array_filter($equipped, static fn(int $itemid): bool => isset($items[$itemid]));
+        return array_map(
+            static fn(int $itemid): \stdClass => $items[$itemid],
+            local\external_items::filter_owned($equipped)
+        );
     }
 
     /**

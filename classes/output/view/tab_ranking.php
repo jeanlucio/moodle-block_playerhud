@@ -326,73 +326,33 @@ class tab_ranking implements renderable, templatable {
      * Enrich each leaderboard entry with the equipped avatar HTML.
      *
      * Honours the per-instance avatar preference (block_playerhud_avatar_<instanceid>)
-     * and falls back to the standard Moodle profile picture. Preferences and avatar
-     * item records are bulk-loaded to avoid N+1 queries; rendered avatar HTML is
-     * memoised per item so each distinct avatar is built only once.
+     * while the student still owns the item, and falls back to the standard Moodle profile
+     * picture. Avatars are bulk-loaded to avoid N+1 queries; rendered avatar HTML is memoised
+     * per item so each distinct avatar is built only once.
      *
      * @param array $individual Leaderboard entries (each exposes ->userid and userpic fields).
      * @param \core\output\core_renderer $output The renderer.
      * @return array The same entries, each with a ->userpicture property set.
      */
     private function enrich_userpictures(array $individual, \core\output\core_renderer $output): array {
-        global $DB;
-
         if (empty($individual)) {
             return $individual;
         }
 
-        // 1. Bulk-load the equipped avatar preference for the listed users only (single query).
-        [$usersql, $userparams] = $DB->get_in_or_equal(
-            array_map(static fn($entry) => (int) $entry->userid, $individual),
-            SQL_PARAMS_NAMED,
-            'pu'
-        );
-        $userparams['prefname'] = 'block_playerhud_avatar_' . $this->instanceid;
-        $prefs = $DB->get_records_select(
-            'user_preferences',
-            "name = :prefname AND userid $usersql",
-            $userparams,
-            '',
-            'userid, value'
+        $avatars = \block_playerhud\game::get_equipped_avatars(
+            $this->instanceid,
+            array_map(static fn($entry) => (int) $entry->userid, $individual)
         );
 
-        $useravatarids = [];
-        foreach ($prefs as $pref) {
-            $itemid = (int) $pref->value;
-            if ($itemid > 0) {
-                $useravatarids[(int) $pref->userid] = $itemid;
-            }
-        }
-
-        // 2. Bulk-load the enabled avatar item records (single query).
-        $items = [];
-        if (!empty($useravatarids)) {
-            $distinctids = array_values(array_unique($useravatarids));
-            [$insql, $inparams] = $DB->get_in_or_equal($distinctids, SQL_PARAMS_NAMED, 'it');
-            $inparams['iid'] = $this->instanceid;
-            $items = $DB->get_records_select(
-                'block_playerhud_items',
-                "id $insql AND blockinstanceid = :iid AND enabled = 1",
-                $inparams
-            );
-        }
-
-        // 3. Render per entry, memoising avatar HTML per item.
+        // Render per entry, memoising avatar HTML per item.
         $context = \context_block::instance($this->instanceid);
         $rendered = [];
         foreach ($individual as $entry) {
-            $userid = (int) $entry->userid;
-            $itemid = $useravatarids[$userid] ?? 0;
+            $avatar = $avatars[(int) $entry->userid] ?? null;
 
-            if ($itemid > 0 && isset($items[$itemid])) {
-                if (!isset($rendered[$itemid])) {
-                    $rendered[$itemid] = \block_playerhud\utils::get_avatar_html(
-                        $items[$itemid],
-                        $context,
-                        $output
-                    );
-                }
-                $entry->userpicture = $rendered[$itemid];
+            if ($avatar) {
+                $rendered[$avatar->id] ??= \block_playerhud\utils::get_avatar_html($avatar, $context, $output);
+                $entry->userpicture = $rendered[$avatar->id];
             } else {
                 $entry->userpicture = $output->user_picture($entry, ['size' => 45, 'class' => 'rounded-circle']);
             }
