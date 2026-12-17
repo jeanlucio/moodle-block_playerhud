@@ -734,16 +734,17 @@ class tab_reports implements renderable, templatable {
         $userfields = $userfieldsapi->get_sql('u', false, '', '', false)->selects;
 
         // Default sort mirrors the ranking tiebreaker: XP DESC, then earliest timemodified wins.
-        $sortsql = "pu.currentxp DESC, pu.timemodified ASC, u.lastname ASC";
+        // Every order ends with the user id, so a page never repeats or skips a student.
+        $sortsql = "pu.currentxp DESC, pu.timemodified ASC, u.lastname ASC, u.id ASC";
         switch ($this->sort) {
             case 'student':
-                $sortsql = "u.lastname {$this->dir}, u.firstname {$this->dir}";
+                $sortsql = "u.lastname {$this->dir}, u.firstname {$this->dir}, u.id {$this->dir}";
                 break;
             case 'xp':
-                $sortsql = "pu.currentxp {$this->dir}, pu.timemodified ASC, u.lastname ASC";
+                $sortsql = "pu.currentxp {$this->dir}, pu.timemodified ASC, u.lastname ASC, u.id ASC";
                 break;
             case 'items':
-                $sortsql = "total_items {$this->dir}";
+                $sortsql = "total_items {$this->dir}, u.id ASC";
                 break;
         }
 
@@ -1063,7 +1064,7 @@ class tab_reports implements renderable, templatable {
         $logs = $DB->get_records(
             'block_playerhud_ai_logs',
             ['blockinstanceid' => $this->instanceid],
-            'timecreated DESC',
+            'timecreated DESC, id DESC',
             '*',
             $limitfrom,
             $limitnum

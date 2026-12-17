@@ -179,7 +179,8 @@ class audit_log {
             $limitnum = $perpage;
         }
 
-        $sql = "SELECT * FROM ($innersql) combined_log WHERE $where ORDER BY {$sort} {$dir}";
+        // The unique id of each row breaks ties: a page must not repeat or skip rows with the same value.
+        $sql = "SELECT * FROM ($innersql) combined_log WHERE $where ORDER BY {$sort} {$dir}, uniqueid {$dir}";
         $logs = $DB->get_records_sql($sql, $params, $limitfrom, $limitnum);
 
         $pagingbar = $output->paging_bar($totalrecords, $page, $perpage, $baseurl);

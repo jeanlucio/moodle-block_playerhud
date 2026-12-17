@@ -135,6 +135,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `chapters_escaping_test.php` | 9 |
 | `manage/item_delete_confirm_test.php` | 13 |
 | `manage/item_disable_confirm_test.php` | 3 |
+| `manage/paged_lists_order_test.php` | 8 |
 | `manage/quest_delete_confirm_test.php` | 3 |
 | `manage/tab_assistant_test.php` | 2 |
 | `manage/tab_chapters_test.php` | 4 |
@@ -156,9 +157,9 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_ranking_test.php` | 13 |
 | `view/tab_rules_test.php` | 2 |
 | `view/tab_shop_test.php` | 5 |
-| **Subtotal** | **170** |
+| **Subtotal** | **178** |
 
-| **Total geral** | **1441** |
+| **Total geral** | **1449** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

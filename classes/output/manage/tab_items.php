@@ -307,7 +307,8 @@ class tab_items implements renderable {
         $items = $DB->get_records(
             'block_playerhud_items',
             ['blockinstanceid' => $this->instanceid],
-            "{$this->sort} {$this->dir}",
+            // The id breaks ties, or rows with the same value could show on two pages and on none.
+            "{$this->sort} {$this->dir}, id {$this->dir}",
             '*',
             $page * $perpage,
             $perpage
@@ -570,7 +571,7 @@ class tab_items implements renderable {
                   FROM {block_playerhud_drops} d
                   JOIN {block_playerhud_items} i ON i.id = d.itemid
                  WHERE i.blockinstanceid = :instanceid
-              ORDER BY i.name ASC, d.name ASC";
+              ORDER BY i.name ASC, d.name ASC, d.id ASC";
         $alldrops = array_values($DB->get_records_sql($sql, ['instanceid' => $this->instanceid]));
 
         // Assign a sequential number per unique item (same item → same number).
@@ -650,7 +651,7 @@ class tab_items implements renderable {
                   FROM {block_playerhud_drops} d
                   JOIN {block_playerhud_items} i ON d.itemid = i.id
                  WHERE i.blockinstanceid = :instanceid
-              ORDER BY i.name ASC, d.name ASC";
+              ORDER BY i.name ASC, d.name ASC, d.id ASC";
         $drops = $DB->get_records_sql($sql, ['instanceid' => $this->instanceid]);
 
         // 2. Load all course modules that have editable text fields, the news forum included:

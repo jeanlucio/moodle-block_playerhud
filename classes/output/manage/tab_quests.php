@@ -312,7 +312,7 @@ class tab_quests implements renderable {
                          WHERE lq.blockinstanceid = :loginstanceid
                       GROUP BY l.questid) ql ON ql.questid = q.id
                  WHERE q.blockinstanceid = :instanceid
-              ORDER BY {$this->sort} {$this->dir}";
+              ORDER BY {$this->sort} {$this->dir}, q.id {$this->dir}";
 
         $quests = $DB->get_records_sql(
             $sql,
