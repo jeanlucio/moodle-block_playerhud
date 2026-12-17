@@ -325,4 +325,28 @@ final class tab_quests_test extends advanced_testcase {
         $warning = get_string('quest_level_warning', 'block_playerhud', (object) ['required' => 25, 'max' => 10]);
         $this->assertSame(1, substr_count($html, $warning));
     }
+    /**
+     * An activity quest shows the name of its activity, or that it was removed, never the internal number.
+     */
+    public function test_display_names_the_activity_of_a_quest(): void {
+        global $DB;
+
+        $cmid = (int) $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'name' => 'Read & think',
+        ])->cmid;
+        foreach (['With activity' => $cmid, 'Without activity' => 0] as $name => $requirement) {
+            $DB->insert_record('block_playerhud_quests', (object) [
+                'blockinstanceid' => $this->instanceid, 'name' => $name, 'description' => '', 'enabled' => 1,
+                'type' => quest::TYPE_ACTIVITY, 'requirement' => (string) $requirement,
+                'timecreated' => time(), 'timemodified' => time(),
+            ]);
+        }
+
+        $html = (new tab_quests($this->instanceid, (int) $this->course->id))->display();
+
+        $label = get_string('quest_type_activity', 'block_playerhud') . ' = ';
+        $this->assertStringContainsString($label . 'Read &amp; think<', $html);
+        $this->assertStringContainsString($label . get_string('quest_status_removed', 'block_playerhud') . '<', $html);
+        $this->assertStringNotContainsString($label . $cmid, $html);
+    }
 }

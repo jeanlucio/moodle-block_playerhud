@@ -98,6 +98,9 @@ final class restore_missing_target_test extends advanced_testcase {
             'name' => 'Extra time', 'enabled' => 1, 'action_type' => 'deadline_extension',
             'action_value' => json_encode(['days' => 2, 'cmid' => $this->cmid]),
         ]);
+        $DB->insert_record('block_playerhud_quests', $common + [
+            'name' => 'Read it', 'enabled' => 1, 'type' => quest::TYPE_ACTIVITY, 'requirement' => (string) $this->cmid,
+        ]);
         $this->coinid = (int) $DB->insert_record('block_playerhud_items', $common + ['name' => 'Coin', 'enabled' => 1]);
         foreach (['For a group' => $this->groupid, 'For a grouping' => -$this->groupingid] as $name => $groupid) {
             $tradeid = $DB->insert_record('block_playerhud_trades', $common + ['name' => $name, 'groupid' => $groupid]);
@@ -192,6 +195,18 @@ final class restore_missing_target_test extends advanced_testcase {
     }
 
     /**
+     * The activity the restored quest asks for.
+     *
+     * @param int $instanceid Block instance.
+     * @return int
+     */
+    private function quest_cmid(int $instanceid): int {
+        global $DB;
+
+        return (int) $DB->get_field('block_playerhud_quests', 'requirement', ['blockinstanceid' => $instanceid], MUST_EXIST);
+    }
+
+    /**
      * The group restriction of each restored trade.
      *
      * @param int $instanceid Block instance.
@@ -260,6 +275,7 @@ final class restore_missing_target_test extends advanced_testcase {
 
         $cm = $DB->get_record('course_modules', ['id' => $this->pinned_cmid($instanceid)], '*', MUST_EXIST);
         $this->assertEquals($courseid, $cm->course);
+        $this->assertEquals($cm->id, $this->quest_cmid($instanceid));
         $this->assertSame([
             'For a group' => (int) $DB->get_field('groups', 'id', ['courseid' => $courseid], MUST_EXIST),
             'For a grouping' => -(int) $DB->get_field('groupings', 'id', ['courseid' => $courseid], MUST_EXIST),
@@ -267,12 +283,19 @@ final class restore_missing_target_test extends advanced_testcase {
     }
 
     /**
-     * Without them, the item and the trades are closed instead of open to any activity and to everyone.
+     * Without them, the item, the quest and the trades are closed instead of open to any activity and to
+     * everyone, and the log of the restore names each one.
      */
     public function test_references_to_what_was_left_out_are_closed(): void {
+        global $DB;
+
         [, $instanceid] = $this->restore(0, false);
 
         $this->assertSame(utils::ACTIVITY_MISSING, $this->pinned_cmid($instanceid));
+        $this->assertSame(0, $this->quest_cmid($instanceid));
+        $log = implode("\n", $DB->get_fieldset_select('backup_logs', 'message', 'loglevel = ?', [\backup::LOG_WARNING]));
+        $this->assertStringContainsString("'Extra time' extends an activity that was not restored", $log);
+        $this->assertStringContainsString("'Read it' asks for an activity that was not restored", $log);
         $this->assertSame([
             'For a group' => trade_manager::GROUP_MISSING,
             'For a grouping' => trade_manager::GROUP_MISSING,
@@ -287,6 +310,7 @@ final class restore_missing_target_test extends advanced_testcase {
         [, $instanceid] = $this->restore((int) $this->course->id, false);
 
         $this->assertSame($this->cmid, $this->pinned_cmid($instanceid));
+        $this->assertSame($this->cmid, $this->quest_cmid($instanceid));
         $this->assertSame([
             'For a group' => $this->groupid,
             'For a grouping' => -$this->groupingid,

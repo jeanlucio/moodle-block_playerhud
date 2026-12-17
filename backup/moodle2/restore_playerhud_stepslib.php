@@ -921,6 +921,28 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
     }
 
     /**
+     * Finds the activity each deferred reference points at in the target course.
+     *
+     * Same rule as the completion condition of the core: the restored activity or, when it was left out of a
+     * restore into the course the backup came from, the original one, which is still there.
+     *
+     * @param int[] $oldcmids Course module ID in the backup, keyed by the ID of the row that refers to it.
+     * @return int[] Course module ID in the target course with the same keys, 0 where there is none.
+     */
+    private function resolve_cmids(array $oldcmids): array {
+        global $DB;
+
+        $coursecms = $oldcmids && $this->task->is_samesite()
+            ? $DB->get_records_list('course_modules', 'id', array_unique($oldcmids), '', 'id, course')
+            : [];
+
+        return array_map(function (int $oldcmid) use ($coursecms): int {
+            $stillthere = (int) ($coursecms[$oldcmid]->course ?? 0) === (int) $this->get_courseid();
+            return (int) $this->get_mappingid('course_module', $oldcmid) ?: ($stillthere ? $oldcmid : 0);
+        }, $oldcmids);
+    }
+
+    /**
      * Resolve deferred course module fixups once the whole restore has finished.
      *
      * Course-level blocks are restored before the course's sections/activities (see
@@ -933,35 +955,28 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
     protected function after_restore(): void {
         global $DB;
 
-        foreach ($this->deferredactivityquests as $questid => $oldcmid) {
-            $newcmid = $this->get_mappingid('course_module', $oldcmid);
-            if ($newcmid) {
-                $DB->set_field('block_playerhud_quests', 'requirement', (string)$newcmid, ['id' => $questid]);
+        $questcmids = $this->resolve_cmids($this->deferredactivityquests);
+        $quests = $DB->get_records_list('block_playerhud_quests', 'id', array_keys($questcmids), '', 'id, name');
+        foreach ($questcmids as $questid => $cmid) {
+            if (!$cmid) {
+                $this->log(
+                    "PlayerHUD quest '{$quests[$questid]->name}' asks for an activity that was not restored",
+                    \backup::LOG_WARNING
+                );
+                continue;
             }
-        }
-
-        if (empty($this->deferreditemcmids)) {
-            return;
+            $DB->set_field('block_playerhud_quests', 'requirement', (string) $cmid, ['id' => $questid]);
         }
 
         // Batch-load every deferred item once instead of a get_record() per iteration.
-        $items = $DB->get_records_list('block_playerhud_items', 'id', array_keys($this->deferreditemcmids));
-
-        // Restoring into the course the backup came from, without the activities: the originals are still there.
-        $coursecms = $this->task->is_samesite()
-            ? $DB->get_records_list('course_modules', 'id', array_unique($this->deferreditemcmids), '', 'id, course')
-            : [];
-
-        foreach ($this->deferreditemcmids as $itemid => $oldcmid) {
+        $itemcmids = $this->resolve_cmids($this->deferreditemcmids);
+        $items = $DB->get_records_list('block_playerhud_items', 'id', array_keys($itemcmids));
+        foreach ($itemcmids as $itemid => $cmid) {
             $item = $items[$itemid] ?? null;
             if (!$item || empty($item->action_value)) {
                 continue;
             }
-            $newcmid = (int) $this->get_mappingid('course_module', $oldcmid);
-            if (!$newcmid && (int) ($coursecms[$oldcmid]->course ?? 0) === (int) $this->get_courseid()) {
-                $newcmid = $oldcmid;
-            }
-            if (!$newcmid) {
+            if (!$cmid) {
                 $this->log("PlayerHUD item '{$item->name}' extends an activity that was not restored", \backup::LOG_WARNING);
                 continue;
             }
@@ -969,7 +984,7 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
             if (!is_array($actionvalue)) {
                 continue;
             }
-            $actionvalue['cmid'] = $newcmid;
+            $actionvalue['cmid'] = $cmid;
             $DB->set_field('block_playerhud_items', 'action_value', json_encode($actionvalue), ['id' => $itemid]);
         }
     }

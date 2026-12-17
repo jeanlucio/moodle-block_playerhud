@@ -403,6 +403,7 @@ class tab_quests implements renderable {
 
         $maxlevels = utils::get_max_levels($this->instanceid);
 
+        $modinfo = get_fast_modinfo($this->courseid);
         $questsdata = [];
         $counter = ($page * $perpage) + 1;
         foreach ($quests as $q) {
@@ -425,7 +426,12 @@ class tab_quests implements renderable {
                 $requirementtext = ($tradenames[$q->req_itemid] ?? '?') . ' x' . $q->requirement;
             } else if ($q->type == quest::TYPE_CHAPTER) {
                 $requirementtext = $chapternames[(int)$q->requirement] ?? '#' . $q->requirement;
-            } else if ($q->type !== quest::TYPE_ACTIVITY) {
+            } else if ($q->type == quest::TYPE_ACTIVITY) {
+                $cm = $modinfo->cms[(int)$q->requirement] ?? null;
+                $requirementtext = $cm
+                    ? utils::plain_string($cm->name)
+                    : get_string('quest_status_removed', 'block_playerhud');
+            } else {
                 $requirementtext = $q->requirement;
             }
 
