@@ -95,6 +95,25 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
     private array $deferredprogress = [];
 
     /**
+     * Skips the whole game when the core added no block for it.
+     *
+     * A page holds one PlayerHUD block only, so a restore or an import merged into a course that already has
+     * one leaves this task without a block id and without an old context id. Running the step would store rows
+     * that belong to no block and abort the restore on the first item image. The game already in the course
+     * stays as it is.
+     *
+     * @return bool
+     */
+    protected function execute_condition(): bool {
+        if ($this->task->get_blockid()) {
+            return true;
+        }
+
+        $this->log('PlayerHUD game ignored: the course already has a PlayerHUD block', \backup::LOG_WARNING);
+        return false;
+    }
+
+    /**
      * Define the structure of the restore step.
      *
      * @return array Array of restore_path_element.
