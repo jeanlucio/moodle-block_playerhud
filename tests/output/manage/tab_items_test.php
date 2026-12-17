@@ -134,15 +134,55 @@ final class tab_items_test extends advanced_testcase {
     }
 
     /**
-     * "Does the course have any rule" is answered for the course only, and from its activity ids.
+     * The activities with an active rule are those of the course only.
      */
-    public function test_course_has_lp_activities_looks_only_at_the_course(): void {
+    public function test_lp_rule_cmids_looks_only_at_the_course(): void {
         global $DB;
 
         $tab = $this->make_tab();
-        $this->assertTrue($this->call($tab, 'course_has_lp_activities', [get_fast_modinfo($this->course->id)]));
+        $modinfo = get_fast_modinfo($this->course->id);
+        $this->assertSame([(int) $this->page->cmid], $this->call($tab, 'get_lp_rule_cmids', [$modinfo]));
 
         $DB->set_field('local_latepenalty_rules', 'enabled', 0, ['cmid' => $this->page->cmid]);
-        $this->assertFalse($this->call($tab, 'course_has_lp_activities', [get_fast_modinfo($this->course->id)]));
+        $this->assertSame([], $this->call($tab, 'get_lp_rule_cmids', [$modinfo]));
+    }
+
+    /**
+     * The list tells the teacher which deadline item students cannot use because the activity it is pinned to is
+     * hidden or has no active rule, even though another activity of the course has one.
+     */
+    public function test_the_list_warns_about_an_item_pinned_to_a_closed_activity(): void {
+        global $DB, $PAGE;
+
+        $generator = $this->getDataGenerator();
+        $norule = $generator->create_module('page', ['course' => $this->course->id]);
+        $DB->set_field('local_latepenalty_rules', 'enabled', 0, ['cmid' => $norule->cmid]);
+        $hidden = $generator->create_module('page', ['course' => $this->course->id, 'visible' => 0]);
+        $DB->set_field('local_latepenalty_rules', 'enabled', 1, ['cmid' => $hidden->cmid]);
+
+        $context = \context_course::instance($this->course->id);
+        $blockid = (int) $generator->create_block('playerhud', ['parentcontextid' => $context->id])->id;
+        $PAGE->set_url('/blocks/playerhud/manage.php', ['id' => $this->course->id, 'instanceid' => $blockid]);
+        $PAGE->set_context($context);
+
+        $warning = get_string('item_lp_activity_closed', 'block_playerhud');
+        $cases = [
+            'norule' => [$norule->cmid, 1],
+            'hidden' => [$hidden->cmid, 1],
+            'open' => [$this->page->cmid, 0],
+            'any' => [0, 0],
+        ];
+        foreach ($cases as $name => [$cmid, $expected]) {
+            $DB->delete_records('block_playerhud_items', ['blockinstanceid' => $blockid]);
+            $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $blockid, 'name' => 'Extra time', 'image' => '', 'description' => '', 'enabled' => 1,
+                'action_type' => 'deadline_extension',
+                'action_value' => json_encode(['days' => 1, 'cmid' => (int) $cmid]),
+                'timecreated' => time(), 'timemodified' => time(),
+            ]);
+            $html = (new tab_items($blockid, (int) $this->course->id))->display();
+            $this->assertStringContainsString('Extra time', $html);
+            $this->assertSame($expected, substr_count($html, $warning), $name);
+        }
     }
 }

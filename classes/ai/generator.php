@@ -303,8 +303,6 @@ class generator {
         $item->xp = $targetxp;
 
         $item->enabled = 1;
-        $item->maxusage = 1;
-        $item->respawntime = 0;
         $item->tradable = 1;
         $item->secret = 0;
         $item->required_class_id = 0;

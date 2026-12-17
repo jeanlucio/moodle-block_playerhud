@@ -127,8 +127,6 @@ class tab_items implements renderable {
                 $record->secret = $data->secret;
                 $record->description = \block_playerhud\utils::sanitize_rich_description($data->description['text']);
                 $record->tradable = 1;
-                $record->maxusage = 1;
-                $record->respawntime = 0;
                 $record->timemodified = time();
 
                 if (!empty($data->required_class_id) && is_array($data->required_class_id)) {
@@ -315,7 +313,7 @@ class tab_items implements renderable {
 
         // Check LP activities once before the loop to avoid N+1 queries.
         $lpisinstalled = class_exists('\local_latepenalty\recalculator');
-        $haslpactivities = $lpisinstalled && $this->course_has_lp_activities($modinfo);
+        $lprulecmids = $lpisinstalled ? $this->get_lp_rule_cmids($modinfo) : [];
 
         if ($items) {
             $dropscounts = [];
@@ -430,7 +428,10 @@ class tab_items implements renderable {
                     })(),
                     'lp_warning'  => ($item->action_type === 'deadline_extension')
                         && $lpisinstalled
-                        && !$haslpactivities,
+                        && empty($lprulecmids),
+                    'lp_activity_closed' => $lpisinstalled
+                        && !empty($lprulecmids)
+                        && $this->is_pinned_activity_closed($item, $modinfo, $lprulecmids),
 
                     // Item specific strings.
                     'str_manage_drops' => get_string('manage_drops_title', 'block_playerhud', utils::plain_string($item->name)),
@@ -870,21 +871,44 @@ class tab_items implements renderable {
     }
 
     /**
-     * Whether any activity of this course has an enabled late penalty rule.
+     * The activities of this course with an enabled late penalty rule.
      *
      * @param \course_modinfo $modinfo The course's modinfo.
-     * @return bool
+     * @return int[] Course module IDs.
      */
-    protected function course_has_lp_activities(\course_modinfo $modinfo): bool {
+    protected function get_lp_rule_cmids(\course_modinfo $modinfo): array {
         global $DB;
 
         $coursecmids = array_keys($modinfo->get_cms());
         if (empty($coursecmids)) {
-            return false;
+            return [];
         }
 
         [$insql, $inparams] = $DB->get_in_or_equal($coursecmids, SQL_PARAMS_NAMED);
+        $select = "enabled = 1 AND cmid $insql";
 
-        return $DB->record_exists_select('local_latepenalty_rules', "enabled = 1 AND cmid $insql", $inparams);
+        return array_map('intval', $DB->get_fieldset_select('local_latepenalty_rules', 'cmid', $select, $inparams));
+    }
+
+    /**
+     * Whether students cannot use a deadline item because the activity it is pinned to is hidden or has no
+     * enabled late penalty rule.
+     *
+     * An activity that is no longer in the course is not reported here: the badge of the item already says so.
+     *
+     * @param \stdClass $item Item record.
+     * @param \course_modinfo $modinfo The course's modinfo.
+     * @param int[] $rulecmids Activities with an enabled rule, from get_lp_rule_cmids().
+     * @return bool
+     */
+    protected function is_pinned_activity_closed(\stdClass $item, \course_modinfo $modinfo, array $rulecmids): bool {
+        if ($item->action_type !== 'deadline_extension') {
+            return false;
+        }
+        $action = !empty($item->action_value) ? json_decode($item->action_value, true) : [];
+        $cmid = (int) ($action['cmid'] ?? 0);
+        $cm = $modinfo->cms[$cmid] ?? null;
+
+        return $cm !== null && (!$cm->visible || !in_array($cmid, $rulecmids, true));
     }
 }

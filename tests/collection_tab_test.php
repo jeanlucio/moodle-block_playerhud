@@ -197,6 +197,70 @@ final class collection_tab_test extends advanced_testcase {
     }
 
     /**
+     * Situations of the activity a deadline item extends.
+     *
+     * @return array[]
+     */
+    public static function deadline_button_provider(): array {
+        return [
+            'pinned, with an active rule' => [true, true, true, true],
+            'pinned, without an active rule' => [true, false, true, false],
+            'pinned and hidden' => [true, true, false, false],
+            'any activity, one can be extended' => [false, true, true, true],
+            'any activity, none can be extended' => [false, false, true, false],
+        ];
+    }
+
+    /**
+     * The card offers "Use" only when the service accepts it. Otherwise it says the item cannot be used, with the
+     * same words for a hidden activity and for one without an active rule.
+     *
+     * @dataProvider deadline_button_provider
+     * @param bool $pinned Whether the item names the activity.
+     * @param bool $rule Whether the activity has an active rule.
+     * @param bool $visible Whether the activity is visible.
+     * @param bool $offered Whether the button is expected.
+     */
+    public function test_use_button_matches_what_the_service_accepts(
+        bool $pinned,
+        bool $rule,
+        bool $visible,
+        bool $offered
+    ): void {
+        global $DB, $PAGE;
+
+        if (!class_exists('\local_latepenalty\recalculator')) {
+            $this->markTestSkipped('Requires local_latepenalty.');
+        }
+
+        $this->getDataGenerator()->enrol_user($this->user->id, $this->course->id, 'student');
+        $module = $this->getDataGenerator()->create_module('assign', ['course' => $this->course->id]);
+        if ($rule) {
+            $this->enable_lp_rule($module->cmid);
+        }
+        if (!$visible) {
+            set_coursemodule_visible($module->cmid, 0);
+        }
+        $item = $this->create_item('Extra Time', 'deadline_extension');
+        $action = json_encode(['days' => 1, 'cmid' => $pinned ? (int) $module->cmid : 0]);
+        $DB->set_field('block_playerhud_items', 'action_value', $action, ['id' => $item->id]);
+        local\external_items::grant($this->instanceid, (int) $item->id, (int) $this->user->id, 1, 'teacher', true);
+
+        $output = $PAGE->get_renderer('core');
+        $html = $output->render_from_template('block_playerhud/view_collection', $this->export_for_user((int) $this->user->id));
+        $message = get_string('item_lp_unavailable', 'block_playerhud');
+        $this->assertSame($offered, str_contains($html, 'ph-item-use-btn'));
+        $this->assertSame(!$offered, str_contains($html, $message));
+
+        $target = $pinned ? 0 : (int) $module->cmid;
+        $result = external\use_item::execute($this->instanceid, (int) $this->course->id, (int) $item->id, $target);
+        $this->assertSame($offered, $result['success']);
+        if ($pinned && !$offered) {
+            $this->assertSame($message, $result['message']);
+        }
+    }
+
+    /**
      * A plain item (no action_type) has filter_type = 'none'.
      */
     public function test_filter_type_none_for_plain_items(): void {

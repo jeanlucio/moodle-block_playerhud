@@ -371,7 +371,10 @@ class tab_collection implements renderable, templatable {
                             // An activity that is gone (removed, or left out of a restore) closes the item: say
                             // so instead of offering a button that can only fail.
                             $itemobj['lp_activity_missing'] = $cm === null;
-                            $itemobj['lp_warning']          = $cm === null;
+                            // The service also refuses an activity the student cannot see or with no active late
+                            // penalty. Both get the same words: telling them apart would reveal a hidden activity.
+                            $itemobj['lp_unavailable'] = $cm !== null && !isset($this->get_lp_activities()[$cmid]);
+                            $itemobj['lp_warning'] = $itemobj['lp_activity_missing'] || $itemobj['lp_unavailable'];
                             $actname = $cm && $cm->uservisible ? \block_playerhud\utils::plain_string($cm->name) : '';
                             $itemobj['lp_activities'] = $actname
                                 ? [['cmid' => $cmid, 'name' => $actname, 'days_str' => $daysstr]]
@@ -392,7 +395,8 @@ class tab_collection implements renderable, templatable {
                                 array_keys($lpacts),
                                 array_values($lpacts)
                             );
-                            $itemobj['lp_warning'] = empty($lpacts);
+                            $itemobj['lp_unavailable'] = empty($lpacts);
+                            $itemobj['lp_warning'] = $itemobj['lp_unavailable'];
                         }
                     }
                 }

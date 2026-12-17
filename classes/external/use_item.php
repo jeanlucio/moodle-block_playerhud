@@ -186,7 +186,10 @@ class use_item extends external_api {
                     'equipped'     => false,
                     'avatar_html'  => '',
                     'success'      => false,
-                    'message'      => get_string('item_lp_warning', 'block_playerhud'),
+                    // An activity the teacher pinned says nothing about the rest of the course.
+                    'message'      => !empty($av['cmid'])
+                        ? get_string('item_lp_unavailable', 'block_playerhud')
+                        : get_string('item_lp_warning', 'block_playerhud'),
                     'new_deadline' => '',
                 ];
             }
