@@ -166,6 +166,13 @@ class edit_item_form extends \moodleform {
         if (class_exists('\local_latepenalty\recalculator')) {
             $poweroptions['deadline_extension'] = get_string('item_power_deadline', 'block_playerhud');
         }
+        // Other paths mark an item with a power this form does not offer (the PlayerCoin, the wizard's knowledge
+        // collectible, a deadline item once the late penalty plugin is gone). Without an option of its own the
+        // select would fall back to "None" and saving the item for any other reason would take the power away.
+        $currentpower = (string) ($this->_customdata['action_type'] ?? '');
+        if (!isset($poweroptions[$currentpower])) {
+            $poweroptions[$currentpower] = self::power_label($currentpower);
+        }
         $mform->addElement('select', 'action_type', get_string('item_power_type', 'block_playerhud'), $poweroptions);
         $mform->setDefault('action_type', '');
 
@@ -240,5 +247,22 @@ class edit_item_form extends \moodleform {
             $errors['image'] = get_string('itemimage_invalidurl', 'block_playerhud');
         }
         return $errors;
+    }
+
+    /**
+     * The label of a power the form does not offer by itself.
+     *
+     * @param string $power Value of action_type.
+     * @return string
+     */
+    public static function power_label(string $power): string {
+        $keys = [
+            'deadline_extension' => 'item_power_deadline',
+            'knowledge_book' => 'item_power_knowledge_book',
+            'knowledge_pill' => 'item_power_knowledge_pill',
+            'playercoin' => 'item_power_playercoin',
+        ];
+
+        return get_string($keys[$power] ?? 'item_power_keep', 'block_playerhud');
     }
 }

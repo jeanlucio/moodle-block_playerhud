@@ -93,12 +93,18 @@ class tab_items implements renderable {
                 $lpactivities = $this->get_lp_activities();
             }
             $extensioncmid = $editid ? $this->get_extension_cmid((int) $editid) : 0;
+            $stored = $editid ? $DB->get_record(
+                'block_playerhud_items',
+                ['id' => $editid, 'blockinstanceid' => $this->instanceid],
+                'id, action_type, action_value'
+            ) : false;
             $modinfo = get_fast_modinfo($this->courseid);
             $this->mform = new edit_item_form($actionurl->out(false), [
                 'instanceid' => $this->instanceid,
                 'lp_activities' => $lpactivities,
                 'itemid' => $editid,
                 'extension_cmid' => $extensioncmid,
+                'action_type' => $stored ? (string) $stored->action_type : '',
                 'extension_cmid_name' => isset($modinfo->cms[$extensioncmid])
                     ? format_string($modinfo->cms[$extensioncmid]->name)
                     : null,
@@ -110,11 +116,12 @@ class tab_items implements renderable {
                 $itemid = isset($data->itemid) ? (int)$data->itemid : 0;
 
                 $record = new \stdClass();
+                $current = null;
                 if ($itemid > 0) {
-                    $DB->get_record(
+                    $current = $DB->get_record(
                         'block_playerhud_items',
                         ['id' => $itemid, 'blockinstanceid' => $this->instanceid],
-                        'id',
+                        'id, action_type, action_value',
                         MUST_EXIST
                     );
                     $record->id = $itemid;
@@ -136,7 +143,14 @@ class tab_items implements renderable {
                 }
 
                 $record->action_type = $data->action_type ?? '';
-                if ($record->action_type === 'deadline_extension') {
+                $haslatepenalty = class_exists('\local_latepenalty\recalculator');
+                $keptpower = $current && $record->action_type === (string) $current->action_type
+                    && !in_array($record->action_type, ['', 'avatar_profile'], true)
+                    && ($record->action_type !== 'deadline_extension' || !$haslatepenalty);
+                if ($keptpower) {
+                    // A power the form has no fields for keeps the value other paths stored with it.
+                    $record->action_value = $current->action_value;
+                } else if ($record->action_type === 'deadline_extension') {
                     $days = max(1, (int)($data->extension_days ?? 1));
                     $cmid = max(utils::ACTIVITY_MISSING, (int)($data->extension_cmid ?? 0));
                     $record->action_value = json_encode(['days' => $days, 'cmid' => $cmid]);
@@ -407,7 +421,8 @@ class tab_items implements renderable {
 
                     // Power badge.
                     'has_power'          => !empty($item->action_type),
-                    'power_badge'        => $powerbadgelabels[$item->action_type] ?? '',
+                    'power_badge'        => $powerbadgelabels[$item->action_type]
+                        ?? edit_item_form::power_label((string) $item->action_type),
                     'power_badge_detail' => (static function () use ($item, $modinfo): string {
                         if ($item->action_type !== 'deadline_extension') {
                             return '';
