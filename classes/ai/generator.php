@@ -1526,7 +1526,7 @@ class generator {
             $msg = get_string(
                 'error_service_code',
                 'block_playerhud',
-                ['service' => $source, 'code' => $code . $errormsg]
+                ['service' => \block_playerhud\utils::provider_label($source), 'code' => $code . $errormsg]
             );
             $failure = ['success' => false, 'message' => $msg, 'provider' => $source];
             if ($code === 429) {
@@ -1567,6 +1567,8 @@ class generator {
     protected function answer_from_response(string $response, string $source): array {
         $decoded = json_decode($response, true);
         $content = '';
+        // The stored name stays in the result; the teacher reads the translated one.
+        $label = \block_playerhud\utils::provider_label($source);
 
         if ($source === 'Gemini') {
             $content = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
@@ -1584,7 +1586,7 @@ class generator {
             $reason = is_scalar($reason) ? clean_param((string) $reason, PARAM_TEXT) : '';
             return [
                 'success' => false,
-                'message' => get_string('ai_error_empty_answer', 'block_playerhud', $source)
+                'message' => get_string('ai_error_empty_answer', 'block_playerhud', $label)
                     . ($reason !== '' ? ' (' . $reason . ')' : ''),
                 'provider' => $source,
             ];
@@ -1598,7 +1600,7 @@ class generator {
         if ($stop === 'MAX_TOKENS' || $stop === 'length') {
             return [
                 'success' => false,
-                'message' => get_string('ai_error_truncated', 'block_playerhud', $source),
+                'message' => get_string('ai_error_truncated', 'block_playerhud', $label),
                 'provider' => $source,
             ];
         }

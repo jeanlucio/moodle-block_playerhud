@@ -11,7 +11,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `ai/chat_action_label_test.php` | 4 |
 | `ai/chat_test.php` | 7 |
 | `ai/course_switch_test.php` | 2 |
-| `ai/generator_test.php` | 102 |
+| `ai/generator_test.php` | 103 |
 | `ai/hub_usage_reporting_test.php` | 2 |
 | `ai/student_data_in_prompts_test.php` | 3 |
 | `ai_notice_test.php` | 1 |
@@ -57,7 +57,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `trade_test.php` | 14 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 45 |
-| **Subtotal** | **647** |
+| **Subtotal** | **648** |
 
 ### Local Business-Logic Tests (`tests/local/`)
 
@@ -159,7 +159,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **178** |
 
-| **Grand Total** | **1449** |
+| **Grand Total** | **1450** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

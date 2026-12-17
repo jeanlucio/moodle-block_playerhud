@@ -1693,4 +1693,38 @@ final class generator_test extends external_base_testcase {
         );
         $this->assertSame(['Go back'], array_values($texts));
     }
+
+    /**
+     * The messages the teacher reads name the custom endpoint as translated, while the result keeps the stored name.
+     */
+    public function test_ai_error_messages_name_the_provider_as_translated(): void {
+        global $CFG;
+
+        // A local override stands for a translation: in English the stored name and its label are the same text.
+        $dir = $CFG->langlocalroot . '/en_local';
+        $file = $dir . '/block_playerhud.php';
+        check_dir_exists($dir);
+        file_put_contents($file, "<?php\n\$string['ai_provider_custom'] = 'Own endpoint';\n");
+        get_string_manager()->reset_caches(true);
+
+        try {
+            $generator = new generator($this->instanceid);
+            $method = new \ReflectionMethod($generator, 'answer_from_response');
+            $method->setAccessible(true);
+            $custom = \block_playerhud\utils::PROVIDER_CUSTOM;
+
+            $empty = $method->invoke($generator, json_encode(['choices' => [['message' => ['content' => '']]]]), $custom);
+            $cut = $method->invoke($generator, json_encode([
+                'choices' => [['message' => ['content' => '{"a":1}'], 'finish_reason' => 'length']],
+            ]), $custom);
+        } finally {
+            unlink($file);
+            get_string_manager()->reset_caches(true);
+        }
+
+        $this->assertSame(get_string('ai_error_empty_answer', 'block_playerhud', 'Own endpoint'), $empty['message']);
+        $this->assertSame(get_string('ai_error_truncated', 'block_playerhud', 'Own endpoint'), $cut['message']);
+        $this->assertSame($custom, $empty['provider']);
+        $this->assertSame($custom, $cut['provider']);
+    }
 }
