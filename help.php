@@ -63,14 +63,22 @@ $sectionkeys = [
     'removal',
 ];
 
+// Sections with more than one paragraph: keys of the strings that follow the main one.
+$moreparagraphs = [
+    'backup' => ['backup_progress', 'backup_links'],
+];
+
 $sections = [];
 foreach ($sectionkeys as $i => $key) {
     $sections[] = [
-        'id'      => 'ph-help-' . $key,
-        'target'  => 'phHelp' . ucfirst($key),
-        'title'   => get_string('help_teacher_section_' . $key . '_title', 'block_playerhud'),
-        'content' => get_string('help_teacher_section_' . $key, 'block_playerhud'),
-        'open'    => ($i === 0),
+        'id'         => 'ph-help-' . $key,
+        'target'     => 'phHelp' . ucfirst($key),
+        'title'      => get_string('help_teacher_section_' . $key . '_title', 'block_playerhud'),
+        'paragraphs' => array_map(
+            fn($part) => get_string('help_teacher_section_' . $part, 'block_playerhud'),
+            [$key, ...($moreparagraphs[$key] ?? [])]
+        ),
+        'open'       => ($i === 0),
     ];
 }
 

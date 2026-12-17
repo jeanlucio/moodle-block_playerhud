@@ -31,7 +31,7 @@
                 "id": "ph-help-overview",
                 "target": "phHelpOverview",
                 "title": "Getting Started",
-                "content": "PlayerHUD adds a gamification layer to your course.",
+                "paragraphs": ["PlayerHUD adds a gamification layer to your course."],
                 "open": true
             }
         ]
@@ -80,7 +80,9 @@
                 data-parent="#ph-help-accordion"
             >
                 <div class="accordion-body text-muted">
-                    {{content}}
+                    {{#paragraphs}}
+                    <p>{{.}}</p>
+                    {{/paragraphs}}
                 </div>
             </div>
         </div>
