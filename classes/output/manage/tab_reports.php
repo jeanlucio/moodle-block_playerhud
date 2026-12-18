@@ -136,6 +136,9 @@ class tab_reports implements renderable, templatable {
                 $auditbaseurl->param('showall', 1);
             }
 
+            // The page links keep the order, or the next page would come from another order.
+            $auditpagingurl = new moodle_url($auditbaseurl, ['audit_sort' => $auditsort, 'audit_dir' => $auditdir]);
+            $listview = new moodle_url($auditpagingurl, ['page' => $page]);
             $logdata = $this->get_audit_logs(
                 $this->selecteduserid,
                 $page,
@@ -144,8 +147,7 @@ class tab_reports implements renderable, templatable {
                 $filtertype,
                 $filtertext,
                 $showall,
-                // The page links keep the order, or the next page would come from another order.
-                new moodle_url($auditbaseurl, ['audit_sort' => $auditsort, 'audit_dir' => $auditdir]),
+                $auditpagingurl,
                 $output
             );
 
@@ -267,6 +269,7 @@ class tab_reports implements renderable, templatable {
             ];
             $pagingurl = new moodle_url($listurl, ['sort' => $this->sort, 'dir' => $this->dir]);
             $studentsdata = $this->get_students_data($xpperlevel, $maxlevels, $output, $pagingurl);
+            $listview = new moodle_url($pagingurl, ['page' => optional_param('page', 0, PARAM_INT)]);
             $contextdata['students']     = $studentsdata['rows'];
             $contextdata['paging_bar']   = $studentsdata['paging_bar'];
             $contextdata['has_students'] = !empty($contextdata['students']);
@@ -281,10 +284,8 @@ class tab_reports implements renderable, templatable {
         $aipage = optional_param('ai_page', 0, PARAM_INT);
         $aishowall = optional_param('ai_showall', 0, PARAM_INT);
 
-        $aibaseurl = new moodle_url($baseurl);
-        if ($this->selecteduserid > 0) {
-            $aibaseurl->param('r_userid', $this->selecteduserid);
-        }
+        // The AI log pages through its own parameter, and its links keep the list above as the teacher left it.
+        $aibaseurl = new moodle_url($listview);
 
         $aitoggleurl = new moodle_url($aibaseurl, [
             'ai_showall' => $aishowall ? 0 : 1,
@@ -1071,7 +1072,7 @@ class tab_reports implements renderable, templatable {
             $limitnum
         );
 
-        $pagingbar = $output->paging_bar($totalrecords, $page, $perpage, $baseurl);
+        $pagingbar = $output->paging_bar($totalrecords, $page, $perpage, $baseurl, 'ai_page');
 
         $results = [];
         if (!$logs) {

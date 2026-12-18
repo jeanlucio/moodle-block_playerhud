@@ -239,4 +239,36 @@ final class paging_links_test extends advanced_testcase {
         $this->assertStringContainsString('Item 31', $next);
         $this->assertStringNotContainsString('Item 01', $next);
     }
+
+    /**
+     * The AI log pages through its own parameter and leaves the list above where the teacher left it.
+     */
+    public function test_ai_log_link_moves_the_ai_log_alone(): void {
+        global $DB;
+
+        $student = $this->create_collector($this->create_items(31));
+        $now = time();
+        for ($i = 1; $i <= 31; $i++) {
+            $DB->insert_record('block_playerhud_ai_logs', [
+                'blockinstanceid' => $this->instanceid,
+                'userid' => get_admin()->id,
+                'action_type' => 'item',
+                'object_name' => sprintf('Generated %02d', $i),
+                'ai_provider' => 'groq',
+                'timecreated' => $now - $i,
+            ]);
+        }
+        // The teacher is on the second page of a student's history sorted by name.
+        $_GET = ['r_userid' => $student->id, 'audit_sort' => 'object_name', 'audit_dir' => 'ASC', 'page' => 1];
+        $html = (new tab_reports($this->instanceid, (int) $this->course->id))->display();
+
+        $_GET = $this->second_page_link($html, 'ai_page');
+        $next = (new tab_reports($this->instanceid, (int) $this->course->id))->display();
+
+        $this->assertStringContainsString('Generated 31', $next);
+        $this->assertStringNotContainsString('Generated 01', $next);
+        $this->assertSame(1, preg_match('#<table class="table table-hover table-striped bg-white.*?</table>#s', $next, $table));
+        $this->assertStringContainsString('Item 31', $table[0]);
+        $this->assertStringNotContainsString('Item 01', $table[0]);
+    }
 }
