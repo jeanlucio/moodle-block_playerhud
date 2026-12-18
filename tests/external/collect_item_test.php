@@ -38,6 +38,18 @@ use core_external\external_api;
  */
 final class collect_item_test extends external_base_testcase {
     /**
+     * Returns the code of a drop, as its shortcode carries it.
+     *
+     * @param int $dropid Drop ID.
+     * @return string
+     */
+    private function drop_code(int $dropid): string {
+        global $DB;
+
+        return (string) $DB->get_field('block_playerhud_drops', 'code', ['id' => $dropid]);
+    }
+
+    /**
      * Insert a finite drop for an item and return its ID.
      *
      * @param int $itemid Target item ID.
@@ -68,7 +80,7 @@ final class collect_item_test extends external_base_testcase {
         $item   = $this->create_item($this->instanceid, 'Gem', ['xp' => 10]);
         $dropid = $this->create_drop($item->id, 5);
 
-        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
 
         $this->assertTrue($result['success']);
         $this->assertTrue(
@@ -92,7 +104,7 @@ final class collect_item_test extends external_base_testcase {
         $item   = $this->create_item($this->instanceid, 'Token', ['xp' => 0]);
         $dropid = $this->create_drop($item->id, 5);
 
-        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
         $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
         $this->assertSame((int) $item->id, $cleaned['item_data']['itemid']);
         $this->assertSame(1, $cleaned['item_data']['balance']);
@@ -100,8 +112,8 @@ final class collect_item_test extends external_base_testcase {
         $this->assertTrue(
             \block_playerhud\local\external_items::consume($this->instanceid, (int) $item->id, (int) $USER->id, 1)
         );
-        collect_item::execute($this->instanceid, $dropid, $this->course->id);
-        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
         $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
         $this->assertSame(2, $cleaned['item_data']['balance'], 'Three collected, one spent.');
     }
@@ -115,7 +127,7 @@ final class collect_item_test extends external_base_testcase {
         $item   = $this->create_item($this->instanceid, '&lt;b&gt;Key&lt;/b&gt;', ['xp' => 10]);
         $dropid = $this->create_drop($item->id, 5);
 
-        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
         $cleaned = external_api::clean_returnvalue(collect_item::execute_returns(), $result);
 
         $this->assertTrue($cleaned['success']);
@@ -145,7 +157,7 @@ final class collect_item_test extends external_base_testcase {
         // Seed one prior pickup so the limit (1) is already reached.
         $this->give_item_to_user((int) $USER->id, $item->id, ['dropid' => $dropid, 'source' => 'map']);
 
-        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
 
         $this->assertFalse($result['success']);
         $this->assertEquals(
@@ -167,7 +179,7 @@ final class collect_item_test extends external_base_testcase {
         $this->setUser($student);
 
         $this->expectException(\required_capability_exception::class);
-        collect_item::execute($this->instanceid, $dropid, $this->course->id);
+        collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
     }
 
     /**
@@ -184,5 +196,72 @@ final class collect_item_test extends external_base_testcase {
         } catch (\moodle_exception $e) {
             $this->assertSame('accessdenied', $e->errorcode);
         }
+    }
+
+    /**
+     * Collection requests as a student may send them.
+     *
+     * @return array[]
+     */
+    public static function drop_code_provider(): array {
+        return [
+            'its code' => ['right', null, true],
+            'its code in lower case' => ['lower', null, true],
+            'no code' => ['', null, false],
+            'another code' => ['ZZZZZZ', null, false],
+            'its code, filter that sends codes' => ['right', 2026121800, true],
+            'no code, filter that sends codes' => ['', 2026121800, false],
+            'no code, older filter' => ['', 2026120700, true],
+            'another code, older filter' => ['ZZZZZZ', 2026120700, false],
+        ];
+    }
+
+    /**
+     * A drop is collected only with the code of its shortcode, except while the site runs an older filter_playerhud,
+     * which sends none. A code sent is always checked.
+     *
+     * @dataProvider drop_code_provider
+     * @param string $code Code the request sends; "right" and "lower" stand for the drop's own code.
+     * @param int|null $filterversion Installed filter_playerhud version, null for none.
+     * @param bool $allowed Whether the item is collected.
+     */
+    public function test_collect_needs_the_drop_code(string $code, ?int $filterversion, bool $allowed): void {
+        global $DB, $USER;
+
+        if ($filterversion === null) {
+            unset_config('version', 'filter_playerhud');
+        } else {
+            set_config('version', $filterversion, 'filter_playerhud');
+        }
+        $item = $this->create_item($this->instanceid, 'Gem', ['xp' => 10]);
+        $dropid = $this->create_drop($item->id, 5);
+        $DB->set_field('block_playerhud_drops', 'code', 'K7Q2ZB', ['id' => $dropid]);
+        $sent = ['right' => 'K7Q2ZB', 'lower' => 'k7q2zb'][$code] ?? $code;
+
+        $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $sent);
+
+        $this->assertSame($allowed, $result['success'], $result['message']);
+        $this->assertSame($allowed, \block_playerhud\game::has_item((int) $USER->id, (int) $item->id));
+        if (!$allowed) {
+            $this->assertSame(get_string('error_drop_invalid', 'block_playerhud'), $result['message']);
+        }
+    }
+
+    /**
+     * A drop id that does not exist gets the answer a wrong code gets, so the answers do not tell which ids exist.
+     */
+    public function test_collect_answers_a_missing_drop_as_a_wrong_code(): void {
+        global $DB;
+
+        unset_config('version', 'filter_playerhud');
+        $item = $this->create_item($this->instanceid, 'Gem', ['xp' => 10]);
+        $dropid = $this->create_drop($item->id, 5);
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {block_playerhud_drops}') + 1;
+
+        $wrong = collect_item::execute($this->instanceid, $dropid, $this->course->id, 'ZZZZZZ');
+        $gone = collect_item::execute($this->instanceid, $missing, $this->course->id, 'ZZZZZZ');
+
+        $this->assertFalse($gone['success']);
+        $this->assertSame($wrong['message'], $gone['message']);
     }
 }

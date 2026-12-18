@@ -326,10 +326,36 @@ class game {
     }
 
     /**
+     * Refuses a collection whose drop code does not match.
+     *
+     * Entry points serving a student (the web service and the page fallback) call it before process_collection(): the
+     * id is sequential and can be guessed, the code is only in the content that holds the shortcode. A drop that does
+     * not exist gets the same answer as a wrong code, so the answer does not tell which ids exist.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $dropid Drop ID.
+     * @param string $code Code the request carries; empty from an older filter_playerhud.
+     * @return void
+     * @throws \moodle_exception When the code is missing or wrong.
+     */
+    public static function require_drop_code(int $instanceid, int $dropid, string $code): void {
+        global $DB;
+
+        if ($code === '' && !utils::shortcode_code_required()) {
+            return;
+        }
+        $stored = $DB->get_field('block_playerhud_drops', 'code', ['id' => $dropid, 'blockinstanceid' => $instanceid]);
+        if (!utils::shortcode_code_matches($stored === false ? null : $stored, $code)) {
+            throw new \moodle_exception('error_drop_invalid', 'block_playerhud');
+        }
+    }
+
+    /**
      * Process item collection logic. Single source of truth for the collection rules
      * (limit/cooldown, XP grant, response shape), called by both the AJAX web service
      * and the page-request fallback (controller\collect), so the two entry points
-     * cannot drift out of sync.
+     * cannot drift out of sync. It does not check the drop code: a caller serving a
+     * student's request checks it first with require_drop_code().
      *
      * @param int $instanceid Block instance ID.
      * @param int $dropid Drop location ID.

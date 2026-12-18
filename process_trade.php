@@ -28,6 +28,7 @@ require_once($CFG->dirroot . '/blocks/playerhud/lib.php');
 $courseid = required_param('courseid', PARAM_INT);
 $instanceid = required_param('instanceid', PARAM_INT);
 $tradeid = required_param('tradeid', PARAM_INT);
+$code = optional_param('code', '', PARAM_ALPHANUM);
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
 $bi = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
@@ -52,7 +53,7 @@ if (!empty($returnparam)) {
 }
 
 try {
-    $rewardstext = \block_playerhud\trade_manager::execute_trade($tradeid, $USER->id, $instanceid, $courseid);
+    $rewardstext = \block_playerhud\trade_manager::execute_trade($tradeid, $USER->id, $instanceid, $courseid, $code);
 
     redirect(
         $returnurl,

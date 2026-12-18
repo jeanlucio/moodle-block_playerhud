@@ -48,6 +48,12 @@ class collect_item extends external_api {
             'instanceid' => new external_value(PARAM_INT, 'Block Instance ID'),
             'dropid' => new external_value(PARAM_INT, 'Drop ID'),
             'courseid' => new external_value(PARAM_INT, 'Course ID'),
+            'code' => new external_value(
+                PARAM_ALPHANUM,
+                'Code of the drop, from the shortcode; empty from an older filter_playerhud',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 
@@ -57,9 +63,10 @@ class collect_item extends external_api {
      * @param int $instanceid Block Instance ID.
      * @param int $dropid Drop ID.
      * @param int $courseid Course ID.
+     * @param string $code Code of the drop.
      * @return array Result data structure.
      */
-    public static function execute(int $instanceid, int $dropid, int $courseid): array {
+    public static function execute(int $instanceid, int $dropid, int $courseid, string $code = ''): array {
         global $USER;
 
         // Validation.
@@ -67,6 +74,7 @@ class collect_item extends external_api {
             'instanceid' => $instanceid,
             'dropid' => $dropid,
             'courseid' => $courseid,
+            'code' => $code,
         ]);
 
         $context = \context_block::instance($params['instanceid']);
@@ -75,6 +83,7 @@ class collect_item extends external_api {
         wizard::require_course_matches_instance($context, $params['courseid']);
 
         try {
+            \block_playerhud\game::require_drop_code($params['instanceid'], $params['dropid'], $params['code']);
             // Call the centralized logic in Game class.
             $result = \block_playerhud\game::process_collection(
                 $params['instanceid'],

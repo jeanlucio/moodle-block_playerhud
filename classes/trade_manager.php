@@ -39,16 +39,25 @@ class trade_manager {
      * @param int $userid The user ID.
      * @param int $instanceid The block instance ID.
      * @param int $courseid The course ID (required for group checks).
+     * @param string $code Code of the trade, from the shortcode; a trade shown in the shop needs none.
      * @return string A comma-separated string of the received items.
      * @throws \moodle_exception If any business rule is violated.
      */
-    public static function execute_trade(int $tradeid, int $userid, int $instanceid, int $courseid): string {
+    public static function execute_trade(int $tradeid, int $userid, int $instanceid, int $courseid, string $code = ''): string {
         global $DB;
 
         \block_playerhud\utils::require_feature($instanceid, 'items');
 
         $trade = $DB->get_record('block_playerhud_trades', ['id' => $tradeid, 'blockinstanceid' => $instanceid]);
         if (!$trade) {
+            throw new \moodle_exception('error_trade_invalid', 'block_playerhud');
+        }
+        // A trade left out of the shop is reached only through its shortcode: without its code, a student could make
+        // it by its id from content they cannot see. The answer is the one a missing trade gets.
+        // A trade stored without a code is shown by the filter with the one derived from its id.
+        $storedcode = (string) $trade->code !== '' ? $trade->code
+            : \block_playerhud\utils::legacy_trade_code((int) $trade->id, $trade->timecreated);
+        if ((int) $trade->centralized !== 1 && !\block_playerhud\utils::shortcode_code_matches($storedcode, $code)) {
             throw new \moodle_exception('error_trade_invalid', 'block_playerhud');
         }
 

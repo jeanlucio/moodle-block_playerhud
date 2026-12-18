@@ -126,6 +126,18 @@ final class manage_entry_points_test extends advanced_testcase {
     }
 
     /**
+     * Returns the code of a drop, as its shortcode carries it.
+     *
+     * @param int $dropid Drop ID.
+     * @return string
+     */
+    private function drop_code(int $dropid): string {
+        global $DB;
+
+        return (string) $DB->get_field('block_playerhud_drops', 'code', ['id' => $dropid]);
+    }
+
+    /**
      * Creates a drop for an item.
      *
      * @param int $instanceid Owning block instance ID.
@@ -777,6 +789,7 @@ final class manage_entry_points_test extends advanced_testcase {
         $_POST = [
             'instanceid' => $this->instanceid,
             'dropid'     => $dropid,
+            'code'       => $this->drop_code($dropid),
             'courseid'   => $this->course->id,
             'sesskey'    => sesskey(),
         ];
@@ -800,6 +813,7 @@ final class manage_entry_points_test extends advanced_testcase {
         $_POST = [
             'instanceid' => $this->instanceid,
             'dropid'     => $dropid,
+            'code'       => $this->drop_code($dropid),
             'courseid'   => $this->course->id,
             'sesskey'    => sesskey(),
         ];
@@ -809,6 +823,28 @@ final class manage_entry_points_test extends advanced_testcase {
         $this->assertTrue(\block_playerhud\game::has_item((int) $student->id, $itemid));
         $player = \block_playerhud\game::get_player($this->instanceid, (int) $student->id);
         $this->assertSame(0, (int) $player->currentxp);
+    }
+
+    /**
+     * The page fallback refuses a drop asked for by its id alone: the code of the shortcode is what shows the student
+     * reached the content that holds it.
+     */
+    public function test_collect_without_the_drop_code_grants_nothing(): void {
+        unset_config('version', 'filter_playerhud');
+        $itemid = $this->make_item($this->instanceid, 'Rare Gem', 50);
+        $dropid = $this->make_drop($this->instanceid, $itemid);
+        $student = $this->login_as_student();
+
+        $_POST = [
+            'instanceid' => $this->instanceid,
+            'dropid'     => $dropid,
+            'courseid'   => $this->course->id,
+            'sesskey'    => sesskey(),
+        ];
+
+        $this->assert_redirects(fn() => (new collect())->execute());
+
+        $this->assert_nothing_granted((int) $student->id);
     }
 
     /**
@@ -828,6 +864,7 @@ final class manage_entry_points_test extends advanced_testcase {
         $_POST = [
             'instanceid' => $this->instanceid,
             'dropid'     => $foreigndrop,
+            'code'       => $this->drop_code($foreigndrop),
             'courseid'   => $this->course->id,
             'sesskey'    => sesskey(),
         ];
@@ -883,6 +920,7 @@ final class manage_entry_points_test extends advanced_testcase {
         $_POST = [
             'instanceid' => $this->instanceid,
             'dropid'     => $dropid,
+            'code'       => $this->drop_code($dropid),
             'courseid'   => $this->course->id,
             'sesskey'    => sesskey(),
         ];

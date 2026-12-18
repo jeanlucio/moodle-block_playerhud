@@ -44,6 +44,7 @@ class collect {
         $instanceid = required_param('instanceid', PARAM_INT);
         $dropid     = required_param('dropid', PARAM_INT);
         $courseid   = required_param('courseid', PARAM_INT);
+        $code       = optional_param('code', '', PARAM_ALPHANUM);
 
         // 2. Security.
         require_login($courseid);
@@ -62,6 +63,7 @@ class collect {
         $returnurl = new moodle_url('/course/view.php', ['id' => $courseid]);
 
         try {
+            \block_playerhud\game::require_drop_code($instanceid, $dropid, $code);
             $result = \block_playerhud\game::process_collection($instanceid, $dropid, (int)$USER->id);
             redirect($returnurl, $result['message'], null, \core\output\notification::NOTIFY_SUCCESS);
         } catch (\Exception $e) {

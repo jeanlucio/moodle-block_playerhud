@@ -454,6 +454,7 @@ $string['err_clipboard'] = 'Unable to copy to clipboard. Your browser might bloc
 $string['error_aipolicy'] = 'You have not accepted this site\'s AI usage policy yet. Reload the page and accept it to use the AI features.';
 $string['error_collect_lock'] = 'Collection in progress. Please wait a moment and try again.';
 $string['error_connection'] = 'Connection error.';
+$string['error_drop_invalid'] = 'This drop does not exist or is no longer available.';
 $string['error_feature_disabled'] = 'This feature is turned off for this course.';
 $string['error_msg'] = 'Error: {$a}';
 $string['error_quest_already_claimed'] = 'Reward already claimed.';

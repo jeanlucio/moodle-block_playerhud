@@ -899,7 +899,9 @@ export const init = () => {
         const params = {
             instanceid: parseInt(urlObj.searchParams.get('instanceid')),
             dropid: parseInt(urlObj.searchParams.get('dropid')),
-            courseid: parseInt(urlObj.searchParams.get('courseid'))
+            courseid: parseInt(urlObj.searchParams.get('courseid')),
+            // Empty from an older filter_playerhud, which the server still accepts while the site runs it.
+            code: urlObj.searchParams.get('code') ?? ''
         };
 
         if (isNaN(params.instanceid) || isNaN(params.dropid) || isNaN(params.courseid)) {

@@ -454,6 +454,7 @@ $string['err_clipboard'] = 'Não foi possível copiar para a área de transferê
 $string['error_aipolicy'] = 'Você ainda não aceitou a política de uso de IA deste site. Recarregue a página e aceite-a para usar os recursos de IA.';
 $string['error_collect_lock'] = 'Coleta em andamento. Aguarde um momento e tente novamente.';
 $string['error_connection'] = 'Erro de conexão.';
+$string['error_drop_invalid'] = 'Este drop não existe ou não está mais disponível.';
 $string['error_feature_disabled'] = 'Este recurso está desativado neste curso.';
 $string['error_msg'] = 'Erro: {$a}';
 $string['error_quest_already_claimed'] = 'Recompensa já resgatada.';

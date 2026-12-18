@@ -709,4 +709,73 @@ final class trade_test extends advanced_testcase {
         $this->assertTrue(game::has_item($user->id, $coin->id));
         $this->assertFalse(game::has_item($user->id, $potion->id));
     }
+
+    /**
+     * Trade requests as a shortcode may send them, for a trade left out of the shop.
+     *
+     * @return array[]
+     */
+    public static function trade_code_provider(): array {
+        return [
+            'shortcode trade with its code' => [0, 'right', null, true],
+            'shortcode trade without code' => [0, '', null, false],
+            'shortcode trade with another code' => [0, 'ZZZZZZ', null, false],
+            'shortcode trade without code, older filter' => [0, '', 2026120700, true],
+            'shortcode trade with another code, older filter' => [0, 'ZZZZZZ', 2026120700, false],
+            'shop trade without code' => [1, '', null, true],
+        ];
+    }
+
+    /**
+     * A trade left out of the shop is made only with the code of its shortcode, except while the site runs an older
+     * filter_playerhud, which sends none. A trade in the shop needs no code.
+     *
+     * @dataProvider trade_code_provider
+     * @param int $centralized Whether the trade is in the shop.
+     * @param string $code Code the request sends; "right" stands for the trade's own code.
+     * @param int|null $filterversion Installed filter_playerhud version, null for none.
+     * @param bool $allowed Whether the trade goes through.
+     */
+    public function test_trade_needs_its_code_outside_the_shop(
+        int $centralized,
+        string $code,
+        ?int $filterversion,
+        bool $allowed
+    ): void {
+        global $DB;
+
+        if ($filterversion === null) {
+            unset_config('version', 'filter_playerhud');
+        } else {
+            set_config('version', $filterversion, 'filter_playerhud');
+        }
+        $user = $this->getDataGenerator()->create_user();
+        $potion = $this->create_dummy_item('Health Potion');
+        $tradeid = $DB->insert_record('block_playerhud_trades', (object) [
+            'blockinstanceid' => $this->instanceid,
+            'name' => 'Free Potion',
+            'groupid' => 0,
+            'centralized' => $centralized,
+            'onetime' => 0,
+            'code' => 'K7Q2ZB',
+            'timecreated' => time(),
+        ]);
+        $DB->insert_record('block_playerhud_trade_rewards', (object) ['tradeid' => $tradeid, 'itemid' => $potion->id, 'qty' => 1]);
+
+        try {
+            trade_manager::execute_trade(
+                $tradeid,
+                $user->id,
+                $this->instanceid,
+                $this->course->id,
+                $code === 'right' ? 'K7Q2ZB' : $code
+            );
+            $this->assertTrue($allowed, 'The trade went through.');
+        } catch (\moodle_exception $e) {
+            $this->assertFalse($allowed, 'The trade was refused: ' . $e->errorcode);
+            $this->assertSame('error_trade_invalid', $e->errorcode);
+        }
+
+        $this->assertSame($allowed, \block_playerhud\game::has_item((int) $user->id, (int) $potion->id));
+    }
 }

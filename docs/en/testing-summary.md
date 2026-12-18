@@ -54,10 +54,10 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `task/purge_old_ai_logs_test.php` | 4 |
 | `template_progress_test.php` | 1 |
 | `template_strings_test.php` | 4 |
-| `trade_test.php` | 14 |
+| `trade_test.php` | 20 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 45 |
-| **Subtotal** | **654** |
+| **Subtotal** | **660** |
 
 ### Local Business-Logic Tests (`tests/local/`)
 
@@ -87,7 +87,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `answer_ranking_notice_test.php` | 5 |
 | `block_access_test.php` | 2 |
 | `chat_message_test.php` | 4 |
-| `collect_item_test.php` | 7 |
+| `collect_item_test.php` | 16 |
 | `create_avatar_pack_test.php` | 7 |
 | `create_class_pack_test.php` | 8 |
 | `create_playercoin_test.php` | 4 |
@@ -108,7 +108,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `wizard_rollback_test.php` | 4 |
 | `wizard_run_step_test.php` | 70 |
 | `wizard_start_test.php` | 9 |
-| **Subtotal** | **244** |
+| **Subtotal** | **253** |
 
 ### Controller Tests (`tests/controller/`)
 
@@ -120,12 +120,12 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `drops_test.php` | 20 |
 | `export_test.php` | 15 |
 | `items_test.php` | 30 |
-| `manage_entry_points_test.php` | 42 |
+| `manage_entry_points_test.php` | 43 |
 | `quests_test.php` | 14 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 4 |
 | `trades_test.php` | 13 |
-| **Subtotal** | **201** |
+| **Subtotal** | **202** |
 
 ### Output / Renderer Tests (`tests/output/`)
 
@@ -160,7 +160,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **184** |
 
-| **Grand Total** | **1462** |
+| **Grand Total** | **1478** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

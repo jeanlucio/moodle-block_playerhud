@@ -50,6 +50,9 @@ class utils {
      */
     public const ACTIVITY_MISSING = -1;
 
+    /** @var int First filter_playerhud version that puts the code of a drop or trade in its links. */
+    public const FILTER_SENDS_CODES = 2026121800;
+
     /** @var string Inline formatting tags kept by the rich-text sanitizers, in strip_tags() format. */
     private const RICH_TEXT_TAGS = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
 
@@ -459,6 +462,37 @@ class utils {
             ]);
         } while ($exists);
         return $code;
+    }
+
+    /**
+     * Whether a drop or a trade reached through a shortcode must come with its code.
+     *
+     * The code is what only the content holding the shortcode shows; asking for it keeps a student from collecting a drop
+     * or making a trade by its id alone, from content they cannot see or before it is placed anywhere. An older
+     * filter_playerhud sends no code, so while the site runs one its links keep working as before; the site version of
+     * the filter is not something a student can change.
+     *
+     * @return bool True when a request without the right code is refused.
+     */
+    public static function shortcode_code_required(): bool {
+        $version = get_config('filter_playerhud', 'version');
+        return $version === false || (int) $version >= self::FILTER_SENDS_CODES;
+    }
+
+    /**
+     * Refuses a code that does not match the stored one.
+     *
+     * An empty code passes only while shortcode_code_required() allows it. A code sent is always checked.
+     *
+     * @param string|null $stored Code stored on the drop or trade, null when the record does not exist.
+     * @param string $code Code the request carries.
+     * @return bool Whether the request may go on.
+     */
+    public static function shortcode_code_matches(?string $stored, string $code): bool {
+        if ($code === '') {
+            return !self::shortcode_code_required();
+        }
+        return $stored !== null && $stored !== '' && hash_equals(strtoupper($stored), strtoupper($code));
     }
 
     /**
