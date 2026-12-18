@@ -410,7 +410,7 @@ class tab_reports implements renderable, templatable {
     private function get_kpi_data(): array {
         global $DB;
 
-        [$populationsql, $populationparams] = $this->student_population_condition('p');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'p');
 
         $totalxp = $DB->get_field_sql(
             "SELECT SUM(p.currentxp) FROM {block_playerhud_user} p WHERE p.blockinstanceid = :iid AND $populationsql",
@@ -508,7 +508,7 @@ class tab_reports implements renderable, templatable {
     private function get_charts_data(int $xpperlevel, int $maxlevel): array {
         global $DB;
 
-        [$populationsql, $populationparams] = $this->student_population_condition('p');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'p');
         $userxps = $DB->get_records_sql(
             "SELECT p.id, p.currentxp FROM {block_playerhud_user} p WHERE p.blockinstanceid = :iid AND $populationsql",
             ['iid' => $this->instanceid] + $populationparams
@@ -652,42 +652,6 @@ class tab_reports implements renderable, templatable {
     }
 
     /**
-     * Builds the condition that restricts player rows to the students the report talks about.
-     *
-     * The students table, the leader and total-XP cards and the level chart must describe the
-     * same people: players with an active enrolment in this course who do not hold
-     * block/playerhud:manage and are not site administrators (they bypass the capability system,
-     * so get_users_by_capability() does not list them).
-     *
-     * @param string $alias Alias of the block_playerhud_user table in the query.
-     * @return array [string $sql, array $params] Condition to append with AND.
-     */
-    private function student_population_condition(string $alias): array {
-        global $DB;
-
-        $coursecontext = \context_course::instance($this->courseid);
-        $managers = get_users_by_capability($coursecontext, 'block/playerhud:manage', 'u.id');
-        $excludedids = array_unique(array_merge(array_keys($managers), array_keys(get_admins())));
-
-        $sql = "EXISTS (SELECT 1
-                          FROM {user_enrolments} popue
-                          JOIN {enrol} pope ON pope.id = popue.enrolid
-                         WHERE popue.userid = {$alias}.userid
-                           AND popue.status = 0
-                           AND pope.status = 0
-                           AND pope.courseid = :popcourseid)";
-        $params = ['popcourseid' => $this->courseid];
-
-        if (!empty($excludedids)) {
-            [$insql, $inparams] = $DB->get_in_or_equal($excludedids, SQL_PARAMS_NAMED, 'popexm', false);
-            $sql .= " AND {$alias}.userid $insql";
-            $params += $inparams;
-        }
-
-        return [$sql, $params];
-    }
-
-    /**
      * Get one page of the main students table.
      *
      * @param int $xpperlevel
@@ -706,7 +670,7 @@ class tab_reports implements renderable, templatable {
     ): array {
         global $DB;
 
-        [$populationsql, $populationparams] = $this->student_population_condition('pu');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'pu');
 
         $searchsql = '';
         $searchparams = [];

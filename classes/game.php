@@ -326,6 +326,36 @@ class game {
     }
 
     /**
+     * Builds the condition that restricts player rows to the students the teacher's reports talk about.
+     *
+     * The students table, the leader and total-XP cards, the level chart and the export must describe the same
+     * people: players the core counts as actively enrolled in the course (status, method and the start and end dates,
+     * the rule is_enrolled(..., true) applies) who do not hold block/playerhud:manage and are not site administrators
+     * (they bypass the capability system, so get_users_by_capability() does not list them).
+     *
+     * @param int $courseid Course ID.
+     * @param string $alias Alias of the block_playerhud_user table in the query.
+     * @return array [string $sql, array $params] Condition to append with AND.
+     */
+    public static function report_population_condition(int $courseid, string $alias): array {
+        global $DB;
+
+        $coursecontext = \context_course::instance($courseid);
+        [$esql, $params] = get_enrolled_sql($coursecontext, '', 0, true);
+        $sql = "{$alias}.userid IN ($esql)";
+
+        $managers = get_users_by_capability($coursecontext, 'block/playerhud:manage', 'u.id');
+        $excludedids = array_unique(array_merge(array_keys($managers), array_keys(get_admins())));
+        if (!empty($excludedids)) {
+            [$insql, $inparams] = $DB->get_in_or_equal($excludedids, SQL_PARAMS_NAMED, 'popexm', false);
+            $sql .= " AND {$alias}.userid $insql";
+            $params += $inparams;
+        }
+
+        return [$sql, $params];
+    }
+
+    /**
      * Refuses a collection whose drop code does not match.
      *
      * Entry points serving a student (the web service and the page fallback) call it before process_collection(): the

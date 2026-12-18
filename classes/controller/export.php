@@ -76,17 +76,9 @@ class export {
         $xpperlevel = isset($config->xp_per_level) ? (int)$config->xp_per_level : 100;
         $maxlevels  = isset($config->max_levels) ? (int)$config->max_levels : 20;
 
-        // 2. Identify managers/teachers to exclude them from the export.
+        // 2. The students the Reports tab lists: actively enrolled, without managers/teachers and site administrators.
         $coursecontext = \context_course::instance($courseid);
-        $managers = get_users_by_capability($coursecontext, 'block/playerhud:manage', 'u.id');
-        $managerids = array_keys($managers);
-
-        $excludeclause = '';
-        $excludeparams = [];
-        if (!empty($managerids)) {
-            [$insql, $excludeparams] = $DB->get_in_or_equal($managerids, SQL_PARAMS_NAMED, 'exm', false);
-            $excludeclause = "AND pu.userid $insql";
-        }
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($courseid, 'pu');
 
         // The export mirrors whatever the site allows a manager to see for a student's
         // identity, same as the Reports tab's own user selector.
@@ -99,8 +91,6 @@ class export {
         // 3. Bulk Query (Zero N+1 Queries) to fetch all relevant student data. total_items sums
         // current active holdings across both storage generations, mirroring
         // output/manage/tab_reports.php's own students table query.
-        // Only users the core counts as actively enrolled: status, method and enrolment dates.
-        [$esql, $eparams] = get_enrolled_sql($coursecontext, '', 0, true);
         $sql = "SELECT u.id, $userfields $emailfield, pu.currentxp, pu.timemodified,
                        (SELECT COUNT(inv.id)
                           FROM {block_playerhud_inventory} inv
@@ -116,15 +106,11 @@ class export {
                            AND it2.blockinstanceid = :p3) AS total_items
                   FROM {user} u
                   JOIN {block_playerhud_user} pu ON pu.userid = u.id
-                  JOIN ($esql) je ON je.id = u.id
                  WHERE pu.blockinstanceid = :p2
-                   $excludeclause
+                   AND $populationsql
               ORDER BY pu.currentxp DESC, pu.timemodified ASC, u.lastname ASC";
 
-        $params = ['p1' => $instanceid, 'p2' => $instanceid, 'p3' => $instanceid] + $eparams;
-        if (!empty($excludeparams)) {
-            $params = array_merge($params, $excludeparams);
-        }
+        $params = ['p1' => $instanceid, 'p2' => $instanceid, 'p3' => $instanceid] + $populationparams;
 
         $users = $DB->get_records_sql($sql, $params);
 

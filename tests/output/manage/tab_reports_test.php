@@ -569,6 +569,29 @@ final class tab_reports_test extends advanced_testcase {
     }
 
     /**
+     * An enrolment that has ended, or that starts in the future, is not counted: the status columns stay 0 in both
+     * cases, so the report looks at the dates too, as the ranking and the export do.
+     */
+    public function test_reports_leave_out_enrolments_outside_their_dates(): void {
+        $gen = $this->getDataGenerator();
+        $active = $gen->create_and_enrol($this->course, 'student', ['firstname' => 'Ativo', 'lastname' => 'Aluno']);
+        $expired = $gen->create_user(['firstname' => 'Expirou', 'lastname' => 'Aluno']);
+        $gen->enrol_user($expired->id, $this->course->id, 'student', 'manual', time() - (2 * DAYSECS), time() - DAYSECS);
+        $future = $gen->create_user(['firstname' => 'Futuro', 'lastname' => 'Aluno']);
+        $gen->enrol_user($future->id, $this->course->id, 'student', 'manual', time() + DAYSECS);
+        $this->seed_player_xp($active->id, 200);
+        $this->seed_player_xp($expired->id, 900);
+        $this->seed_player_xp($future->id, 800);
+
+        $data = (new tab_reports($this->instanceid, $this->course->id))->export_for_template($this->mock_output());
+
+        $this->assertStringContainsString('200', $this->find_kpi($data, 'report_total_xp')['value']);
+        $this->assertStringContainsString('Ativo', $this->find_kpi($data, 'report_leader')['value']);
+        $this->assertSame(1, array_sum(array_column($data['charts']['levels'], 'total')));
+        $this->assertSame([(int) $active->id], array_map('intval', array_column($data['students'], 'id')));
+    }
+
+    /**
      * The students table's total_items sums current active holdings across both storage
      * generations for an enrolled student.
      */

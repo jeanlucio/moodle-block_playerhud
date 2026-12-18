@@ -326,6 +326,22 @@ final class export_test extends advanced_testcase {
     }
 
     /**
+     * A site administrator enrolled as a student is left out, as the Reports tab leaves them out: the export is
+     * generated from that tab and lists the same people.
+     */
+    public function test_build_export_excludes_site_admins(): void {
+        $this->make_instance();
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student', ['email' => 'student@example.com']);
+        $this->seed_player($student->id, 100);
+        $this->getDataGenerator()->enrol_user(get_admin()->id, $this->course->id, 'student');
+        $this->seed_player(get_admin()->id, 999);
+
+        [, $rows] = (new export())->build_export($this->course->id, $this->instanceid);
+
+        $this->assertSame(['student@example.com'], array_column($rows, 2));
+    }
+
+    /**
      * Players tied on XP are ordered by their last-action time, oldest first.
      */
     public function test_build_export_breaks_xp_ties_by_timemodified(): void {
