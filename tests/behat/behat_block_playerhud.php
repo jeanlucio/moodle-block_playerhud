@@ -1166,6 +1166,35 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Asserts how many items the stash of the block sidebar shows, its +N badge left out.
+     *
+     * @param int $count Expected number of items.
+     * @Then the PlayerHUD sidebar stash shows :count items
+     */
+    public function sidebar_stash_shows_items(int $count): void {
+        $selector = '.block_playerhud_sidebar .ph-sidebar-stash > .ph-mini-item:not(.ph-stash-more)';
+        $shown = (int) $this->getSession()->evaluateScript("return document.querySelectorAll('{$selector}').length;");
+        if ($shown !== $count) {
+            throw new \Exception("Expected {$count} items in the PlayerHUD sidebar stash but found {$shown}.");
+        }
+    }
+
+    /**
+     * Asserts how many items the open card of the +N badge lists.
+     *
+     * @param int $count Expected number of items.
+     * @Then the card of the PlayerHUD extra items lists :count items
+     */
+    public function overflow_card_lists_items(int $count): void {
+        $listed = (int) $this->getSession()->evaluateScript(
+            "return document.querySelectorAll('#ph-overflow-card .ph-overflow-thumb').length;"
+        );
+        if ($listed !== $count) {
+            throw new \Exception("Expected {$count} items in the card of the extra items but found {$listed}.");
+        }
+    }
+
+    /**
      * Stores the current page URL for later comparison.
      *
      * @When I remember the current page URL

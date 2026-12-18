@@ -75,6 +75,67 @@ const getModalElements = () => {
  */
 const sidebarOwnsTriggers = () => document.querySelector('.block_playerhud_sidebar') !== null;
 
+/** @var {Number} Items a stash shows, as block_playerhud.php and the filter widget draw it. */
+const STASH_LIMIT = 5;
+
+/** @var {Number} Items the card of the +N badge lists at most, as the server draws it. */
+const OVERFLOW_LIMIT = 20;
+
+/**
+ * Turns an item of the stash into an entry of the +N card, in the shape the server writes in data-overflow.
+ *
+ * @param {jQuery} item A .ph-mini-item of the stash.
+ * @return {Object}
+ */
+const overflowEntry = (item) => {
+    const img = item.find('img.ph-mini-item-img');
+    return img.length ?
+        {n: item.attr('data-name'), i: 1, u: img.attr('src')} :
+        {n: item.attr('data-name'), i: 0, u: item.find('.ph-emoji').text()};
+};
+
+/**
+ * Keeps a stash as the server would draw it after a collection: the 5 most recent items, then a +N badge counting the
+ * items held but not shown, whose card lists them.
+ *
+ * @param {jQuery} stash The stash, with the collected item already first.
+ * @param {Object} itemData The collected item.
+ * @param {Number} shownbefore Items the stash showed before the collection.
+ * @param {Boolean|null} isnew Whether the user held none of the item before, null when the answer does not say.
+ * @param {Boolean} wasshown Whether the stash showed the item before the collection.
+ */
+const settleStash = (stash, itemData, shownbefore, isnew, wasshown) => {
+    let badge = stash.children('.ph-stash-more');
+    let overflow = [];
+    if (badge.length) {
+        try {
+            overflow = JSON.parse(badge.attr('data-overflow') || '[]');
+        } catch (err) {
+            overflow = [];
+        }
+    }
+    const hiddenbefore = badge.length ? (parseInt(badge.text().replace(/\D/g, ''), 10) || 0) : 0;
+
+    // The collected item is now among the recent ones; the items it pushes out go first in the card.
+    const listed = overflow.length;
+    overflow = overflow.filter(entry => entry.n !== itemData.name);
+    const added = isnew ?? (!wasshown && overflow.length === listed);
+    const total = shownbefore + hiddenbefore + (added ? 1 : 0);
+    const hidden = Math.max(0, total - STASH_LIMIT);
+    const pushedout = stash.children('.ph-mini-item').not('.ph-stash-more').slice(STASH_LIMIT);
+    overflow = pushedout.toArray().map(el => overflowEntry($(el))).concat(overflow).slice(0, OVERFLOW_LIMIT);
+    pushedout.remove();
+
+    if (hidden === 0) {
+        badge.remove();
+        return;
+    }
+    if (!badge.length) {
+        badge = $('<div>', {'class': 'ph-mini-item ph-stash-more', 'role': 'button', 'tabindex': '0'});
+    }
+    badge.text(`+${hidden}`).attr({'aria-label': `+${hidden}`, 'data-overflow': JSON.stringify(overflow)}).appendTo(stash);
+};
+
 /**
  * Updates the stash (recent items) in the sidebar.
  *
@@ -82,14 +143,20 @@ const sidebarOwnsTriggers = () => document.querySelector('.block_playerhud_sideb
  */
 const updateStash = (itemData) => {
     const stashes = $('.ph-sidebar-stash, .ph-widget-stash');
+    // The balance after the collection equals what it granted only when the user held none of the item before.
+    const isnew = itemData.balance !== undefined && itemData.qty !== undefined ?
+        Number(itemData.balance) <= Number(itemData.qty) : null;
 
     stashes.each(function() {
         const stash = $(this);
         stash.closest('.ph-stash-wrapper').removeClass('d-none').show();
         stash.find('.text-muted, span.small').remove();
+        const shownbefore = stash.children('.ph-mini-item').not('.ph-stash-more').length;
 
         // Check for duplicate items by name and remove them.
-        stash.children().filter((i, el) => $(el).attr('data-name') === itemData.name).remove();
+        const duplicates = stash.children().filter((i, el) => $(el).attr('data-name') === itemData.name);
+        const wasshown = duplicates.length > 0;
+        duplicates.remove();
 
         const isImage = String(itemData.isimage) === '1';
 
@@ -117,12 +184,7 @@ const updateStash = (itemData) => {
         newItem.append(content);
 
         newItem.hide().prependTo(stash).fadeIn();
-
-        // Limit items in stash to 6 for both widget and sidebar.
-        const limit = 6;
-        if (stash.children('.ph-mini-item').length > limit) {
-            stash.children('.ph-mini-item').last().remove();
-        }
+        settleStash(stash, itemData, shownbefore, isnew, wasshown);
     });
 };
 

@@ -142,3 +142,16 @@ Feature: PlayerHUD modal behaviour
     And I am on "Course 1" course homepage
     And I click on ".block_playerhud_sidebar .js-disable-hud" "css_element"
     Then exactly one PlayerHUD confirmation dialog is open
+
+  Scenario: Collecting a new item keeps five items in the stash and moves the oldest one to the +N card
+    Given "student1" has collected 6 different PlayerHUD items in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And a label with shortcode "[PLAYERHUD_DROP code=GEM01]" exists in the course
+    And I am on "Course 1" course homepage
+    And I click on ".ph-action-collect" "css_element"
+    And I wait for the PlayerHUD AJAX collect to complete
+    And I click on ".block_playerhud_sidebar .ph-stash-more" "css_element"
+    Then the PlayerHUD sidebar stash shows 5 items
+    And I should see "+2" in the ".block_playerhud_sidebar .ph-stash-more" "css_element"
+    And the card of the PlayerHUD extra items lists 2 items
