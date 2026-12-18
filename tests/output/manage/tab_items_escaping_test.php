@@ -159,6 +159,35 @@ final class tab_items_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The distribute screen pages its drops: each row lists every eligible activity, so one page
+     * holding every drop grows with drops x activities. The page links keep the view.
+     */
+    public function test_distribute_view_pages_the_drops(): void {
+        global $DB;
+
+        $itemid = $this->create_item();
+        for ($i = 1; $i <= 30; $i++) {
+            $DB->insert_record('block_playerhud_drops', (object) [
+                'blockinstanceid' => $this->blockid, 'itemid' => $itemid, 'name' => "Extra drop $i", 'maxusage' => 1,
+                'value' => 0, 'respawntime' => 0, 'code' => sprintf('PG%04d', $i),
+                'timecreated' => time(), 'timemodified' => time(),
+            ]);
+        }
+
+        try {
+            $first = $this->render('render_distribute_view');
+            $_GET['page'] = 1;
+            $second = $this->render('render_distribute_view');
+        } finally {
+            unset($_GET['page']);
+        }
+
+        $this->assertSame(30, substr_count($first, '<tr class="ph-distribute-row'));
+        $this->assertSame(1, substr_count($second, '<tr class="ph-distribute-row'));
+        $this->assertMatchesRegularExpression('/href="[^"]*action=distribute[^"]*page=1/', $first);
+    }
+
+    /**
      * Provides both values of the site setting that changes what format_string() returns.
      *
      * @return array

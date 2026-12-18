@@ -659,14 +659,20 @@ class tab_items implements renderable {
     protected function render_distribute_view(moodle_url $baseurl): string {
         global $DB, $PAGE, $OUTPUT;
 
-        // 1. Load all drops with their item info (including image) for this block instance.
+        // 1. Load one page of drops with their item info (including image). Each row carries a
+        // select of every eligible activity, so the page grows with drops x activities: paged
+        // like the all-drops view.
+        $page    = optional_param('page', 0, PARAM_INT);
+        $perpage = 30;
+        $from = "FROM {block_playerhud_drops} d
+                 JOIN {block_playerhud_items} i ON d.itemid = i.id
+                WHERE i.blockinstanceid = :instanceid";
+        $total = $DB->count_records_sql("SELECT COUNT(1) $from", ['instanceid' => $this->instanceid]);
         $sql = "SELECT d.id, d.code, d.name AS drop_name,
                        i.id AS item_id, i.name AS item_name, i.image AS item_image
-                  FROM {block_playerhud_drops} d
-                  JOIN {block_playerhud_items} i ON d.itemid = i.id
-                 WHERE i.blockinstanceid = :instanceid
+                $from
               ORDER BY i.name ASC, d.name ASC, d.id ASC";
-        $drops = $DB->get_records_sql($sql, ['instanceid' => $this->instanceid]);
+        $drops = $DB->get_records_sql($sql, ['instanceid' => $this->instanceid], $page * $perpage, $perpage);
 
         // 2. Load all course modules that have editable text fields, the news forum included:
         // the teacher chooses each destination here, and a drop the wizard left unplaced for the
@@ -700,6 +706,13 @@ class tab_items implements renderable {
         }
         $allmedia = \block_playerhud\utils::get_items_display_data($itemsforimg, $context);
 
+        // The forum is offered but never suggested: on a bare course it would be the only
+        // candidate for every drop.
+        $suggestable = array_values(array_filter(
+            $modules,
+            static fn(array $mod): bool => $newsforumcmid === null || (int) $mod['cmid'] !== (int) $newsforumcmid
+        ));
+
         // 5. Build data for each drop row.
         $dropsdata = [];
         foreach ($drops as $drop) {
@@ -711,14 +724,9 @@ class tab_items implements renderable {
             if ($insertedanywhere) {
                 $suggestedcmid = $insertedinfo['first_cmid'];
             } else {
-                // The forum is offered but never suggested: on a bare course it would be the only
-                // candidate for every drop.
                 $suggested = \block_playerhud\local\drop_distribution::suggest_module(
                     $drop->drop_name . ' ' . $drop->item_name,
-                    array_values(array_filter(
-                        $modules,
-                        static fn(array $mod): bool => $newsforumcmid === null || (int) $mod['cmid'] !== (int) $newsforumcmid
-                    ))
+                    $suggestable
                 );
                 $suggestedcmid = $suggested ? $suggested['cmid'] : null;
             }
@@ -774,6 +782,15 @@ class tab_items implements renderable {
             'drops'               => $dropsdata,
             'has_drops'           => !empty($dropsdata),
             'has_modules'         => !empty($modules),
+            // The page links name the view, or the next page would open the item list instead of the drops.
+            'paging_bar'          => $OUTPUT->paging_bar(
+                $total,
+                $page,
+                $perpage,
+                new moodle_url($baseurl, ['action' => 'distribute']),
+                'page'
+            ),
+            'has_paging'          => ($total > $perpage),
             'str_title'           => get_string('distribute_title', 'block_playerhud'),
             'str_desc'            => get_string('distribute_desc', 'block_playerhud'),
             'str_col_drop'        => get_string('distribute_col_drop', 'block_playerhud'),
