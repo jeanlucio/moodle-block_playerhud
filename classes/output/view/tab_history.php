@@ -128,7 +128,8 @@ class tab_history implements renderable, templatable {
             $filtertype,
             $filtertext,
             $showall,
-            $baseurl,
+            // The page links keep the order, or the next page would come from another order.
+            new moodle_url($baseurl, ['sort' => $sort, 'dir' => $dir]),
             $output
         );
 

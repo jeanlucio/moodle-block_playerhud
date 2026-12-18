@@ -136,7 +136,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `manage/item_delete_confirm_test.php` | 13 |
 | `manage/item_disable_confirm_test.php` | 3 |
 | `manage/paged_lists_order_test.php` | 8 |
-| `manage/paging_links_test.php` | 1 |
+| `manage/paging_links_test.php` | 5 |
 | `manage/quest_delete_confirm_test.php` | 3 |
 | `manage/tab_assistant_test.php` | 2 |
 | `manage/tab_chapters_test.php` | 4 |
@@ -158,9 +158,9 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_ranking_test.php` | 13 |
 | `view/tab_rules_test.php` | 2 |
 | `view/tab_shop_test.php` | 5 |
-| **Subtotal** | **179** |
+| **Subtotal** | **183** |
 
-| **Grand Total** | **1454** |
+| **Grand Total** | **1458** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

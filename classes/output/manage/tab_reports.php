@@ -144,7 +144,8 @@ class tab_reports implements renderable, templatable {
                 $filtertype,
                 $filtertext,
                 $showall,
-                $auditbaseurl,
+                // The page links keep the order, or the next page would come from another order.
+                new moodle_url($auditbaseurl, ['audit_sort' => $auditsort, 'audit_dir' => $auditdir]),
                 $output
             );
 

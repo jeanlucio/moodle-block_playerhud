@@ -321,7 +321,9 @@ class tab_quests implements renderable {
             $perpage
         );
 
-        $pagingbar = $OUTPUT->paging_bar($totalquests, $page, $perpage, $baseurl, 'page');
+        // The page links keep the order, or the next page would come from another order.
+        $pagingurl = new moodle_url($baseurl, ['sort' => $this->sort, 'dir' => $this->dir]);
+        $pagingbar = $OUTPUT->paging_bar($totalquests, $page, $perpage, $pagingurl, 'page');
 
         // Preload reward item names to avoid N+1 queries.
         $itemids = [];

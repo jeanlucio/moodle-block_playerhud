@@ -487,7 +487,14 @@ class tab_items implements renderable {
             'str_all_drops_btn' => get_string('all_drops_btn', 'block_playerhud'),
             'str_all_drops_more' => get_string('all_drops_more', 'block_playerhud'),
             'items' => $itemsdata,
-            'paging_bar' => $OUTPUT->paging_bar($totalitems, $page, $perpage, $baseurl, 'page'),
+            // The page links keep the order, or the next page would come from another order.
+            'paging_bar' => $OUTPUT->paging_bar(
+                $totalitems,
+                $page,
+                $perpage,
+                new moodle_url($baseurl, ['sort' => $this->sort, 'dir' => $this->dir]),
+                'page'
+            ),
 
             // Structured headers object.
             'headers' => $headers,
