@@ -614,7 +614,14 @@ class tab_items implements renderable {
             'url_back'        => $baseurl->out(false),
             'has_drops'       => !empty($dropsdata),
             'drops'           => $dropsdata,
-            'paging_bar'      => $OUTPUT->paging_bar($total, $page, $perpage, $baseurl, 'page'),
+            // The page links name the view, or the next page would open the item list instead of the drops.
+            'paging_bar'      => $OUTPUT->paging_bar(
+                $total,
+                $page,
+                $perpage,
+                new moodle_url($baseurl, ['action' => 'alldrops']),
+                'page'
+            ),
             'has_paging'      => ($total > $perpage),
             'str_title'       => get_string('all_drops_title', 'block_playerhud'),
             'str_desc'        => get_string('all_drops_desc', 'block_playerhud'),
