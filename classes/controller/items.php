@@ -63,6 +63,7 @@ class items {
      * @param int $instanceid The owning block instance ID.
      * @param int $qty Number of units to grant.
      * @return void
+     * @throws \moodle_exception When the item is disabled or could not be granted.
      */
     public static function grant_item(int $itemid, int $userid, int $instanceid, int $qty = 1): void {
         global $DB;
@@ -75,18 +76,23 @@ class items {
             throw new \moodle_exception('invaliduserid');
         }
 
-        // Kept as an explicit, loudly-failing MUST_EXIST lookup rather than letting
-        // external_items::grant() silently no-op on a foreign/nonexistent item — a teacher's
-        // deliberate "grant this item" action must never look like it succeeded when it did
-        // not.
-        $DB->get_record(
+        // A teacher's deliberate "grant this item" action must never look like it succeeded
+        // when it did not: external_items::grant() returns 0 without writing anything for a
+        // foreign, disabled or busy item, so each of those cases fails loudly here.
+        $item = $DB->get_record(
             'block_playerhud_items',
             ['id' => $itemid, 'blockinstanceid' => $instanceid],
-            '*',
+            'id, enabled',
             MUST_EXIST
         );
+        if (empty($item->enabled)) {
+            throw new \moodle_exception('error_grant_item_disabled', 'block_playerhud');
+        }
 
-        \block_playerhud\local\external_items::grant($instanceid, $itemid, $userid, max(1, $qty), 'teacher', false);
+        $logid = \block_playerhud\local\external_items::grant($instanceid, $itemid, $userid, max(1, $qty), 'teacher', false);
+        if ($logid <= 0) {
+            throw new \moodle_exception('error_grant_failed', 'block_playerhud');
+        }
     }
 
     /**

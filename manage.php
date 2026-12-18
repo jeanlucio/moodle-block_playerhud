@@ -628,9 +628,16 @@ if ($action === 'grant_item' && confirm_sesskey()) {
     $itemid = required_param('itemid', PARAM_INT);
     $qty = optional_param('qty', 1, PARAM_INT);
 
-    \block_playerhud\controller\items::grant_item($itemid, $ruserid, $instanceid, max(1, $qty));
-
     $url = new moodle_url($baseurl, ['tab' => 'reports', 'r_userid' => $ruserid]);
+    try {
+        \block_playerhud\controller\items::grant_item($itemid, $ruserid, $instanceid, max(1, $qty));
+    } catch (\moodle_exception $e) {
+        // A disabled or busy item: back to the student's audit, where the teacher can retry.
+        if (!in_array($e->errorcode, ['error_grant_item_disabled', 'error_grant_failed'], true)) {
+            throw $e;
+        }
+        redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+    }
     redirect($url, get_string('item_granted', 'block_playerhud'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 

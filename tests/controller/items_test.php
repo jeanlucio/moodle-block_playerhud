@@ -276,6 +276,58 @@ final class items_test extends advanced_testcase {
     }
 
     /**
+     * Granting a disabled item fails with its own message instead of reporting a grant that never
+     * happened.
+     */
+    public function test_grant_item_rejects_a_disabled_item(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid, 30);
+        $DB->set_field('block_playerhud_items', 'enabled', 0, ['id' => $itemid]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $this->lastcourseid);
+
+        try {
+            items::grant_item($itemid, (int) $user->id, $instanceid);
+            $this->fail('Expected a moodle_exception for a disabled item.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_grant_item_disabled', $e->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('block_playerhud_stack_log', ['userid' => $user->id]));
+    }
+
+    /**
+     * When the student's balance of the item is locked by another request, the grant fails
+     * instead of reporting success with nothing granted.
+     */
+    public function test_grant_item_fails_when_the_balance_is_busy(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid, 30);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $this->lastcourseid);
+
+        // The default pgsql advisory locks are re-entrant inside one session, so contention is
+        // only observable with a lock type whose holders conflict within a single process.
+        $CFG->lock_factory = '\core\lock\file_lock_factory';
+        $factory = \core\lock\lock_config::get_lock_factory('block_playerhud');
+        $held = $factory->get_lock(\block_playerhud\local\external_items::stack_lock_key($itemid, (int) $user->id), 1);
+        $this->assertNotFalse($held);
+
+        try {
+            items::grant_item($itemid, (int) $user->id, $instanceid);
+            $this->fail('Expected a moodle_exception when the item could not be granted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_grant_failed', $e->errorcode);
+        } finally {
+            $held->release();
+        }
+        $this->assertSame(0, $DB->count_records('block_playerhud_stack_log', ['userid' => $user->id]));
+    }
+
+    /**
      * Granting an item of another instance is rejected before any side effect.
      */
     public function test_grant_item_rejects_foreign_instance(): void {
