@@ -411,7 +411,10 @@ class tab_collection implements renderable, templatable {
                 $itemobj['tabindex'] = '0';
 
                 $actiontype = $item->action_type ?? '';
-                if ($actiontype === 'avatar_profile') {
+                if ($totalcount == 0 && $item->secret) {
+                    // The power filter would tell what a secret item does before the student finds it.
+                    $itemobj['filter_type'] = 'none';
+                } else if ($actiontype === 'avatar_profile') {
                     $itemobj['filter_type'] = 'avatar';
                 } else if ($actiontype === 'deadline_extension') {
                     $itemobj['filter_type'] = 'deadline';

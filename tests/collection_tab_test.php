@@ -288,6 +288,39 @@ final class collection_tab_test extends advanced_testcase {
     }
 
     /**
+     * Secret items as the collection filter sees them.
+     *
+     * @return array[]
+     */
+    public static function secret_filter_provider(): array {
+        return [
+            'an avatar not found yet' => ['avatar_profile', false, 'none'],
+            'a deadline item not found yet' => ['deadline_extension', false, 'none'],
+            'an avatar already found' => ['avatar_profile', true, 'avatar'],
+        ];
+    }
+
+    /**
+     * The power filter does not tell what a secret item does until the student finds it.
+     *
+     * @dataProvider secret_filter_provider
+     * @param string $actiontype Power of the item.
+     * @param bool $owned Whether the student has it.
+     * @param string $expected Filter type of the card.
+     */
+    public function test_filter_type_of_secret_item(string $actiontype, bool $owned, string $expected): void {
+        $item = $this->create_item('Hidden one', $actiontype, secret: true);
+        if ($owned) {
+            $this->grant_copy($item->id, 'map');
+        }
+
+        $found = $this->find_item($this->export_for_user($this->user->id), $item->id);
+
+        $this->assertNotNull($found);
+        $this->assertSame($expected, $found['filter_type']);
+    }
+
+    /**
      * A secret avatar item does not receive power_hint_avatar even when unowned.
      */
     public function test_power_hint_avatar_hidden_for_secret_item(): void {
