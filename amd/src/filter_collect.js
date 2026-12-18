@@ -66,6 +66,16 @@ const getModalElements = () => {
 };
 
 /**
+ * Whether the block sidebar is on the page.
+ *
+ * Its module (view.js) is then loaded too and handles every item trigger, +N badge and leave button of the page, the
+ * widget's included; this module leaves them alone so that each element has one handler.
+ *
+ * @return {Boolean}
+ */
+const sidebarOwnsTriggers = () => document.querySelector('.block_playerhud_sidebar') !== null;
+
+/**
  * Updates the stash (recent items) in the sidebar.
  *
  * @param {Object} itemData
@@ -564,6 +574,9 @@ export const init = () => {
     }
 
     $('body').off('click.phcollect').on('click.phcollect', '.js-disable-hud', function(e) {
+        if (sidebarOwnsTriggers()) {
+            return;
+        }
         e.preventDefault();
         const url = $(this).attr('href');
         const msg = $(this).attr('data-confirm-msg');
@@ -592,7 +605,7 @@ export const init = () => {
         e.preventDefault();
 
         // When the block sidebar is present, view.js is loaded and handles .ph-item-trigger.
-        if ($(this).hasClass('ph-item-trigger') && document.querySelector('.block_playerhud_sidebar')) {
+        if ($(this).hasClass('ph-item-trigger') && sidebarOwnsTriggers()) {
             return;
         }
 
@@ -774,10 +787,16 @@ export const init = () => {
 
     // Overflow popover: clicking the +N stash badge shows hidden item thumbnails.
     $('body').off('click.phstashmore').on('click.phstashmore', '.ph-stash-more[data-overflow]', function(e) {
+        if (sidebarOwnsTriggers()) {
+            return;
+        }
         e.stopPropagation();
         toggleOverflowCard(this);
     });
     $('body').off('keydown.phstashmore').on('keydown.phstashmore', '.ph-stash-more[data-overflow]', function(e) {
+        if (sidebarOwnsTriggers()) {
+            return;
+        }
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             toggleOverflowCard(this);

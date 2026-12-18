@@ -89,8 +89,8 @@ define([
                 titleEl.insertAdjacentElement('afterend', btnRow);
             }());
 
-            // 1. Disable HUD Confirmation.
-            $('.js-disable-hud').on('click', function(e) {
+            // 1. Disable HUD Confirmation, for the sidebar's button and the filter widget's one.
+            $(document).off('click.phdisable').on('click.phdisable', '.js-disable-hud', function(e) {
                 e.preventDefault();
                 const url = $(this).attr('href');
                 const msg = $(this).attr('data-confirm-msg');
@@ -305,7 +305,7 @@ define([
             $(document).off('keydown.phstashmore').on('keydown.phstashmore', '.ph-stash-more', function(e) {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    $(this).trigger('click');
+                    OverflowCard.toggle(this);
                 }
             });
 

@@ -123,3 +123,22 @@ Feature: PlayerHUD modal behaviour
     And I click on the first ".ph-stash-more" element
     And I click on ".page-header-headings h1" "css_element"
     Then the "#ph-overflow-card" element is not visible
+
+  Scenario: With the block and a drop on one page, Enter on the +N badge opens the card of the extra items
+    Given "student1" has collected 7 different PlayerHUD items in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And a label with shortcode "[PLAYERHUD_DROP code=GEM01]" exists in the course
+    And I am on "Course 1" course homepage
+    And I set the focus on ".block_playerhud_sidebar .ph-stash-more" "css_element"
+    And I press the enter key
+    Then the "#ph-overflow-card" element is visible
+
+  Scenario: With the block and a drop on one page, leaving the game asks for confirmation once
+    Given "student1" has collected drop "GEM01" in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And a label with shortcode "[PLAYERHUD_DROP code=GEM01]" exists in the course
+    And I am on "Course 1" course homepage
+    And I click on ".block_playerhud_sidebar .js-disable-hud" "css_element"
+    Then exactly one PlayerHUD confirmation dialog is open

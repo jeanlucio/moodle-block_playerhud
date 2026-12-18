@@ -1154,6 +1154,18 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Asserts that exactly one dialog is open, so two handlers of one button did not each open their own.
+     *
+     * @Then exactly one PlayerHUD confirmation dialog is open
+     */
+    public function exactly_one_confirmation_dialog_is_open(): void {
+        $count = (int) $this->getSession()->evaluateScript("return document.querySelectorAll('.modal.show').length;");
+        if ($count !== 1) {
+            throw new \Exception("Expected exactly one open dialog but found {$count}.");
+        }
+    }
+
+    /**
      * Stores the current page URL for later comparison.
      *
      * @When I remember the current page URL
