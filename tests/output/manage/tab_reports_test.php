@@ -473,15 +473,16 @@ final class tab_reports_test extends advanced_testcase {
             'enabled' => 1, 'tradable' => 1, 'secret' => 0,
             'timecreated' => time(), 'timemodified' => time(),
         ]);
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
         // 3 legacy rows.
         for ($i = 0; $i < 3; $i++) {
             $DB->insert_record('block_playerhud_inventory', (object) [
-                'userid' => 2, 'itemid' => $itemid, 'dropid' => 0, 'source' => 'map',
+                'userid' => $student->id, 'itemid' => $itemid, 'dropid' => 0, 'source' => 'map',
                 'timecreated' => time(), 'xpawarded' => 0,
             ]);
         }
         // 40 more via the new engine, in one grant.
-        \block_playerhud\local\external_items::grant($this->instanceid, $itemid, 2, 40, 'teacher', true);
+        \block_playerhud\local\external_items::grant($this->instanceid, $itemid, $student->id, 40, 'teacher', true);
 
         $tab = new tab_reports($this->instanceid, $this->course->id);
         $data = $tab->export_for_template($this->mock_output());
@@ -566,6 +567,94 @@ final class tab_reports_test extends advanced_testcase {
 
         $chartedstudents = array_sum(array_column($data['charts']['levels'], 'total'));
         $this->assertSame(2, $chartedstudents);
+    }
+
+    /**
+     * Creates an enabled item of the instance.
+     *
+     * @param string $name Item name.
+     * @return int The item ID.
+     */
+    private function create_item(string $name): int {
+        global $DB;
+
+        return $DB->insert_record('block_playerhud_items', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => $name, 'xp' => 0,
+            'enabled' => 1, 'tradable' => 1, 'secret' => 0,
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * Creates an enabled quest of the instance.
+     *
+     * @param string $name Quest name.
+     * @return int The quest ID.
+     */
+    private function create_quest(string $name): int {
+        global $DB;
+
+        return $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => $name, 'description' => '',
+            'type' => 1, 'requirement' => '1', 'req_itemid' => 0, 'reward_xp' => 10, 'reward_itemid' => 0,
+            'required_class_id' => '0', 'image_todo' => '📋', 'image_done' => '🏅', 'enabled' => 1,
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * The "most collected item" card and the quest chart count the same people as the other cards: what a teacher
+     * collects or completes while testing the game, and what a site admin, a suspended student or someone no longer
+     * enrolled did, is left out, in both storage generations of the items.
+     */
+    public function test_most_collected_and_quest_chart_count_only_active_students(): void {
+        global $DB;
+
+        $gen = $this->getDataGenerator();
+        $students = [$gen->create_and_enrol($this->course, 'student'), $gen->create_and_enrol($this->course, 'student')];
+        $teacher = $gen->create_and_enrol($this->course, 'editingteacher');
+        $suspended = $gen->create_user();
+        $gen->enrol_user($suspended->id, $this->course->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $outsiders = [$teacher->id, $suspended->id, $gen->create_user()->id, get_admin()->id];
+
+        $potion = $this->create_item('Poção');
+        $key = $this->create_item('Chave dourada');
+        foreach ($students as $student) {
+            \block_playerhud\local\external_items::grant($this->instanceid, $potion, $student->id, 1, 'teacher', true);
+        }
+        foreach ($outsiders as $userid) {
+            \block_playerhud\local\external_items::grant($this->instanceid, $key, $userid, 5, 'teacher', true);
+            $DB->insert_record('block_playerhud_inventory', (object) [
+                'userid' => $userid, 'itemid' => $key, 'dropid' => 0, 'source' => 'map',
+                'timecreated' => time(), 'xpawarded' => 0,
+            ]);
+        }
+
+        $done = $this->create_quest('Missão feita');
+        $secret = $this->create_quest('Missão secreta');
+        $DB->insert_record('block_playerhud_quest_log', (object) [
+            'questid' => $done, 'userid' => $students[0]->id, 'timecreated' => time(), 'xpawarded' => 10,
+        ]);
+        foreach ($outsiders as $userid) {
+            foreach ([$done, $secret] as $questid) {
+                $DB->insert_record('block_playerhud_quest_log', (object) [
+                    'questid' => $questid, 'userid' => $userid, 'timecreated' => time(), 'xpawarded' => 10,
+                ]);
+            }
+        }
+
+        $data = (new tab_reports($this->instanceid, $this->course->id))->export_for_template($this->mock_output());
+
+        $mostcollected = $this->find_kpi($data, 'report_most_collected');
+        $this->assertSame('Poção', $mostcollected['value']);
+        $this->assertSame(get_string('report_collected_times', 'block_playerhud', 2), $mostcollected['subtitle']);
+
+        $stats = $data['quest_stats'];
+        $this->assertSame(2, $stats['total']);
+        $this->assertSame(1, $stats['engaged']);
+        $this->assertSame(1, $stats['total_claims']);
+        $claims = array_combine(array_column($stats['quests'], 'label'), array_column($stats['quests'], 'total'));
+        $this->assertSame(['Missão feita' => 1, 'Missão secreta' => 0], $claims);
     }
 
     /**

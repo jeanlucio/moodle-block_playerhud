@@ -434,22 +434,25 @@ class tab_reports implements renderable, templatable {
         // still held or since consumed/revoked) — the legacy side already reflects that by not
         // filtering source; the new-storage side sums only positive-delta (grant) ledger rows
         // for the same reason, since current block_playerhud_stack.qty would net out spending
-        // and undercount how many times the item was actually collected.
+        // and undercount how many times the item was actually collected. Both count only the
+        // students the other cards describe.
+        [$invsql, $invparams] = \block_playerhud\game::report_population_condition($this->courseid, 'inv');
         $legacycounts = $DB->get_records_sql(
             "SELECT i.id, i.name, COUNT(inv.id) as qtd
                FROM {block_playerhud_inventory} inv
                JOIN {block_playerhud_items} i ON inv.itemid = i.id
-              WHERE i.blockinstanceid = ?
+              WHERE i.blockinstanceid = :iid AND $invsql
            GROUP BY i.id, i.name",
-            [$this->instanceid]
+            ['iid' => $this->instanceid] + $invparams
         );
+        [$logsql, $logparams] = \block_playerhud\game::report_population_condition($this->courseid, 'sl');
         $newcounts = $DB->get_records_sql(
             "SELECT i.id, i.name, SUM(sl.delta) as qtd
                FROM {block_playerhud_stack_log} sl
                JOIN {block_playerhud_items} i ON sl.itemid = i.id
-              WHERE i.blockinstanceid = ? AND sl.delta > 0
+              WHERE i.blockinstanceid = :iid AND sl.delta > 0 AND $logsql
            GROUP BY i.id, i.name",
-            [$this->instanceid]
+            ['iid' => $this->instanceid] + $logparams
         );
 
         $itemtotals = [];
@@ -535,14 +538,17 @@ class tab_reports implements renderable, templatable {
     private function get_quest_stats_data(): array {
         global $DB;
 
+        // Only the completions of the students the other cards describe; the condition sits in the join so a quest
+        // none of them completed is still listed.
+        [$popsql, $popparams] = \block_playerhud\game::report_population_condition($this->courseid, 'ql');
         $sql = "SELECT q.id, q.name, COUNT(ql.id) AS claims
                   FROM {block_playerhud_quests} q
-             LEFT JOIN {block_playerhud_quest_log} ql ON ql.questid = q.id
+             LEFT JOIN {block_playerhud_quest_log} ql ON ql.questid = q.id AND $popsql
                  WHERE q.blockinstanceid = :pid AND q.enabled = 1
               GROUP BY q.id, q.name
               ORDER BY claims DESC, q.name ASC";
 
-        $rows = $DB->get_records_sql($sql, ['pid' => $this->instanceid]);
+        $rows = $DB->get_records_sql($sql, ['pid' => $this->instanceid] + $popparams);
 
         $strnodata = get_string('report_no_logs', 'block_playerhud');
 

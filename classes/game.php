@@ -326,15 +326,15 @@ class game {
     }
 
     /**
-     * Builds the condition that restricts player rows to the students the teacher's reports talk about.
+     * Builds the condition that restricts rows of a player to the students the teacher's reports talk about.
      *
-     * The students table, the leader and total-XP cards, the level chart and the export must describe the same
-     * people: players the core counts as actively enrolled in the course (status, method and the start and end dates,
-     * the rule is_enrolled(..., true) applies) who do not hold block/playerhud:manage and are not site administrators
-     * (they bypass the capability system, so get_users_by_capability() does not list them).
+     * The students table, the cards (total XP, leader, most collected item), the level and quest charts and the export
+     * must describe the same people: players the core counts as actively enrolled in the course (status, method and the
+     * start and end dates, the rule is_enrolled(..., true) applies) who do not hold block/playerhud:manage and are not
+     * site administrators (they bypass the capability system, so get_users_by_capability() does not list them).
      *
      * @param int $courseid Course ID.
-     * @param string $alias Alias of the block_playerhud_user table in the query.
+     * @param string $alias Alias, in the query, of the table whose userid column is checked.
      * @return array [string $sql, array $params] Condition to append with AND.
      */
     public static function report_population_condition(int $courseid, string $alias): array {
