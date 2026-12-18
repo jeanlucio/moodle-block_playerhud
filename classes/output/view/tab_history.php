@@ -24,10 +24,11 @@
 
 namespace block_playerhud\output\view;
 
+use block_playerhud\local\audit_log;
+use block_playerhud\utils;
+use moodle_url;
 use renderable;
 use templatable;
-use moodle_url;
-use block_playerhud\utils;
 
 /**
  * Class tab_history
@@ -296,21 +297,18 @@ class tab_history implements renderable, templatable {
             $counter = $limitfrom + 1;
 
             foreach ($logs as $log) {
-                $srckey = 'report_src_' . $log->details;
-                $detailtext = get_string_manager()->string_exists($srckey, 'block_playerhud') ?
-                    get_string($srckey, 'block_playerhud') : $log->details;
+                $detailtext = audit_log::detail_label((string) $log->details);
                 $hastradecost = false;
                 $tradecosttext = '';
 
                 $badgeclass = 'bg-secondary text-white';
-                $badgetext  = get_string('report_type_other', 'block_playerhud');
+                $badgetext  = audit_log::type_label((string) $log->event_type);
                 $isimageicon = false;
                 $iconurl = '';
                 $iconemoji = $log->icon;
 
                 if ($log->event_type === 'item') {
                     $badgeclass = 'bg-primary text-white';
-                    $badgetext  = get_string('report_type_item', 'block_playerhud');
                     if (isset($allmedia[$log->itemid])) {
                         $media = $allmedia[$log->itemid];
                         $isimageicon = $media['is_image'];
@@ -319,7 +317,6 @@ class tab_history implements renderable, templatable {
                     }
                 } else if ($log->event_type === 'item_revoked') {
                     $badgeclass = 'bg-danger text-white';
-                    $badgetext  = get_string('report_type_revoked', 'block_playerhud');
                     if (isset($allmedia[$log->itemid])) {
                         $media = $allmedia[$log->itemid];
                         $isimageicon = $media['is_image'];
@@ -329,7 +326,6 @@ class tab_history implements renderable, templatable {
                     $log->inventory_id = 0;
                 } else if ($log->event_type === 'item_consumed') {
                     $badgeclass = 'bg-warning text-dark';
-                    $badgetext  = get_string('report_type_consumed', 'block_playerhud');
                     if (isset($allmedia[$log->itemid])) {
                         $media = $allmedia[$log->itemid];
                         $isimageicon = $media['is_image'];
@@ -339,18 +335,13 @@ class tab_history implements renderable, templatable {
                     $log->inventory_id = 0;
                 } else if ($log->event_type === 'trade') {
                     $badgeclass = 'bg-success text-white';
-                    $badgetext  = get_string('report_type_trade', 'block_playerhud');
-                    $detailtext = get_string('report_status_transaction', 'block_playerhud');
-
                     if (isset($tradecosts[$log->trade_id])) {
                         $hastradecost = true;
                         $tradecosttext = implode(', ', $tradecosts[$log->trade_id]);
                     }
                 } else if ($log->event_type === 'quest') {
                     $badgeclass = 'bg-warning text-dark';
-                    $badgetext  = get_string('report_type_quest', 'block_playerhud');
                     $iconemoji  = !empty($log->icon) ? $log->icon : '🏅';
-                    $detailtext = get_string('quest_status_completed', 'block_playerhud');
                 }
 
                 $qty = (int) $log->qty;

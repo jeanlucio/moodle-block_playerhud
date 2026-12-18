@@ -37,6 +37,42 @@ use moodle_url;
  * @package block_playerhud
  */
 class audit_log {
+    /** @var array Language string of the Type column for each event type. */
+    private const TYPE_STRINGS = [
+        'item' => 'report_type_item',
+        'item_revoked' => 'report_type_revoked',
+        'item_consumed' => 'report_type_consumed',
+        'trade' => 'report_type_trade',
+        'quest' => 'report_type_quest',
+    ];
+
+    /**
+     * The text the Type column shows for an event type.
+     *
+     * @param string $eventtype The event_type column of a log row.
+     * @return string Translated label.
+     */
+    public static function type_label(string $eventtype): string {
+        return get_string(self::TYPE_STRINGS[$eventtype] ?? 'report_type_other', 'block_playerhud');
+    }
+
+    /**
+     * The text the Details column shows for a stored details key.
+     *
+     * @param string $details The details column of a log row: an item's source tag, or the fixed key of a trade or quest.
+     * @return string Translated label, or the key itself when it has no string.
+     */
+    public static function detail_label(string $details): string {
+        if ($details === 'trade_completed') {
+            return get_string('report_status_transaction', 'block_playerhud');
+        }
+        if ($details === 'quest_claim') {
+            return get_string('quest_status_completed', 'block_playerhud');
+        }
+        $key = 'report_src_' . $details;
+        return get_string_manager()->string_exists($key, 'block_playerhud') ? get_string($key, 'block_playerhud') : $details;
+    }
+
     /**
      * Get the paginated, filtered and sorted audit log for a single student.
      *
@@ -55,14 +91,14 @@ class audit_log {
      *        $OUTPUT->header().
      * @return array {logs: \stdClass[], paging_bar: string, total: int, limitfrom: int}.
      *
-     * The returned 'details' column doubles as a report_src_<details> lang string key (resolved
-     * by the two view/renderer classes). block_playerhud_stack_log's own 'source' column is
-     * reused both as a grant's origin tag ('map', 'playerwords'...) and, via external_items::
-     * consume(), as a spend's origin tag — the same literal tag either way. A 'consumed_' prefix
-     * is added here whenever the row is a spend (delta < 0) from anything other than the generic
-     * 'consumed'/'revoked' sources, so a caller-specific tag like 'playerwords' resolves to a
-     * distinct report_src_consumed_playerwords string instead of colliding with the grant-side
-     * report_src_playerwords string.
+     * The returned 'details' and 'event_type' columns are keys: detail_label() and type_label()
+     * give the text the pages show, and the text filter and the sort on those columns use it.
+     * block_playerhud_stack_log's own 'source' column is reused both as a grant's origin tag ('map',
+     * 'playerwords'...) and, via external_items::consume(), as a spend's origin tag — the same
+     * literal tag either way. A 'consumed_' prefix is added here whenever the row is a spend
+     * (delta < 0) from anything other than the generic 'consumed'/'revoked' sources, so a caller-specific tag
+     * like 'playerwords' resolves to a distinct report_src_consumed_playerwords string instead of
+     * colliding with the grant-side report_src_playerwords string.
      */
     public static function get_logs(
         int $instanceid,
@@ -147,24 +183,54 @@ class audit_log {
             'p4' => $instanceid,
         ];
 
+        $allowedsorts = ['timecreated', 'event_type', 'object_name', 'xp_gained', 'details'];
+        if (!in_array($sort, $allowedsorts)) {
+            $sort = 'timecreated';
+        }
+        $dir = (strtoupper($dir) === 'ASC') ? 'ASC' : 'DESC';
+
+        // The Type and Details columns store keys and show translated labels: the text filter and the sort work on
+        // the labels, the ones the student or teacher reads.
+        $detaillabels = [];
+        if (!empty($filtertext) || $sort === 'details') {
+            foreach ($DB->get_fieldset_sql("SELECT DISTINCT details FROM ($innersql) combined_log", $params) as $details) {
+                $detaillabels[(string) $details] = self::detail_label((string) $details);
+            }
+        }
+        $typelabels = array_map(fn(string $key): string => get_string($key, 'block_playerhud'), self::TYPE_STRINGS);
+
         $where = "1=1";
         if (!empty($filtertype)) {
             $where .= " AND event_type = :ftype";
             $params['ftype'] = $filtertype;
         }
         if (!empty($filtertext)) {
-            $likeobj = $DB->sql_like('object_name', ':ftext1', false, false);
-            $likedet = $DB->sql_like('details', ':ftext2', false, false);
-            $where .= " AND ({$likeobj} OR {$likedet})";
-            $params['ftext1'] = '%' . $DB->sql_like_escape($filtertext) . '%';
-            $params['ftext2'] = '%' . $DB->sql_like_escape($filtertext) . '%';
+            $needle = \core_text::strtolower($filtertext);
+            $contains = fn(string $label): bool => \core_text::strpos(\core_text::strtolower($label), $needle) !== false;
+            $conditions = [$DB->sql_like('object_name', ':ftext', false, false)];
+            $params['ftext'] = '%' . $DB->sql_like_escape($filtertext) . '%';
+            $details = array_keys(array_filter($detaillabels, $contains));
+            if ($details) {
+                [$insql, $inparams] = $DB->get_in_or_equal($details, SQL_PARAMS_NAMED, 'fdet');
+                $conditions[] = "details $insql";
+                $params += $inparams;
+            }
+            $types = array_keys(array_filter($typelabels, $contains));
+            if ($types) {
+                [$insql, $inparams] = $DB->get_in_or_equal($types, SQL_PARAMS_NAMED, 'ftyp');
+                $conditions[] = "event_type $insql";
+                $params += $inparams;
+            }
+            $where .= ' AND (' . implode(' OR ', $conditions) . ')';
         }
 
-        $allowedsorts = ['timecreated', 'event_type', 'object_name', 'xp_gained', 'details'];
-        if (!in_array($sort, $allowedsorts)) {
-            $sort = 'timecreated';
+        $orderby = $sort;
+        $orderparams = [];
+        if ($sort === 'details') {
+            [$orderby, $orderparams] = \block_playerhud\utils::sql_order_by_label('details', $detaillabels, 'odet');
+        } else if ($sort === 'event_type') {
+            [$orderby, $orderparams] = \block_playerhud\utils::sql_order_by_label('event_type', $typelabels, 'otyp');
         }
-        $dir = (strtoupper($dir) === 'ASC') ? 'ASC' : 'DESC';
 
         $sqlcount = "SELECT COUNT(1) FROM ($innersql) combined_log WHERE $where";
         $totalrecords = $DB->count_records_sql($sqlcount, $params);
@@ -180,8 +246,8 @@ class audit_log {
         }
 
         // The unique id of each row breaks ties: a page must not repeat or skip rows with the same value.
-        $sql = "SELECT * FROM ($innersql) combined_log WHERE $where ORDER BY {$sort} {$dir}, uniqueid {$dir}";
-        $logs = $DB->get_records_sql($sql, $params, $limitfrom, $limitnum);
+        $sql = "SELECT * FROM ($innersql) combined_log WHERE $where ORDER BY {$orderby} {$dir}, uniqueid {$dir}";
+        $logs = $DB->get_records_sql($sql, $params + $orderparams, $limitfrom, $limitnum);
 
         $pagingbar = $output->paging_bar($totalrecords, $page, $perpage, $baseurl);
 

@@ -532,6 +532,35 @@ class utils {
     }
 
     /**
+     * Builds an ORDER BY expression that sorts a column of stored keys by the labels the page shows for them.
+     *
+     * A column holding an internal key (a quest type number, a source tag) sorts by the key, which is not the order of
+     * the translated labels a user reads. This ranks the keys by their labels, in the user's language, and sorts by the
+     * rank.
+     *
+     * @param string $column Column holding the key.
+     * @param array $labels Label shown for each key, keyed by the key.
+     * @param string $prefix Prefix of the named parameters.
+     * @return array [string $sql, array $params] Expression for ORDER BY; a key with no label sorts last.
+     */
+    public static function sql_order_by_label(string $column, array $labels, string $prefix): array {
+        if (empty($labels)) {
+            return [$column, []];
+        }
+        \core_collator::asort($labels);
+        $sql = "CASE {$column}";
+        $params = [];
+        $rank = 0;
+        foreach (array_keys($labels) as $key) {
+            $rank++;
+            $sql .= " WHEN :{$prefix}{$rank} THEN {$rank}";
+            $params[$prefix . $rank] = $key;
+        }
+        $rank++;
+        return [$sql . " ELSE {$rank} END", $params];
+    }
+
+    /**
      * The trade code filter_playerhud derived from the id before codes were stored.
      *
      * Kept as the code of every trade that had one this way, so shortcodes already written in course

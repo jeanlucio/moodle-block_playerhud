@@ -99,9 +99,12 @@ final class audit_log_test extends advanced_testcase {
     /**
      * Run get_logs() for the test user with sensible defaults.
      *
+     * @param string $sort Sort column.
+     * @param string $dir Sort direction.
+     * @param string $filtertext Text filter.
      * @return array The return value of audit_log::get_logs().
      */
-    protected function get_logs(): array {
+    protected function get_logs(string $sort = 'timecreated', string $dir = 'DESC', string $filtertext = ''): array {
         $output = $this->createMock(\core\output\core_renderer::class);
         $baseurl = new moodle_url('/blocks/playerhud/manage.php', ['id' => 1, 'instanceid' => $this->instanceid]);
 
@@ -109,10 +112,10 @@ final class audit_log_test extends advanced_testcase {
             $this->instanceid,
             $this->user->id,
             0,
-            'timecreated',
-            'DESC',
+            $sort,
+            $dir,
             '',
-            '',
+            $filtertext,
             0,
             $baseurl,
             $output
@@ -404,5 +407,107 @@ final class audit_log_test extends advanced_testcase {
         foreach ($logs as $log) {
             $this->assertEquals(0, $log->qty);
         }
+    }
+
+    /**
+     * Records one trade and one quest claim for the test user.
+     *
+     * @return void
+     */
+    protected function trade_and_claim(): void {
+        global $DB;
+
+        $tradeid = $DB->insert_record('block_playerhud_trades', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Barter', 'groupid' => 0,
+            'centralized' => 1, 'onetime' => 0, 'timecreated' => time(), 'timemodified' => time(),
+        ]);
+        $DB->insert_record('block_playerhud_trade_log', (object) [
+            'tradeid' => $tradeid, 'userid' => $this->user->id, 'timecreated' => time(),
+        ]);
+        $questid = $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Bonus', 'description' => '',
+            'type' => 1, 'requirement' => '1', 'req_itemid' => 0, 'reward_xp' => 0,
+            'reward_itemid' => 0, 'required_class_id' => '0', 'image_todo' => '', 'image_done' => '',
+            'enabled' => 1, 'timecreated' => time(), 'timemodified' => time(),
+        ]);
+        $DB->insert_record('block_playerhud_quest_log', (object) [
+            'questid' => $questid, 'userid' => $this->user->id, 'timecreated' => time(), 'xpawarded' => 0,
+        ]);
+    }
+
+    /**
+     * The text filter finds a row by the Details and Type texts the page shows, and no longer by the
+     * internal key stored behind them.
+     */
+    public function test_text_filter_matches_the_labels_shown(): void {
+        $itemid = $this->create_item(0);
+        $this->grant_copy($itemid, 'map', 0);
+        $this->trade_and_claim();
+
+        $types = fn(string $text): array => array_map(
+            static fn($log): string => $log->event_type,
+            array_values($this->get_logs('timecreated', 'DESC', $text)['logs'])
+        );
+
+        $this->assertSame(['item'], $types('found on'));
+        $this->assertSame(['quest'], $types('Completed'));
+        $this->assertSame(['trade'], $types('Transaction'));
+        $this->assertSame(['trade'], $types('Trade'));
+        $this->assertSame(['item'], $types('Relic'));
+        $this->assertSame([], $types('quest_claim'));
+        $this->assertSame([], $types('trade_completed'));
+        $this->assertSame(1, $this->get_logs('timecreated', 'DESC', 'Completed')['total']);
+    }
+
+    /**
+     * Sorting by Details follows the texts shown in the column, not the alphabetical order of the
+     * stored source keys.
+     */
+    public function test_sort_by_details_follows_the_labels_shown(): void {
+        $itemid = $this->create_item(0);
+        foreach (['map', 'teacher', 'shop'] as $source) {
+            $this->grant_copy($itemid, $source, 0);
+        }
+
+        $details = fn(string $dir): array => array_map(
+            static fn($log): string => $log->details,
+            array_values($this->get_logs('details', $dir)['logs'])
+        );
+
+        // Bought in shop, Found on map, Granted by Game Master.
+        $this->assertSame(['shop', 'map', 'teacher'], $details('ASC'));
+        $this->assertSame(['teacher', 'map', 'shop'], $details('DESC'));
+    }
+
+    /**
+     * Sorting by Type follows the texts shown in the column, not the alphabetical order of the
+     * stored event types.
+     */
+    public function test_sort_by_type_follows_the_labels_shown(): void {
+        $itemid = $this->create_item(0);
+        external_items::grant($this->instanceid, $itemid, $this->user->id, 2, 'teacher', true);
+        external_items::consume($this->instanceid, $itemid, $this->user->id, 1);
+        $this->trade_and_claim();
+
+        $types = array_map(
+            static fn($log): string => $log->event_type,
+            array_values($this->get_logs('event_type', 'ASC')['logs'])
+        );
+
+        // Consumed, Item, Quest, Trade.
+        $this->assertSame(['item_consumed', 'item', 'quest', 'trade'], $types);
+    }
+
+    /**
+     * The labels of the Details column: a source tag with a string, a tag without one, and the fixed
+     * keys of trades and quest claims.
+     */
+    public function test_detail_and_type_labels(): void {
+        $this->assertSame('Found on map', audit_log::detail_label('map'));
+        $this->assertSame('custom_tag', audit_log::detail_label('custom_tag'));
+        $this->assertSame('Transaction Executed', audit_log::detail_label('trade_completed'));
+        $this->assertSame('Completed', audit_log::detail_label('quest_claim'));
+        $this->assertSame('Consumed', audit_log::type_label('item_consumed'));
+        $this->assertSame('Other', audit_log::type_label('unknown'));
     }
 }

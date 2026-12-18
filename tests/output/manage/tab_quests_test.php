@@ -137,6 +137,39 @@ final class tab_quests_test extends advanced_testcase {
     }
 
     /**
+     * Sorting by type follows the type names the teacher reads, not the numbers stored for them.
+     */
+    public function test_display_sorts_by_the_name_of_the_type(): void {
+        global $DB;
+
+        $base = [
+            'blockinstanceid' => $this->instanceid, 'description' => '', 'requirement' => '1', 'reward_xp' => 5,
+            'reward_itemid' => 0, 'req_itemid' => 0, 'reward_itemqty' => 1, 'required_class_id' => '0',
+            'image_todo' => '', 'image_done' => '', 'enabled' => 1, 'timecreated' => time(), 'timemodified' => time(),
+        ];
+        $quests = [
+            'Quest of a level' => quest::TYPE_LEVEL,
+            'Quest of the XP' => quest::TYPE_XP_TOTAL,
+            'Quest of the shop' => quest::TYPE_TRADES,
+        ];
+        foreach ($quests as $name => $type) {
+            $DB->insert_record('block_playerhud_quests', (object) ($base + ['name' => $name, 'type' => $type]));
+        }
+
+        $html = (new tab_quests($this->instanceid, $this->course->id, 'type', 'ASC'))->display();
+
+        // Accumulate Total XP, Merchant (Shop Trades), Reach Level.
+        $positions = array_map(
+            static fn(string $name): int => (int) strpos($html, $name),
+            ['Quest of the XP', 'Quest of the shop', 'Quest of a level']
+        );
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertGreaterThan(0, $positions[0]);
+        $this->assertSame($sorted, $positions, 'Sorted by the name of the type.');
+    }
+
+    /**
      * The claims column counts each quest's own completions, ignores another instance's quest log,
      * and sorting by it orders the quests by that count.
      */

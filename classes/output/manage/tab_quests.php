@@ -301,6 +301,26 @@ class tab_quests implements renderable {
         $countsql = "SELECT COUNT(1) FROM {block_playerhud_quests} WHERE blockinstanceid = :instanceid";
         $totalquests = $DB->count_records_sql($countsql, ['instanceid' => $this->instanceid]);
 
+        $typelabels = [
+            quest::TYPE_LEVEL          => get_string('quest_type_level', 'block_playerhud'),
+            quest::TYPE_XP_TOTAL       => get_string('quest_type_xp_total', 'block_playerhud'),
+            quest::TYPE_UNIQUE_ITEMS   => get_string('quest_type_unique_items', 'block_playerhud'),
+            quest::TYPE_TOTAL_ITEMS    => get_string('quest_type_total_items', 'block_playerhud'),
+            quest::TYPE_TRADES         => get_string('quest_type_trades', 'block_playerhud'),
+            quest::TYPE_SPECIFIC_ITEM  => get_string('quest_type_specific_item', 'block_playerhud'),
+            quest::TYPE_SPECIFIC_TRADE => get_string('quest_type_specific_trade', 'block_playerhud'),
+            quest::TYPE_ACTIVITY       => get_string('quest_type_activity', 'block_playerhud'),
+            quest::TYPE_CHAPTER        => get_string('quest_type_chapter', 'block_playerhud'),
+        ];
+
+        // The type column stores a number: sorting by it follows the order the types were added, not the labels the
+        // teacher reads.
+        $orderby = $this->sort;
+        $orderparams = [];
+        if ($this->sort === 'type') {
+            [$orderby, $orderparams] = utils::sql_order_by_label('q.type', $typelabels, 'otype');
+        }
+
         // Load quests for this block instance with claims count. The quest log has no instance
         // column, so the aggregate joins the quests table to count only this instance's claims;
         // the outer join condition is not pushed into a grouped derived table by the database.
@@ -312,11 +332,11 @@ class tab_quests implements renderable {
                          WHERE lq.blockinstanceid = :loginstanceid
                       GROUP BY l.questid) ql ON ql.questid = q.id
                  WHERE q.blockinstanceid = :instanceid
-              ORDER BY {$this->sort} {$this->dir}, q.id {$this->dir}";
+              ORDER BY {$orderby} {$this->dir}, q.id {$this->dir}";
 
         $quests = $DB->get_records_sql(
             $sql,
-            ['instanceid' => $this->instanceid, 'loginstanceid' => $this->instanceid],
+            ['instanceid' => $this->instanceid, 'loginstanceid' => $this->instanceid] + $orderparams,
             $page * $perpage,
             $perpage
         );
@@ -370,18 +390,6 @@ class tab_quests implements renderable {
                 $chapternames[$row->id] = utils::plain_string($row->title);
             }
         }
-
-        $typelabels = [
-            quest::TYPE_LEVEL          => get_string('quest_type_level', 'block_playerhud'),
-            quest::TYPE_XP_TOTAL       => get_string('quest_type_xp_total', 'block_playerhud'),
-            quest::TYPE_UNIQUE_ITEMS   => get_string('quest_type_unique_items', 'block_playerhud'),
-            quest::TYPE_TOTAL_ITEMS    => get_string('quest_type_total_items', 'block_playerhud'),
-            quest::TYPE_TRADES         => get_string('quest_type_trades', 'block_playerhud'),
-            quest::TYPE_SPECIFIC_ITEM  => get_string('quest_type_specific_item', 'block_playerhud'),
-            quest::TYPE_SPECIFIC_TRADE => get_string('quest_type_specific_trade', 'block_playerhud'),
-            quest::TYPE_ACTIVITY       => get_string('quest_type_activity', 'block_playerhud'),
-            quest::TYPE_CHAPTER        => get_string('quest_type_chapter', 'block_playerhud'),
-        ];
 
         // Standardized neutral badges to avoid cognitive overload.
         $typebadges = [
