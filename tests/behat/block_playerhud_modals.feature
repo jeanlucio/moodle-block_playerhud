@@ -92,3 +92,34 @@ Feature: PlayerHUD modal behaviour
     Then the PlayerHUD item details modal is visible
     And I should not see "[[" in the PlayerHUD modal
     And I should not see "]]" in the PlayerHUD modal
+
+  # -----------------------------------------------------------------
+  # Card of the extra items (+N)
+  # -----------------------------------------------------------------
+
+  Scenario: The +N badge opens and closes the card of the extra items without adding page listeners
+    Given "student1" has collected 7 different PlayerHUD items in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And I start counting the document listeners of the PlayerHUD item cards
+    And I click on the first ".ph-stash-more" element
+    And I click on the first ".ph-stash-more" element
+    And I click on the first ".ph-stash-more" element
+    Then the "#ph-overflow-card" element is visible
+    And the PlayerHUD item cards added no document listeners
+
+  Scenario: The card of the extra items closes with Escape
+    Given "student1" has collected 7 different PlayerHUD items in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And I click on the first ".ph-stash-more" element
+    And I press the escape key
+    Then the "#ph-overflow-card" element is not visible
+
+  Scenario: The card of the extra items closes with a click outside it
+    Given "student1" has collected 7 different PlayerHUD items in course "C1"
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And I click on the first ".ph-stash-more" element
+    And I click on ".page-header-headings h1" "css_element"
+    Then the "#ph-overflow-card" element is not visible

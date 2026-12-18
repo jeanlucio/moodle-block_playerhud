@@ -814,6 +814,21 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Gives a user several different collected items, enough for the stash to show a +N badge.
+     *
+     * @param string $username Moodle username to receive the items.
+     * @param int $count Number of different items.
+     * @param string $shortname Course shortname.
+     * @Given :username has collected :count different PlayerHUD items in course :shortname
+     */
+    public function user_has_collected_different_items(string $username, int $count, string $shortname): void {
+        for ($i = 1; $i <= $count; $i++) {
+            $this->create_playerhud_item_with_drop("Stash item {$i}", "STASH{$i}", $shortname, '');
+            $this->user_has_collected_drop($username, "STASH{$i}", $shortname);
+        }
+    }
+
+    /**
      * Creates an avatar-power item and adds one unit of it to a user's inventory, so it
      * appears as equippable on the Collection tab.
      *
@@ -969,6 +984,39 @@ class behat_block_playerhud extends behat_base {
     public function i_click_on_first_css_element(string $selector): void {
         $node = $this->find('css', $selector);
         $node->click();
+    }
+
+    /**
+     * Starts counting the click and keydown listeners added to the document from now on.
+     *
+     * The card of the +N badge used to add a pair of them each time it opened, and its own badge closed it
+     * without removing them.
+     *
+     * @When I start counting the document listeners of the PlayerHUD item cards
+     */
+    public function start_counting_document_listeners(): void {
+        $this->getSession()->executeScript(<<<'JS'
+            window.phAddedListeners = 0;
+            const original = document.addEventListener;
+            document.addEventListener = function(type, listener, options) {
+                if (type === 'click' || type === 'keydown') {
+                    window.phAddedListeners++;
+                }
+                return original.call(this, type, listener, options);
+            };
+            JS);
+    }
+
+    /**
+     * Asserts that no click or keydown listener was added to the document since the count started.
+     *
+     * @Then the PlayerHUD item cards added no document listeners
+     */
+    public function no_document_listeners_added(): void {
+        $added = (int) $this->getSession()->evaluateScript('return window.phAddedListeners;');
+        if ($added !== 0) {
+            throw new \Exception("The PlayerHUD item cards added {$added} document listeners.");
+        }
     }
 
     /**
