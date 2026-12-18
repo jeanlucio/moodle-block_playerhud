@@ -35,8 +35,8 @@ $itemid  = optional_param('itemid', 0, PARAM_INT);
 $questid = optional_param('questid', 0, PARAM_INT);
 $tradeid = optional_param('tradeid', 0, PARAM_INT);
 
-// Sorting Parameters.
-$sort = optional_param('sort', '', PARAM_ALPHA);
+// Sorting Parameters. A column name may hold an underscore (reward_xp); each tab checks it against its own list.
+$sort = optional_param('sort', '', PARAM_ALPHAEXT);
 $dir  = optional_param('dir', '', PARAM_ALPHA);
 
 // Security checks.

@@ -39,6 +39,16 @@ Feature: PlayerHUD management screens beyond the item library
     And I click on "Story" "link" in the "#ph-manage-tabs" "css_element"
     Then I should see "Story" in the "#ph-manage-tabs .active" "css_element"
 
+  # The sort column reaches manage.php as a URL parameter; only a real request proves that a column
+  # whose name holds an underscore (reward_xp) survives the cleaning of that parameter.
+  Scenario: Teacher sorts the quests by their reward
+    Given a PlayerHUD quest "Alpha quest" rewarding 50 XP exists in course "C1"
+    And a PlayerHUD quest "Beta quest" rewarding 10 XP exists in course "C1"
+    When I click on "Game Master Panel" "link" in the "PlayerHUD" "block"
+    And I click on "Quests" "link" in the "#ph-manage-tabs" "css_element"
+    And I click on "Rewards" "link" in the "region-main" "region"
+    Then "Beta quest" "table_row" should appear before "Alpha quest" "table_row"
+
   # -----------------------------------------------------------------
   # Drops — the full navigation chain and a real form round trip.
   # The unit tests drive the controller directly; only this proves the

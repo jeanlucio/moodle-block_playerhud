@@ -423,6 +423,18 @@ class behat_block_playerhud extends behat_base {
      * @Given a PlayerHUD quest :questname exists in course :shortname
      */
     public function playerhud_quest_exists(string $questname, string $shortname): void {
+        $this->playerhud_quest_with_reward_exists($questname, 5, $shortname);
+    }
+
+    /**
+     * Creates a PlayerHUD quest (a "reach level 2" quest) with the given XP reward in the given course.
+     *
+     * @param string $questname Display name for the quest.
+     * @param int $xp XP the quest rewards.
+     * @param string $shortname Course shortname.
+     * @Given a PlayerHUD quest :questname rewarding :xp XP exists in course :shortname
+     */
+    public function playerhud_quest_with_reward_exists(string $questname, int $xp, string $shortname): void {
         global $DB;
 
         $instance = $this->get_playerhud_instance($shortname);
@@ -434,7 +446,7 @@ class behat_block_playerhud extends behat_base {
             'type'            => \block_playerhud\quest::TYPE_LEVEL,
             'requirement'     => '2',
             'req_itemid'      => 0,
-            'reward_xp'       => 5,
+            'reward_xp'       => $xp,
             'reward_itemid'   => 0,
             'reward_itemqty'  => 1,
             'required_class_id' => '0',
