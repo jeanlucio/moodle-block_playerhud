@@ -50,8 +50,8 @@ class utils {
      */
     public const ACTIVITY_MISSING = -1;
 
-    /** @var int First filter_playerhud version that puts the code of a drop or trade in its links. */
-    public const FILTER_SENDS_CODES = 2026121800;
+    /** @var int First filter_playerhud version that puts the code of a drop and the signature of a trade in its links. */
+    public const FILTER_SENDS_CODES = 2026121801;
 
     /** @var string Inline formatting tags kept by the rich-text sanitizers, in strip_tags() format. */
     private const RICH_TEXT_TAGS = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
@@ -465,14 +465,14 @@ class utils {
     }
 
     /**
-     * Whether a drop or a trade reached through a shortcode must come with its code.
+     * Whether a drop or a trade reached through a shortcode must come with its code (drop) or link signature (trade).
      *
-     * The code is what only the content holding the shortcode shows; asking for it keeps a student from collecting a drop
+     * Both are what only the content holding the shortcode shows; asking for them keeps a student from collecting a drop
      * or making a trade by its id alone, from content they cannot see or before it is placed anywhere. An older
-     * filter_playerhud sends no code, so while the site runs one its links keep working as before; the site version of
+     * filter_playerhud sends neither, so while the site runs one its links keep working as before; the site version of
      * the filter is not something a student can change.
      *
-     * @return bool True when a request without the right code is refused.
+     * @return bool True when a request without the right code or signature is refused.
      */
     public static function shortcode_code_required(): bool {
         $version = get_config('filter_playerhud', 'version');
@@ -493,6 +493,42 @@ class utils {
             return !self::shortcode_code_required();
         }
         return $stored !== null && $stored !== '' && hash_equals(strtoupper($stored), strtoupper($code));
+    }
+
+    /**
+     * Signs the link that makes a trade left out of the shop.
+     *
+     * The code of a trade only says which trade a shortcode shows: older trades keep the one derived from their id and
+     * creation time, so from the link of one trade a student could work out the code of a neighbouring one. The link
+     * carries this signature instead, made with a secret of the site that no page shows, so it cannot be worked out for
+     * another trade. The secret is created the first time a link is signed.
+     *
+     * @param int $tradeid Trade ID.
+     * @return string 16-character uppercase signature.
+     */
+    public static function trade_link_token(int $tradeid): string {
+        $secret = (string) get_config('block_playerhud', 'tradelinksecret');
+        if ($secret === '') {
+            $secret = random_string(32);
+            set_config('tradelinksecret', $secret, 'block_playerhud');
+        }
+        return strtoupper(substr(hash_hmac('sha256', 'trade:' . $tradeid, $secret), 0, 16));
+    }
+
+    /**
+     * Refuses a trade link whose signature does not match.
+     *
+     * An empty signature passes only while shortcode_code_required() allows it. A signature sent is always checked.
+     *
+     * @param int $tradeid Trade ID.
+     * @param string $token Signature the request carries.
+     * @return bool Whether the request may go on.
+     */
+    public static function trade_link_matches(int $tradeid, string $token): bool {
+        if ($token === '') {
+            return !self::shortcode_code_required();
+        }
+        return hash_equals(self::trade_link_token($tradeid), strtoupper($token));
     }
 
     /**

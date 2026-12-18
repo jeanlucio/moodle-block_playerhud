@@ -717,22 +717,29 @@ final class trade_test extends advanced_testcase {
      */
     public static function trade_code_provider(): array {
         return [
-            'shortcode trade with its code' => [0, 'right', null, true],
-            'shortcode trade without code' => [0, '', null, false],
-            'shortcode trade with another code' => [0, 'ZZZZZZ', null, false],
-            'shortcode trade without code, older filter' => [0, '', 2026120700, true],
-            'shortcode trade with another code, older filter' => [0, 'ZZZZZZ', 2026120700, false],
-            'shop trade without code' => [1, '', null, true],
+            'shortcode trade with its link signature' => [0, 'signature', null, true],
+            'shortcode trade without signature' => [0, '', null, false],
+            'shortcode trade with a made-up signature' => [0, 'ZZZZZZ', null, false],
+            'shortcode trade with its shortcode code, derived from its id' => [0, 'stored', null, false],
+            'shortcode trade with the signature of another trade' => [0, 'other', null, false],
+            'shortcode trade without signature, older filter' => [0, '', 2026120700, true],
+            'shortcode trade with a made-up signature, older filter' => [0, 'ZZZZZZ', 2026120700, false],
+            'shop trade without signature' => [1, '', null, true],
         ];
     }
 
     /**
-     * A trade left out of the shop is made only with the code of its shortcode, except while the site runs an older
-     * filter_playerhud, which sends none. A trade in the shop needs no code.
+     * A trade left out of the shop is made only with the signature of its link, except while the site runs an older
+     * filter_playerhud, which sends none. A trade in the shop needs none.
+     *
+     * The code of the shortcode is not the signature: an older trade keeps the code derived from its id and creation
+     * time, which a student can work back from a link, so neither that code nor the signature of a neighbouring trade
+     * makes the trade.
      *
      * @dataProvider trade_code_provider
      * @param int $centralized Whether the trade is in the shop.
-     * @param string $code Code the request sends; "right" stands for the trade's own code.
+     * @param string $code What the request sends: "signature" for the trade's own, "stored" for its shortcode code,
+     *                     "other" for the signature of another trade.
      * @param int|null $filterversion Installed filter_playerhud version, null for none.
      * @param bool $allowed Whether the trade goes through.
      */
@@ -757,19 +764,19 @@ final class trade_test extends advanced_testcase {
             'groupid' => 0,
             'centralized' => $centralized,
             'onetime' => 0,
-            'code' => 'K7Q2ZB',
-            'timecreated' => time(),
+            'timecreated' => 1765000123,
         ]);
+        $storedcode = \block_playerhud\utils::assign_trade_code((int) $tradeid);
+        $this->assertSame(\block_playerhud\utils::legacy_trade_code((int) $tradeid, 1765000123), $storedcode);
         $DB->insert_record('block_playerhud_trade_rewards', (object) ['tradeid' => $tradeid, 'itemid' => $potion->id, 'qty' => 1]);
+        $sent = [
+            'signature' => \block_playerhud\utils::trade_link_token((int) $tradeid),
+            'stored' => $storedcode,
+            'other' => \block_playerhud\utils::trade_link_token((int) $tradeid + 1),
+        ][$code] ?? $code;
 
         try {
-            trade_manager::execute_trade(
-                $tradeid,
-                $user->id,
-                $this->instanceid,
-                $this->course->id,
-                $code === 'right' ? 'K7Q2ZB' : $code
-            );
+            trade_manager::execute_trade($tradeid, $user->id, $this->instanceid, $this->course->id, $sent);
             $this->assertTrue($allowed, 'The trade went through.');
         } catch (\moodle_exception $e) {
             $this->assertFalse($allowed, 'The trade was refused: ' . $e->errorcode);
@@ -777,5 +784,24 @@ final class trade_test extends advanced_testcase {
         }
 
         $this->assertSame($allowed, \block_playerhud\game::has_item((int) $user->id, (int) $potion->id));
+    }
+
+    /**
+     * The signature of a trade link comes from a secret of the site, created once: it stays the same between requests,
+     * differs from trade to trade and changes when the secret does, so it cannot be worked out from the trade alone.
+     */
+    public function test_trade_link_signature_comes_from_a_secret_of_the_site(): void {
+        unset_config('tradelinksecret', 'block_playerhud');
+
+        $first = \block_playerhud\utils::trade_link_token(42);
+        $secret = get_config('block_playerhud', 'tradelinksecret');
+        $this->assertSame(32, strlen($secret));
+        $this->assertMatchesRegularExpression('/^[0-9A-F]{16}$/', $first);
+        $this->assertSame($first, \block_playerhud\utils::trade_link_token(42));
+        $this->assertSame($secret, get_config('block_playerhud', 'tradelinksecret'));
+        $this->assertNotSame($first, \block_playerhud\utils::trade_link_token(43));
+
+        set_config('tradelinksecret', random_string(32), 'block_playerhud');
+        $this->assertNotSame($first, \block_playerhud\utils::trade_link_token(42));
     }
 }

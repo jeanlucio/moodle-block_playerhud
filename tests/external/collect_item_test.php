@@ -209,8 +209,8 @@ final class collect_item_test extends external_base_testcase {
             'its code in lower case' => ['lower', null, true],
             'no code' => ['', null, false],
             'another code' => ['ZZZZZZ', null, false],
-            'its code, filter that sends codes' => ['right', 2026121800, true],
-            'no code, filter that sends codes' => ['', 2026121800, false],
+            'its code, filter that sends codes' => ['right', \block_playerhud\utils::FILTER_SENDS_CODES, true],
+            'no code, filter that sends codes' => ['', \block_playerhud\utils::FILTER_SENDS_CODES, false],
             'no code, older filter' => ['', 2026120700, true],
             'another code, older filter' => ['ZZZZZZ', 2026120700, false],
         ];
