@@ -130,7 +130,7 @@ Feature: PlayerHUD modal behaviour
     And I am on "Course 1" course homepage
     And a label with shortcode "[PLAYERHUD_DROP code=GEM01]" exists in the course
     And I am on "Course 1" course homepage
-    And I set the focus on ".block_playerhud_sidebar .ph-stash-more" "css_element"
+    And I set the focus on the ".block_playerhud_sidebar .ph-stash-more" "css_element"
     And I press the enter key
     Then the "#ph-overflow-card" element is visible
 
