@@ -223,7 +223,7 @@ const updateHud = (data, itemData) => {
             return cls.match(/ph-lvl-tier-/) && cls.indexOf('rounded-pill') === -1 && cls.indexOf('ph-badge-ghost') === -1;
         });
         if (levelBadge.length) {
-            const labelText = appStrings.level || 'Level';
+            const labelText = appStrings.level;
             let lvlString = `${data.level}`;
             if (data.max_levels > 0) {
                 lvlString += `/${data.max_levels}`;
@@ -357,14 +357,14 @@ const updateCardUi = (trigger, hasTimer, isLimit, resp, originalHtml) => {
         trigger.replaceWith(tBtn);
         tBtn.focus();
     } else if (isLimit) {
-        const collectedText = appStrings.collected || 'Collected';
+        const collectedText = appStrings.collected;
         trigger.removeClass('btn-primary ph-action-collect')
             .addClass('btn-light text-success disabled border-success')
             .css('cursor', 'default').removeAttr('href')
             .html(`<i class="fa fa-check" aria-hidden="true"></i> ${collectedText}`);
         trigger.closest('.playerhud-item-card').find('.ph-item-details-trigger').focus();
     } else {
-        const collectedText = appStrings.collected || 'Collected';
+        const collectedText = appStrings.collected;
         trigger.removeClass('btn-primary disabled').addClass('btn-success')
             .html(`<i class="fa fa-check" aria-hidden="true"></i> ${collectedText}`).css('width', '');
 
@@ -729,7 +729,7 @@ export const init = () => {
         }
 
         if (!descHtml || descHtml.trim() === '') {
-            const fallbackText = appStrings.noDescription || '- no description -';
+            const fallbackText = appStrings.noDescription;
             modalEls.desc.empty().append(
                 $('<i>', {
                     'class': 'text-muted',
@@ -772,18 +772,18 @@ export const init = () => {
             // 3. Cooldown Badge (Single, Timer, or Immediate) — unrelated to the item-quantity
             // engine, unchanged from before it existed.
             if (maxUsage === 1) {
-                const textStr = appStrings.singleCollection || 'Single collection';
+                const textStr = appStrings.singleCollection;
                 const iconHtml = '<i class="fa fa-lock me-1" aria-hidden="true"></i>';
                 modalEls.dropCooldown.html(`${iconHtml}${textStr}`).show();
                 showStats = true;
             } else if (data.respawntimeStr && data.respawntimeStr.trim() !== '') {
-                const textStr = appStrings.cooldownBadge || 'Cooldown';
+                const textStr = appStrings.cooldownBadge;
                 const iconHtml = '<i class="fa fa-clock-o me-1" aria-hidden="true"></i>';
                 modalEls.dropCooldown.empty()
                     .append($(iconHtml), document.createTextNode(`${textStr}: ${data.respawntimeStr}`)).show();
                 showStats = true;
             } else if (maxUsage > 1 || maxUsage === 0) {
-                const textStr = appStrings.immediate || 'Immediate';
+                const textStr = appStrings.immediate;
                 const iconHtml = '<i class="fa fa-bolt text-warning me-1" aria-hidden="true"></i>';
                 modalEls.dropCooldown.html(`${iconHtml}${textStr}`).show();
                 showStats = true;

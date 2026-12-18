@@ -59,7 +59,7 @@ define(['core/ajax', 'core/notification', 'jquery', 'block_playerhud/ws_error'],
         btn.className = 'btn btn-secondary';
         btn.setAttribute('data-bs-dismiss', 'modal');
         btn.setAttribute('data-dismiss', 'modal');
-        btn.textContent = strings.close || 'Close';
+        btn.textContent = strings.close;
         return btn;
     }
 
