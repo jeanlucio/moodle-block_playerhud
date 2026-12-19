@@ -333,19 +333,18 @@ class game {
      * start and end dates, the rule is_enrolled(..., true) applies) who do not hold block/playerhud:manage and are not
      * site administrators (they bypass the capability system, so get_users_by_capability() does not list them).
      *
-     * @param int $courseid Course ID.
+     * @param int $instanceid Block instance ID; the course is the block's own.
      * @param string $alias Alias, in the query, of the table whose userid column is checked.
      * @return array [string $sql, array $params] Condition to append with AND.
      */
-    public static function report_population_condition(int $courseid, string $alias): array {
+    public static function report_population_condition(int $instanceid, string $alias): array {
         global $DB;
 
-        $coursecontext = \context_course::instance($courseid);
+        $coursecontext = utils::get_block_context($instanceid)->get_course_context();
         [$esql, $params] = get_enrolled_sql($coursecontext, '', 0, true);
         $sql = "{$alias}.userid IN ($esql)";
 
-        $managers = get_users_by_capability($coursecontext, 'block/playerhud:manage', 'u.id');
-        $excludedids = array_unique(array_merge(array_keys($managers), array_keys(get_admins())));
+        $excludedids = self::manager_ids($instanceid);
         if (!empty($excludedids)) {
             [$insql, $inparams] = $DB->get_in_or_equal($excludedids, SQL_PARAMS_NAMED, 'popexm', false);
             $sql .= " AND {$alias}.userid $insql";
@@ -353,6 +352,27 @@ class game {
         }
 
         return [$sql, $params];
+    }
+
+    /**
+     * Lists the users the game treats as staff of a block instance, who stay out of the rankings and the reports.
+     *
+     * Holders of block/playerhud:manage are looked up in the block context, where the pages check it: a role given the
+     * capability only on the block (a permission override, or a role assigned on the block) counts as much as one given
+     * it in the course. Site administrators bypass the capability system, so get_users_by_capability() does not list
+     * them; they are added on their own.
+     *
+     * @param int $instanceid Block instance ID.
+     * @return int[] User IDs.
+     */
+    public static function manager_ids(int $instanceid): array {
+        $managers = get_users_by_capability(
+            utils::get_block_context($instanceid),
+            'block/playerhud:manage',
+            'u.id'
+        );
+        $ids = array_merge(array_keys($managers), array_keys(get_admins()));
+        return array_values(array_unique(array_map('intval', $ids)));
     }
 
     /**
@@ -764,31 +784,8 @@ class game {
             $usertime = time(); // Fallback.
         }
 
-        // Filtering Teachers.
-        // We must fetch the context to identify managers.
-        $bi = $DB->get_record('block_instances', ['id' => $blockinstanceid], 'parentcontextid', MUST_EXIST);
-        $context = \context::instance_by_id($bi->parentcontextid);
-
-        // Get IDs of users with capability 'block/playerhud:manage' (Teachers).
-        // $doanything = true ensures site admins are included, matching has_capability() behaviour.
-        $managers = get_users_by_capability(
-            $context,
-            'block/playerhud:manage',
-            'u.id',
-            '',
-            '',
-            '',
-            '',
-            '',
-            true,
-            false,
-            false
-        );
-
-        $managerids = array_keys($managers);
-        // Get_users_by_capability does not enumerate site admins (they bypass the capability
-        // system via $CFG->siteadmins). Merge them explicitly so they are excluded from the count.
-        $managerids = array_unique(array_merge($managerids, array_keys(get_admins())));
+        // Teachers and site administrators are not ranked.
+        $managerids = self::manager_ids($blockinstanceid);
 
         // Build exclusion clause.
         $excludeclause = "";
@@ -980,11 +977,7 @@ class game {
 
         $individualranking = [];
 
-        $managers = get_users_by_capability($coursecontext, 'block/playerhud:manage', 'u.id');
-        $managerids = array_fill_keys(array_keys($managers), true);
-        foreach (array_keys(get_admins()) as $adminid) {
-            $managerids[$adminid] = true;
-        }
+        $managerids = array_fill_keys(self::manager_ids($blockinstanceid), true);
 
         // Control variables for tie (Shared Rank).
         $rankcounter = 1;

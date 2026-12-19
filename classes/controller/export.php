@@ -78,7 +78,7 @@ class export {
 
         // 2. The students the Reports tab lists: actively enrolled, without managers/teachers and site administrators.
         $coursecontext = \context_course::instance($courseid);
-        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($courseid, 'pu');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($instanceid, 'pu');
 
         // The export mirrors whatever the site allows a manager to see for a student's
         // identity, same as the Reports tab's own user selector.

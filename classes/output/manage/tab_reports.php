@@ -411,7 +411,7 @@ class tab_reports implements renderable, templatable {
     private function get_kpi_data(): array {
         global $DB;
 
-        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'p');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'p');
 
         $totalxp = $DB->get_field_sql(
             "SELECT SUM(p.currentxp) FROM {block_playerhud_user} p WHERE p.blockinstanceid = :iid AND $populationsql",
@@ -437,7 +437,7 @@ class tab_reports implements renderable, templatable {
         // for the same reason, since current block_playerhud_stack.qty would net out spending
         // and undercount how many times the item was actually collected. Both count only the
         // students the other cards describe.
-        [$invsql, $invparams] = \block_playerhud\game::report_population_condition($this->courseid, 'inv');
+        [$invsql, $invparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'inv');
         $legacycounts = $DB->get_records_sql(
             "SELECT i.id, i.name, COUNT(inv.id) as qtd
                FROM {block_playerhud_inventory} inv
@@ -446,7 +446,7 @@ class tab_reports implements renderable, templatable {
            GROUP BY i.id, i.name",
             ['iid' => $this->instanceid] + $invparams
         );
-        [$logsql, $logparams] = \block_playerhud\game::report_population_condition($this->courseid, 'sl');
+        [$logsql, $logparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'sl');
         $newcounts = $DB->get_records_sql(
             "SELECT i.id, i.name, SUM(sl.delta) as qtd
                FROM {block_playerhud_stack_log} sl
@@ -512,7 +512,7 @@ class tab_reports implements renderable, templatable {
     private function get_charts_data(int $xpperlevel, int $maxlevel): array {
         global $DB;
 
-        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'p');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'p');
         $userxps = $DB->get_records_sql(
             "SELECT p.id, p.currentxp FROM {block_playerhud_user} p WHERE p.blockinstanceid = :iid AND $populationsql",
             ['iid' => $this->instanceid] + $populationparams
@@ -541,7 +541,7 @@ class tab_reports implements renderable, templatable {
 
         // Only the completions of the students the other cards describe; the condition sits in the join so a quest
         // none of them completed is still listed.
-        [$popsql, $popparams] = \block_playerhud\game::report_population_condition($this->courseid, 'ql');
+        [$popsql, $popparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'ql');
         $sql = "SELECT q.id, q.name, COUNT(ql.id) AS claims
                   FROM {block_playerhud_quests} q
              LEFT JOIN {block_playerhud_quest_log} ql ON ql.questid = q.id AND $popsql
@@ -677,7 +677,7 @@ class tab_reports implements renderable, templatable {
     ): array {
         global $DB;
 
-        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->courseid, 'pu');
+        [$populationsql, $populationparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'pu');
 
         $searchsql = '';
         $searchparams = [];
