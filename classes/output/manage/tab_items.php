@@ -592,15 +592,12 @@ class tab_items implements renderable {
 
         $total       = count($alldrops);
         $pageslice   = array_slice($alldrops, $page * $perpage, $perpage);
-        $coursecontext = \context_course::instance($this->courseid);
-        $fmtopts     = ['context' => $coursecontext, 'para' => false, 'newlines' => false];
-
         $dropsdata = [];
         foreach ($pageslice as $drop) {
             $dropsdata[] = [
                 'item_number'     => $itemnumbers[$drop->itemid],
                 'item_name'       => utils::plain_string($drop->item_name),
-                'drop_name'       => format_text(s($drop->drop_name), FORMAT_HTML, $fmtopts),
+                'drop_name'       => utils::plain_string($drop->drop_name),
                 'drop_name_plain' => utils::plain_string($drop->drop_name),
                 'code'            => s($drop->code),
                 'is_infinite'     => ($drop->maxusage == 0),

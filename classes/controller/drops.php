@@ -116,13 +116,11 @@ class drops {
         require_capability('block/playerhud:manage', $context);
 
         // Verify the block instance actually belongs to the supplied course, so an unrelated
-        // course id cannot be used to filter drop descriptions through the wrong course's
-        // format_text() context.
+        // course id cannot be used to build this page for the wrong course.
         $blockcoursectx = $context->get_course_context(false);
         if (!$blockcoursectx || (int) $blockcoursectx->instanceid !== $courseid) {
             throw new \moodle_exception('accessdenied', 'admin');
         }
-        $coursecontext = $blockcoursectx;
 
         $baseurl = new moodle_url('/blocks/playerhud/manage_drops.php', [
             'instanceid' => $instanceid,
@@ -184,7 +182,7 @@ class drops {
                 $dropsdata[] = [
                     'id' => $drop->id,
                     'counter' => $counter++,
-                    'name' => format_text($drop->name, FORMAT_HTML, ['context' => $coursecontext]),
+                    'name' => \block_playerhud\utils::plain_string($drop->name),
                     'name_plain' => \block_playerhud\utils::plain_string($drop->name),
                     'is_infinite' => ($drop->maxusage == 0),
                     'maxusage' => $drop->maxusage,

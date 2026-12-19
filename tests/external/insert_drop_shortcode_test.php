@@ -335,6 +335,25 @@ final class insert_drop_shortcode_test extends external_base_testcase {
     }
 
     /**
+     * The drop takes the activity name as Moodle stores it. Decoding it first turned entities the
+     * teacher typed into tags: the drops screen then read them as markup, and saving the drop again
+     * stripped them from the name.
+     */
+    public function test_insert_keeps_the_stored_activity_name_on_the_drop(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'name' => 'Tags &lt;div&gt; e &lt;p&gt;', 'content' => '',
+        ]);
+        $item = $this->create_item($this->instanceid, 'Gem');
+        [$dropid] = $this->create_drop($item->id);
+
+        insert_drop_shortcode::execute($this->instanceid, $this->course->id, $dropid, $page->cmid, 'content', 'top');
+
+        $this->assertSame('Tags &lt;div&gt; e &lt;p&gt;', $DB->get_field('block_playerhud_drops', 'name', ['id' => $dropid]));
+    }
+
+    /**
      * mode=text with a custom label builds a shortcode carrying both attributes, so the filter
      * renders the drop as a plain text link with that exact label instead of the default card.
      */

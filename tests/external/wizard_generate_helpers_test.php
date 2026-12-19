@@ -454,6 +454,23 @@ final class wizard_generate_helpers_test extends external_base_testcase {
     }
 
     /**
+     * A mission named after an activity keeps the activity name as Moodle stores it: decoding it
+     * here would turn the entities a teacher typed into tags, which the name's display strips.
+     */
+    public function test_resolve_mission_name_keeps_the_stored_activity_name(): void {
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'name' => 'Tags &lt;div&gt; e &lt;p&gt;',
+        ]);
+        $method = new \ReflectionMethod(wizard_generate::class, 'resolve_mission_name');
+
+        $name = $method->invoke(null, [
+            'type' => \block_playerhud\quest::TYPE_ACTIVITY, 'requirement' => (string) $page->cmid, 'name' => 'x',
+        ], (int) $this->course->id, 'fantasy');
+
+        $this->assertStringContainsString('Tags &lt;div&gt; e &lt;p&gt;', $name);
+    }
+
+    /**
      * The scene text sent to the model as the previous chapter's context is plain text: the
      * scene's tags and image links stay out of the prompt.
      */

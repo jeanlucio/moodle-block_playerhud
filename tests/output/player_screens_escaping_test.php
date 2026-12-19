@@ -196,6 +196,29 @@ final class player_screens_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The drops page of an item shows the drop name as text, as the list of all drops does: a name
+     * holding tags never reaches the page as markup.
+     */
+    public function test_drops_page_shows_the_drop_name_as_text(): void {
+        global $DB;
+
+        $_GET['instanceid'] = $this->blockid;
+        $_GET['id'] = $this->course->id;
+        $_GET['itemid'] = $this->create_item();
+        $now = time();
+        $DB->insert_record('block_playerhud_drops', (object) [
+            'blockinstanceid' => $this->blockid, 'itemid' => $_GET['itemid'], 'name' => 'Tags <b>bold</b> here',
+            'maxusage' => 1, 'value' => 0, 'respawntime' => 0, 'code' => 'DRP123', 'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+
+        $html = (new drops())->view_manage_page();
+
+        $this->assertStringNotContainsString('<b>bold</b>', $html);
+        $this->assertStringContainsString('Tags bold here', $html);
+    }
+
+    /**
      * The leaderboard hands group names to the template as plain text.
      *
      * @dataProvider striptags_provider
@@ -231,6 +254,28 @@ final class player_screens_escaping_test extends escaping_testcase {
 
         $this->assertNotEmpty(preg_grep('/' . preg_quote(self::CANARY, '/') . '/', $names));
         $this->assertEmpty(preg_grep('/&amp;|&quot;/', $names));
+    }
+
+    /**
+     * A quest suggested from an activity keeps the activity name as Moodle stores it, entities
+     * included, so they are not turned into tags that the quest name's display strips. The
+     * suggestion form shows them as the characters they stand for.
+     */
+    public function test_quest_suggestion_keeps_the_stored_activity_name(): void {
+        set_config('enablecompletion', 1);
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id, 'name' => 'Tags &lt;div&gt; e &lt;p&gt;', 'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+
+        $suggestions = quest::get_heuristic_suggestions($this->blockid, (int) $course->id, new \stdClass());
+        $names = array_column($suggestions, 'name');
+        $this->assertNotEmpty(preg_grep('/' . preg_quote('Tags &lt;div&gt; e &lt;p&gt;', '/') . '/', $names));
+
+        $url = new \moodle_url('/blocks/playerhud/manage.php');
+        $html = (new suggest_quests_form($url, ['suggestions' => $suggestions]))->render();
+        $this->assertStringContainsString('Tags &lt;div&gt; e &lt;p&gt;', $html);
+        $this->assertStringNotContainsString('&amp;lt;', $html);
     }
 
     /**

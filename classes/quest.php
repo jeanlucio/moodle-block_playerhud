@@ -959,7 +959,8 @@ class quest {
                     $suggestions[] = [
                         'type' => self::TYPE_ACTIVITY,
                         'requirement' => $cm->id,
-                        'name' => get_string('quest_sug_activity', 'block_playerhud', utils::plain_string($cm->name)),
+                        // Saved as the quest name: kept as Moodle stores the activity's name.
+                        'name' => get_string('quest_sug_activity', 'block_playerhud', $cm->name),
                         'reward_xp' => 50,
                         'image_todo' => '📋',
                         'image_done' => '🏅',

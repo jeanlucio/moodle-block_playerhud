@@ -1293,7 +1293,8 @@ class wizard_generate {
             if (!isset($modinfo->cms[$cmid])) {
                 return $suggestion['name'];
             }
-            $placeholder = \block_playerhud\utils::plain_string($modinfo->get_cm($cmid)->name);
+            // Stored as Moodle stores the activity's name: the quest name is made plain text where it is shown.
+            $placeholder = $modinfo->get_cm($cmid)->name;
         }
 
         $namestringkey = "wizard_mission_name_{$typekey}_{$tonekey}";
