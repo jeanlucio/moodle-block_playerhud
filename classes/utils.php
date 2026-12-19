@@ -367,6 +367,24 @@ class utils {
     }
 
     /**
+     * The context of a PlayerHUD block instance, refusing the id of any other block.
+     *
+     * Capabilities of the course reach the context of every block in it, so the id of an HTML or
+     * calendar block of the same course would pass every capability and course check, and the
+     * page or web service would then write game data under an id the plugin never cleans up.
+     *
+     * @param int $instanceid Block instance ID received by the entry point.
+     * @return \context_block
+     * @throws \dml_missing_record_exception When the id is not a PlayerHUD block instance.
+     */
+    public static function get_block_context(int $instanceid): \context_block {
+        global $DB;
+
+        $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], 'id', MUST_EXIST);
+        return \context_block::instance($instanceid);
+    }
+
+    /**
      * Tells whether the current user may edit one activity, checked in that activity's own context.
      *
      * Checking moodle/course:manageactivities in the course is not enough to rewrite an activity:

@@ -31,7 +31,7 @@ $tab        = optional_param('tab', '', PARAM_ALPHANUMEXT);
 $action     = optional_param('action', '', PARAM_ALPHANUMEXT);
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-$bi     = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+$bi     = $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], '*', MUST_EXIST);
 
 require_login($course);
 $context = context_block::instance($instanceid);

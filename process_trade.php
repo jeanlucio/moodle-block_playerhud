@@ -31,7 +31,7 @@ $tradeid = required_param('tradeid', PARAM_INT);
 $code = optional_param('code', '', PARAM_ALPHANUM);
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-$bi = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+$bi = $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], '*', MUST_EXIST);
 
 require_login($course);
 require_sesskey();

@@ -28,7 +28,7 @@ $courseid   = required_param('id', PARAM_INT);
 $instanceid = required_param('instanceid', PARAM_INT);
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-$bi = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+$bi = $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], '*', MUST_EXIST);
 
 require_login($course);
 

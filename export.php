@@ -31,7 +31,7 @@ $format     = optional_param('format', 'csv', PARAM_ALPHANUMEXT);
 
 // 2. Security Checks.
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-$bi     = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+$bi     = $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], '*', MUST_EXIST);
 
 require_login($course);
 $context = \context_block::instance($instanceid);

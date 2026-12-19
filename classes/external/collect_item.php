@@ -77,7 +77,7 @@ class collect_item extends external_api {
             'code' => $code,
         ]);
 
-        $context = \context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         \block_playerhud\utils::require_block_access($context, 'block/playerhud:interact');
         wizard::require_course_matches_instance($context, $params['courseid']);

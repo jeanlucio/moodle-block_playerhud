@@ -77,7 +77,7 @@ class create_class_pack extends external_api {
         ]);
         $instanceid = $params['instanceid'];
 
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);

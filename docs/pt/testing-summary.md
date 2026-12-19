@@ -96,6 +96,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `generate_class_oracle_test.php` | 4 |
 | `generate_story_test.php` | 4 |
 | `insert_drop_shortcode_test.php` | 34 |
+| `instance_type_test.php` | 4 |
 | `load_recap_test.php` | 3 |
 | `load_scene_test.php` | 5 |
 | `make_choice_test.php` | 3 |
@@ -108,7 +109,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `wizard_rollback_test.php` | 4 |
 | `wizard_run_step_test.php` | 70 |
 | `wizard_start_test.php` | 9 |
-| **Subtotal** | **253** |
+| **Subtotal** | **257** |
 
 ### Testes de Controlador (`tests/controller/`)
 
@@ -160,7 +161,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **188** |
 
-| **Total geral** | **1492** |
+| **Total geral** | **1496** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

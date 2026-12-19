@@ -100,6 +100,7 @@ One test class per web service function, each validating the external API contra
 | `generate_class_oracle_test.php` | 4 | No API key → `success=false`; an unclean-HTML `message` field is rejected; capability guard (`manage`); a mismatched `courseid` is rejected |
 | `generate_story_test.php` | 4 | No API key → `success=false`; an unclean-HTML `message` field is rejected; capability guard (`manage`); a mismatched `courseid` is rejected |
 | `insert_drop_shortcode_test.php` | 34 | Shortcode prepended to module content field; duplicate insert rejected; drop from another instance rejected; drop renamed to the activity it lands in; `mode=text` with a custom label; unknown mode falls back to card; capability guard; `execute_batch()` inserts shortcodes for several drops in one call (used by the wizard's distribution step), and one drop's failure never blocks processing of the rest; two drops landing on the same activity and field in one batch both survive (the preloaded field-value cache is updated in place after each write, not read once for the whole batch); the batch's read count stays flat as it grows instead of scaling with the number of items; an activity the user may not edit (role override on it) is refused; the insert announces course_module_updated and refreshes the calendar event of an assignment |
+| `instance_type_test.php` | 4 | The entry points refuse the id of another block of the course, which passes every capability and course check: `utils::get_block_context()` gives the context of a PlayerHUD block and refuses an HTML block; the student web services (collect, use, scene, ranking notice) and a teacher web service refuse it without writing a player row; no web service or controller builds the block context without the helper, and every page loads the instance filtered by the PlayerHUD block name |
 | `load_recap_test.php` | 3 | Recap HTML returned after scene visit; no history → exception; capability guard (`view`) |
 | `load_scene_test.php` | 5 | Start node and choices returned; invalid chapter → exception; capability guard (`view`); tag-like names come back as raw text in the response |
 | `make_choice_test.php` | 3 | Advances story to destination node; invalid choice → exception; capability guard (`view`) |
@@ -112,7 +113,7 @@ One test class per web service function, each validating the external API contra
 | `wizard_rollback_test.php` | 4 | Deletes the run's generated objects, reported count matches what was recorded; rejects a mismatched instance; capability guard |
 | `wizard_run_step_test.php` | 70 | One live-progress step at a time, per mechanic (PlayerCoin, Avatars, Missions, Trade, Knowledge Pill, Secret Item, Ranking, Deadline Extension, RPG, Item RPG, auto-distribute): item/quest/trade creation with manifest recording, idempotent retries, rollback per mechanic, distribute-flag gating, tone/journey-size flavouring, and the news-forum-only placement for PlayerCoin and Secret Item; unknown step type, capability guard, cross-instance `runid` rejection, failed step does not finish the run, final step reports the economy only when requested; a `courseid` that does not actually own the block instance is rejected; PlayerCoin and Secret Item keep a pending drop without a news forum; the AI-backed story outline and chapter steps fail gracefully without a key and create nothing; `generate_items()` reuses the run's manifest instead of calling the AI again; missions are capped by the journey size and stay mixed, their reward XP is an even share of the gap and activity completion is included; Pill without activities keeps six pending drops; the last step reports the drops still unplaced (none when all were placed) and a run with unplaced drops can be rolled back; the progress-item step feeds its drop into auto-distribute; auto-distribute targets a page's content rather than its intro and renames the drop to its activity; the character chapter the RPG step builds, with its scenes and choices, carries its creation time |
 | `wizard_start_test.php` | 9 | One plan step per selected module; the "slow step" flag reflects whether Next Chapter was selected; XP shares split matches selected modules; Pill's bonus XP present when selected alone; the story-arc module expands into an outline + one step per chapter, step count grows with journey size, manifest keeps the logical module name; capability guard; a `courseid` that does not actually own the block instance is rejected |
-| **Subtotal** | **253** | |
+| **Subtotal** | **257** | |
 
 ### Controller Tests (`tests/controller/`)
 
@@ -166,7 +167,7 @@ These cover the business logic extracted from `manage.php` into the controllers 
 | `view/tab_shop_test.php` | 5 | Shop tab: no trades renders the empty state instead of crashing; a student holding enough of the required item can afford the trade; a student with none of the required item cannot afford it; a one-time trade already completed is marked as such; the owned count shows on a trade still open |
 | **Subtotal** | **188** | |
 
-| **Grand Total** | **1492** | |
+| **Grand Total** | **1496** | |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

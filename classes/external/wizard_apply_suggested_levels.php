@@ -73,7 +73,7 @@ class wizard_apply_suggested_levels extends external_api {
         $instanceid = $params['instanceid'];
         $size = $params['size'];
 
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
 

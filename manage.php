@@ -41,7 +41,7 @@ $dir  = optional_param('dir', '', PARAM_ALPHA);
 
 // Security checks.
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-$bi = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+$bi = $DB->get_record('block_instances', ['id' => $instanceid, 'blockname' => 'playerhud'], '*', MUST_EXIST);
 
 require_login($course);
 

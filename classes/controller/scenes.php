@@ -17,7 +17,6 @@
 namespace block_playerhud\controller;
 
 use block_playerhud\local\wizard;
-use context_block;
 use moodle_url;
 
 /**
@@ -80,7 +79,7 @@ class scenes {
         }
         [$insql, $params] = $DB->get_in_or_equal($sceneids, SQL_PARAMS_NAMED, 'scenefile');
         get_file_storage()->delete_area_files_select(
-            context_block::instance($instanceid)->id,
+            \block_playerhud\utils::get_block_context($instanceid)->id,
             'block_playerhud',
             self::FILEAREA,
             $insql,
@@ -198,7 +197,6 @@ class scenes {
         $nodeid     = optional_param('nodeid', 0, PARAM_INT);
 
         $course  = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-        $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
         $chapter = $DB->get_record(
             'block_playerhud_chapters',
             ['id' => $chapterid, 'blockinstanceid' => $instanceid],
@@ -207,7 +205,7 @@ class scenes {
         );
 
         require_login($course);
-        $context = context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $courseid);
 
@@ -332,7 +330,6 @@ class scenes {
         $nodeid     = optional_param('nodeid', 0, PARAM_INT);
 
         $course  = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-        $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
         $DB->get_record(
             'block_playerhud_chapters',
             ['id' => $chapterid, 'blockinstanceid' => $instanceid],
@@ -341,7 +338,7 @@ class scenes {
         );
 
         require_login($course);
-        $context = context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $courseid);
 

@@ -29,7 +29,6 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
-use context_block;
 
 /**
  * External API to execute a game action proposed by the AI after teacher confirmation.
@@ -78,7 +77,7 @@ class execute_chat_action extends external_api {
             'actionparams' => $actionparams,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);

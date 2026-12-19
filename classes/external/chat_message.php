@@ -30,7 +30,6 @@ use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
 use core_external\external_multiple_structure;
-use context_block;
 
 /**
  * External API to send a chat message to the Game Master AI and return its reply.
@@ -81,7 +80,7 @@ class chat_message extends external_api {
             'history'    => $history,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);

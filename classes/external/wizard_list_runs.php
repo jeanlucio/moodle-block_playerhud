@@ -29,7 +29,6 @@ use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
 use core_external\external_multiple_structure;
-use context_block;
 
 /**
  * External API that lists the wizard's recent still-undoable runs.
@@ -67,7 +66,7 @@ class wizard_list_runs extends external_api {
             'courseid' => $courseid,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
 

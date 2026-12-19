@@ -71,7 +71,7 @@ class items {
         // The enrolment check is scoped to the block instance's own course, derived here
         // rather than trusted from a caller-supplied courseid, so a mismatched id from another
         // page request can never make this look up enrolment in the wrong course.
-        $coursecontext = \context_block::instance($instanceid)->get_course_context(false);
+        $coursecontext = \block_playerhud\utils::get_block_context($instanceid)->get_course_context(false);
         if (!$coursecontext || !is_enrolled($coursecontext, $userid, '', true)) {
             throw new \moodle_exception('invaliduserid');
         }

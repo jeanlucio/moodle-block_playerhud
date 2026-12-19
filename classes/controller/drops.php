@@ -112,7 +112,7 @@ class drops {
 
         // 2. Security.
         require_login($courseid);
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
 
         // Verify the block instance actually belongs to the supplied course, so an unrelated
@@ -332,7 +332,7 @@ class drops {
         $dropid     = optional_param('dropid', 0, PARAM_INT);
 
         require_login($courseid);
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
 
         $url = new moodle_url('/blocks/playerhud/edit_drop.php', [

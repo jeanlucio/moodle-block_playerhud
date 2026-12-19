@@ -49,7 +49,7 @@ class collect {
         // 2. Security.
         require_login($courseid);
         require_sesskey();
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         \block_playerhud\utils::require_block_access($context, 'block/playerhud:interact');
 
         // Verify the block instance actually belongs to the supplied course, so a mismatched

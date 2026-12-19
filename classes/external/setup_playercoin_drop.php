@@ -99,7 +99,7 @@ class setup_playercoin_drop extends external_api {
         $courseid   = $params['courseid'];
         $itemid     = $params['itemid'];
 
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
 

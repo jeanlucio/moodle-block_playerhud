@@ -28,7 +28,6 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
-use context_block;
 
 /**
  * External API to return the full story recap HTML for a completed chapter.
@@ -68,7 +67,7 @@ class load_recap extends external_api {
             'chapterid'  => $chapterid,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         \block_playerhud\utils::require_block_access($context, 'block/playerhud:view');
 

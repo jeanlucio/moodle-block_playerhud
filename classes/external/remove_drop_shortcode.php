@@ -29,7 +29,6 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
-use context_block;
 
 /**
  * External API to remove a drop shortcode from a course module field.
@@ -149,7 +148,7 @@ class remove_drop_shortcode extends external_api {
      * @return void
      */
     protected static function require_manage_and_course_match(int $instanceid, int $courseid): void {
-        $context = context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
 

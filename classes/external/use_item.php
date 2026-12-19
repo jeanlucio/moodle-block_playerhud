@@ -76,7 +76,7 @@ class use_item extends external_api {
         $itemid     = $params['itemid'];
         $targetcmid = $params['targetcmid'];
 
-        $context = \context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         self::validate_context($context);
         \block_playerhud\utils::require_block_access($context, 'block/playerhud:interact');
         \block_playerhud\utils::require_feature($instanceid, 'items');

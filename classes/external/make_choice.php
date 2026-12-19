@@ -28,7 +28,6 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
-use context_block;
 
 /**
  * External API to process a player's story choice and return the next scene.
@@ -71,7 +70,7 @@ class make_choice extends external_api {
             'preview'    => $preview,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         \block_playerhud\utils::require_block_access($context, 'block/playerhud:interact');
 

@@ -30,7 +30,6 @@ use core_external\external_function_parameters;
 use core_external\external_value;
 use core_external\external_single_structure;
 use core_external\external_multiple_structure;
-use context_block;
 
 /**
  * Runs exactly one step of a wizard run started by {@see wizard_start}, dispatching to
@@ -186,7 +185,7 @@ class wizard_run_step extends external_api {
             'distribute' => $distribute,
         ]);
 
-        $context = context_block::instance($params['instanceid']);
+        $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);

@@ -17,7 +17,6 @@
 namespace block_playerhud\controller;
 
 use block_playerhud\local\wizard;
-use context_block;
 use moodle_url;
 
 /**
@@ -41,10 +40,9 @@ class trades {
         $tradeid    = optional_param('tradeid', 0, PARAM_INT);
 
         $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-        $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
 
         require_login($course);
-        $context = context_block::instance($instanceid);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $courseid);
 
