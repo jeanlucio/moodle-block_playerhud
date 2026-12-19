@@ -5,6 +5,56 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.18.0] — 2026-12-19
+
+**Update filter_playerhud to v1.11.0 together with this version.** The filter is what sends the
+codes this version checks: until it is updated, collecting and trading work as before, without the
+new protection.
+
+### Changed
+- Collecting a drop needs the code of its shortcode, and a trade left out of the shop needs a
+  signed link, both of which only the content holding the shortcode shows. Students can no longer
+  collect drops or make trades by trying ids.
+- Restoring or importing a backup into a course that already has a PlayerHUD block keeps the game
+  of the course and ignores the one in the backup, with a warning in the restore log. Before, the
+  restore could stop halfway. The teacher manual has a new section on backup, restore and import.
+- After a restore, chapter unlock dates move with the course start date. A deadline item or an
+  activity quest whose activity was not restored, and a trade restricted to a group that was not
+  restored, stay closed instead of opening to everyone; the teacher sees what is missing, and the
+  restore log names it.
+- The reports, their cards and charts, the export and the student selector of the audit count the
+  same students: actively enrolled, without the people who manage the game. A role allowed to
+  manage the game only on the block now counts as staff too.
+- The group ranking counts only the students classmates can see, and group names follow the
+  visibility set in each group.
+- An equipped avatar shows only while the student still has its item.
+- A deadline item offers its use only when it can be used; the teacher's item list warns about
+  one that cannot.
+- The "Distribute drops" screen shows 30 drops per page.
+- The grade export offers CSV, Excel and ODS only.
+- The search and the sorting of the history match the texts the page shows.
+
+### Fixed
+- XP or items could be lost, or spent twice, when two requests of the same student overlapped.
+- The block and the Ranking tab could show a different rank under separate groups.
+- Saving the PlayerCoin, the wizard's collectibles or a deadline item reset their power.
+- Paged lists could show a row twice and skip another, lost the chosen order on the next page, and
+  the AI log and the list of all drops did not move to their next page. Quests can be sorted by
+  reward.
+- Granting an item that is disabled, busy or deleted in another tab tells the teacher instead of
+  reporting success, and deleting a chapter, character or trade twice no longer shows a database
+  error.
+- The +N badge of the sidebar disappeared after a collection, and with a drop on the same page its
+  buttons reacted twice. Enter on an item of the player page opened it twice.
+- A custom drop label with brackets or quotes left part of it as loose text in the activity.
+- Drop names are shown as text on every screen, and names with "&" show correctly in the scene
+  editor.
+- A secret item not found yet no longer reveals its power through the collection filter.
+- An AI-generated item whose emoji is an address gets the default emoji, and the errors of a custom
+  AI endpoint use its translated name.
+- The id of another block of the course is refused by every page and service.
+- Opening and deleting an item is faster on large sites.
+
 ## [v1.17.0] — 2026-12-14
 
 ### Added
