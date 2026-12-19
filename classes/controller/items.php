@@ -63,7 +63,7 @@ class items {
      * @param int $instanceid The owning block instance ID.
      * @param int $qty Number of units to grant.
      * @return void
-     * @throws \moodle_exception When the item is disabled or could not be granted.
+     * @throws \moodle_exception When the item is missing, disabled or could not be granted.
      */
     public static function grant_item(int $itemid, int $userid, int $instanceid, int $qty = 1): void {
         global $DB;
@@ -79,12 +79,10 @@ class items {
         // A teacher's deliberate "grant this item" action must never look like it succeeded
         // when it did not: external_items::grant() returns 0 without writing anything for a
         // foreign, disabled or busy item, so each of those cases fails loudly here.
-        $item = $DB->get_record(
-            'block_playerhud_items',
-            ['id' => $itemid, 'blockinstanceid' => $instanceid],
-            'id, enabled',
-            MUST_EXIST
-        );
+        $item = $DB->get_record('block_playerhud_items', ['id' => $itemid, 'blockinstanceid' => $instanceid], 'id, enabled');
+        if (!$item) {
+            throw new \moodle_exception('error_grant_item_missing', 'block_playerhud');
+        }
         if (empty($item->enabled)) {
             throw new \moodle_exception('error_grant_item_disabled', 'block_playerhud');
         }

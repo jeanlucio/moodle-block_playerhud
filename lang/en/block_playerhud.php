@@ -458,6 +458,7 @@ $string['error_drop_invalid'] = 'This drop does not exist or is no longer availa
 $string['error_feature_disabled'] = 'This feature is turned off for this course.';
 $string['error_grant_failed'] = 'The item could not be granted right now. Please try again.';
 $string['error_grant_item_disabled'] = 'This item is disabled. Enable it before granting it to a student.';
+$string['error_grant_item_missing'] = 'This item no longer exists. It may have been deleted in another tab.';
 $string['error_msg'] = 'Error: {$a}';
 $string['error_quest_already_claimed'] = 'Reward already claimed.';
 $string['error_quest_invalid'] = 'Invalid quest.';

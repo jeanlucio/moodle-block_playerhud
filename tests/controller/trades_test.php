@@ -326,7 +326,7 @@ final class trades_test extends advanced_testcase {
     }
 
     /**
-     * A trade owned by another instance cannot be deleted.
+     * A trade owned by another instance is left alone.
      */
     public function test_delete_trade_rejects_foreign_instance(): void {
         global $DB;
@@ -335,12 +335,23 @@ final class trades_test extends advanced_testcase {
         $instanceb = $this->make_instance();
         $tradeid = $this->seed_trade($instancea, 'Owned by A');
 
-        try {
-            (new trades())->delete_trade($tradeid, $instanceb);
-            $this->fail('Expected a dml_missing_record_exception.');
-        } catch (\dml_missing_record_exception $e) {
-            $this->assertTrue($DB->record_exists('block_playerhud_trades', ['id' => $tradeid]));
-        }
+        $this->assertSame([], (new trades())->delete_trade($tradeid, $instanceb));
+        $this->assertTrue($DB->record_exists('block_playerhud_trades', ['id' => $tradeid]));
+    }
+
+    /**
+     * Deleting a trade already deleted (a double click, or a second tab) does nothing and raises
+     * no database error.
+     */
+    public function test_delete_trade_twice_does_nothing_the_second_time(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $tradeid = $this->seed_trade($instanceid, 'Doomed');
+
+        (new trades())->delete_trade($tradeid, $instanceid);
+        $this->assertSame([], (new trades())->delete_trade($tradeid, $instanceid));
+        $this->assertFalse($DB->record_exists('block_playerhud_trades', ['id' => $tradeid]));
     }
 
     /**

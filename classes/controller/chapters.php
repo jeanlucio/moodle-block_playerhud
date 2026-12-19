@@ -209,7 +209,8 @@ class chapters {
      * Deletes a chapter together with its scenes and their choices.
      *
      * The chapter must belong to the given block instance. Quests that required finishing the
-     * chapter are switched off, since nothing can complete them any more.
+     * chapter are switched off, since nothing can complete them any more. A chapter that is not
+     * there (deleted from another tab, or owned by another instance) is left alone.
      *
      * @param int $chapterid The chapter to delete.
      * @param int $instanceid The owning block instance ID.
@@ -218,12 +219,10 @@ class chapters {
     public function delete_chapter(int $chapterid, int $instanceid): array {
         global $DB;
 
-        $chapter = $DB->get_record(
-            'block_playerhud_chapters',
-            ['id' => $chapterid, 'blockinstanceid' => $instanceid],
-            '*',
-            MUST_EXIST
-        );
+        $chapter = $DB->get_record('block_playerhud_chapters', ['id' => $chapterid, 'blockinstanceid' => $instanceid]);
+        if (!$chapter) {
+            return [];
+        }
 
         $sceneids = $DB->get_fieldset_select(
             'block_playerhud_story_nodes',

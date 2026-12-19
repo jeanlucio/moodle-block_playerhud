@@ -632,8 +632,8 @@ if ($action === 'grant_item' && confirm_sesskey()) {
     try {
         \block_playerhud\controller\items::grant_item($itemid, $ruserid, $instanceid, max(1, $qty));
     } catch (\moodle_exception $e) {
-        // A disabled or busy item: back to the student's audit, where the teacher can retry.
-        if (!in_array($e->errorcode, ['error_grant_item_disabled', 'error_grant_failed'], true)) {
+        // A disabled, deleted or busy item: back to the student's audit, where the teacher can retry.
+        if (!in_array($e->errorcode, ['error_grant_item_disabled', 'error_grant_item_missing', 'error_grant_failed'], true)) {
             throw $e;
         }
         redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);

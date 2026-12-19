@@ -458,6 +458,7 @@ $string['error_drop_invalid'] = 'Este drop não existe ou não está mais dispon
 $string['error_feature_disabled'] = 'Este recurso está desativado neste curso.';
 $string['error_grant_failed'] = 'Não foi possível conceder o item agora. Tente novamente.';
 $string['error_grant_item_disabled'] = 'Este item está desativado. Ative-o antes de concedê-lo a um estudante.';
+$string['error_grant_item_missing'] = 'Este item não existe mais. Ele pode ter sido excluído em outra aba.';
 $string['error_msg'] = 'Erro: {$a}';
 $string['error_quest_already_claimed'] = 'Recompensa já resgatada.';
 $string['error_quest_invalid'] = 'Missão inválida.';

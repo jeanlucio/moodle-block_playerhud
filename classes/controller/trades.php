@@ -263,7 +263,8 @@ class trades {
      * Deletes a trade together with its requirements, rewards and log entries.
      *
      * The trade must belong to the given block instance. Quests that tracked the trade are
-     * switched off, since nothing can complete them any more.
+     * switched off, since nothing can complete them any more. A trade that is not there (deleted
+     * from another tab, or owned by another instance) is left alone.
      *
      * @param int $tradeid The trade to delete.
      * @param int $instanceid The owning block instance ID.
@@ -272,12 +273,9 @@ class trades {
     public function delete_trade(int $tradeid, int $instanceid): array {
         global $DB;
 
-        $DB->get_record(
-            'block_playerhud_trades',
-            ['id' => $tradeid, 'blockinstanceid' => $instanceid],
-            'id',
-            MUST_EXIST
-        );
+        if (!$DB->record_exists('block_playerhud_trades', ['id' => $tradeid, 'blockinstanceid' => $instanceid])) {
+            return [];
+        }
 
         $transaction = $DB->start_delegated_transaction();
         try {

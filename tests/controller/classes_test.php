@@ -233,7 +233,7 @@ final class classes_test extends advanced_testcase {
     }
 
     /**
-     * A class owned by another instance cannot be deleted.
+     * A class owned by another instance is left alone.
      */
     public function test_delete_class_rejects_foreign_instance(): void {
         global $DB;
@@ -241,12 +241,24 @@ final class classes_test extends advanced_testcase {
         $record = $this->seed_class('Owned by A', 100);
         $instanceb = $this->make_block_instance();
 
-        try {
-            (new classes())->delete_class((int) $record->id, $instanceb, $this->context);
-            $this->fail('Expected a dml_missing_record_exception.');
-        } catch (\dml_missing_record_exception $e) {
-            $this->assertTrue($DB->record_exists('block_playerhud_classes', ['id' => $record->id]));
-        }
+        $released = (new classes())->delete_class((int) $record->id, $instanceb, $this->context);
+        $this->assertSame(['items' => 0, 'quests' => 0, 'choices' => 0, 'players' => 0], $released);
+        $this->assertTrue($DB->record_exists('block_playerhud_classes', ['id' => $record->id]));
+    }
+
+    /**
+     * Deleting a class already deleted (a double click, or a second tab) does nothing and
+     * raises no database error.
+     */
+    public function test_delete_class_twice_does_nothing_the_second_time(): void {
+        global $DB;
+
+        $record = $this->seed_class('Doomed', 100);
+
+        (new classes())->delete_class((int) $record->id, $this->instanceid, $this->context);
+        $released = (new classes())->delete_class((int) $record->id, $this->instanceid, $this->context);
+        $this->assertSame(['items' => 0, 'quests' => 0, 'choices' => 0, 'players' => 0], $released);
+        $this->assertFalse($DB->record_exists('block_playerhud_classes', ['id' => $record->id]));
     }
 
     /**

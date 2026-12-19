@@ -289,15 +289,31 @@ final class chapters_test extends advanced_testcase {
     }
 
     /**
-     * A chapter from another instance cannot be deleted.
+     * A chapter from another instance is left alone.
      */
     public function test_delete_chapter_rejects_foreign_instance(): void {
+        global $DB;
         $this->resetAfterTest();
         $instancea = $this->make_instance();
         $chapterid = $this->seed_chapter($instancea, 'Owned by A');
 
-        $this->expectException(\dml_missing_record_exception::class);
-        (new chapters())->delete_chapter($chapterid, $this->make_instance());
+        $this->assertSame([], (new chapters())->delete_chapter($chapterid, $this->make_instance()));
+        $this->assertTrue($DB->record_exists('block_playerhud_chapters', ['id' => $chapterid]));
+    }
+
+    /**
+     * Deleting a chapter already deleted (a double click, or a second tab) does nothing and
+     * raises no database error.
+     */
+    public function test_delete_chapter_twice_does_nothing_the_second_time(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $chapterid = $this->seed_chapter($instanceid, 'Doomed');
+
+        (new chapters())->delete_chapter($chapterid, $instanceid);
+        $this->assertSame([], (new chapters())->delete_chapter($chapterid, $instanceid));
+        $this->assertFalse($DB->record_exists('block_playerhud_chapters', ['id' => $chapterid]));
     }
 
     /**

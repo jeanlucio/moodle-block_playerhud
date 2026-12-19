@@ -117,17 +117,17 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | Arquivo de teste | Casos |
 |------------------|------:|
 | `aikeys_test.php` | 18 |
-| `chapters_test.php` | 22 |
-| `classes_test.php` | 9 |
+| `chapters_test.php` | 23 |
+| `classes_test.php` | 10 |
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
-| `items_test.php` | 32 |
+| `items_test.php` | 33 |
 | `manage_entry_points_test.php` | 43 |
 | `quests_test.php` | 14 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 4 |
-| `trades_test.php` | 13 |
-| **Subtotal** | **205** |
+| `trades_test.php` | 14 |
+| **Subtotal** | **209** |
 
 ### Testes de Saída / Renderer (`tests/output/`)
 
@@ -162,7 +162,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **188** |
 
-| **Total geral** | **1497** |
+| **Total geral** | **1501** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

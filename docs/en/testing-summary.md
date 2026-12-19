@@ -117,17 +117,17 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | Test file | Cases |
 |-----------|------:|
 | `aikeys_test.php` | 18 |
-| `chapters_test.php` | 22 |
-| `classes_test.php` | 9 |
+| `chapters_test.php` | 23 |
+| `classes_test.php` | 10 |
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
-| `items_test.php` | 32 |
+| `items_test.php` | 33 |
 | `manage_entry_points_test.php` | 43 |
 | `quests_test.php` | 14 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 4 |
-| `trades_test.php` | 13 |
-| **Subtotal** | **205** |
+| `trades_test.php` | 14 |
+| **Subtotal** | **209** |
 
 ### Output / Renderer Tests (`tests/output/`)
 
@@ -162,7 +162,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **188** |
 
-| **Grand Total** | **1497** |
+| **Grand Total** | **1501** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

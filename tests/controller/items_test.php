@@ -328,6 +328,27 @@ final class items_test extends advanced_testcase {
     }
 
     /**
+     * Granting an item deleted in another tab fails with its own message, not a database error.
+     */
+    public function test_grant_item_rejects_a_deleted_item(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $itemid = $this->make_item($instanceid, 30);
+        $DB->delete_records('block_playerhud_items', ['id' => $itemid]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $this->lastcourseid);
+
+        try {
+            items::grant_item($itemid, (int) $user->id, $instanceid);
+            $this->fail('Expected a moodle_exception for a deleted item.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_grant_item_missing', $e->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('block_playerhud_stack_log', ['userid' => $user->id]));
+    }
+
+    /**
      * Granting an item of another instance is rejected before any side effect.
      */
     public function test_grant_item_rejects_foreign_instance(): void {
@@ -342,8 +363,9 @@ final class items_test extends advanced_testcase {
 
         try {
             items::grant_item($itemid, (int) $user->id, $instanceb);
-            $this->fail('Expected a dml_missing_record_exception.');
-        } catch (\dml_missing_record_exception $e) {
+            $this->fail('Expected a moodle_exception for a foreign item.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_grant_item_missing', $e->errorcode);
             $this->assertSame(0, $DB->count_records('block_playerhud_inventory', ['userid' => $user->id]));
             $this->assertSame(0, $DB->count_records('block_playerhud_stack', ['userid' => $user->id]));
             $this->assertSame(0, $DB->count_records('block_playerhud_stack_log', ['userid' => $user->id]));

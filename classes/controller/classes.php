@@ -199,7 +199,8 @@ class classes {
      * class lose that restriction (a list left empty becomes public), story choices that
      * required or granted it stop doing so, and the players who had it are left with no class.
      * Without this, those items and paths stayed unreachable for good and a choice could grant
-     * a class that no longer existed.
+     * a class that no longer existed. A class that is not there (deleted from another tab, or
+     * owned by another instance) is left alone, and nothing is reported released.
      *
      * @param int $classid The class to delete.
      * @param int $instanceid The owning block instance ID.
@@ -209,12 +210,9 @@ class classes {
     public function delete_class(int $classid, int $instanceid, context_block $context): array {
         global $DB;
 
-        $DB->get_record(
-            'block_playerhud_classes',
-            ['id' => $classid, 'blockinstanceid' => $instanceid],
-            'id',
-            MUST_EXIST
-        );
+        if (!$DB->record_exists('block_playerhud_classes', ['id' => $classid, 'blockinstanceid' => $instanceid])) {
+            return ['items' => 0, 'quests' => 0, 'choices' => 0, 'players' => 0];
+        }
 
         $fs = get_file_storage();
         for ($tier = 1; $tier <= 5; $tier++) {
