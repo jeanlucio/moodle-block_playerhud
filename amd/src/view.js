@@ -148,7 +148,7 @@ define([
             }
 
             // Accessibility: Allow opening items with Enter or Space.
-            $(document).on('keydown', '.ph-item-trigger', function(e) {
+            $(document).off('keydown.phitemkey').on('keydown.phitemkey', '.ph-item-trigger', function(e) {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     $(this).click();
@@ -174,7 +174,7 @@ define([
             };
 
             // Live Search for History.
-            $('#ph-live-search').on('input', function() {
+            $('#ph-live-search').off('input.phlivesearch').on('input.phlivesearch', function() {
                 const term = $(this).val().toLowerCase();
                 $('.ph-searchable-row').each(function() {
                     const text = $(this).text().toLowerCase();
@@ -183,7 +183,7 @@ define([
             });
 
             // Handle sort selector redirects.
-            $(document).on('change', '.ph-sort-selector', function() {
+            $(document).off('change.phsort').on('change.phsort', '.ph-sort-selector', function() {
                 const targetUrl = $(this).val();
                 if (targetUrl) {
                     window.location.href = targetUrl;
@@ -191,7 +191,7 @@ define([
             });
 
             // Client-side filter for story chapters.
-            $(document).on('change', '.ph-story-filter-selector', function() {
+            $(document).off('change.phstoryfilter').on('change.phstoryfilter', '.ph-story-filter-selector', function() {
                 const value = $(this).val();
                 $('#ph-story-grid .playerhud-item-card').each(function() {
                     const status = $(this).data('status');
@@ -203,7 +203,7 @@ define([
             });
 
             // Client-side filter for collection items by action type.
-            $(document).on('change', '.ph-collection-filter-selector', function() {
+            $(document).off('change.phcollfilter').on('change.phcollfilter', '.ph-collection-filter-selector', function() {
                 const value = $(this).val();
                 $('.playerhud-inventory-grid .playerhud-item-card').each(function() {
                     $(this).toggle(value === 'all' || $(this).data('filtertype') === value);
