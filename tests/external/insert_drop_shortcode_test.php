@@ -365,6 +365,40 @@ final class insert_drop_shortcode_test extends external_base_testcase {
     }
 
     /**
+     * Brackets and quotes leave the custom label: the filter stops the shortcode at the first ']'
+     * and the label at the first quote, which would leave part of the label as loose text. The
+     * shortcode inserted then comes out whole again on removal.
+     */
+    public function test_insert_text_mode_strips_brackets_and_quotes_from_the_label(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course'  => $this->course->id,
+            'content' => 'Original body',
+        ]);
+        $item = $this->create_item($this->instanceid, 'Gem');
+        [$dropid, $code] = $this->create_drop($item->id);
+
+        $result = insert_drop_shortcode::execute(
+            $this->instanceid,
+            $this->course->id,
+            $dropid,
+            $page->cmid,
+            'content',
+            'top',
+            'text',
+            'Level [1] "Gold"'
+        );
+
+        $this->assertTrue($result['success']);
+        $content = $DB->get_field('page', 'content', ['id' => $page->id]);
+        $this->assertStringContainsString('[PLAYERHUD_DROP code=' . $code . ' mode=text text="Level 1 Gold"]', $content);
+
+        remove_drop_shortcode::execute($this->instanceid, $this->course->id, $dropid, $page->cmid, 'content');
+        $this->assertSame('Original body', $DB->get_field('page', 'content', ['id' => $page->id]));
+    }
+
+    /**
      * An unrecognised mode value falls back to the default card form, ignoring any custom text.
      */
     public function test_insert_falls_back_to_card_mode_for_unknown_mode(): void {

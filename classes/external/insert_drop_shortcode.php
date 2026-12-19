@@ -353,9 +353,10 @@ class insert_drop_shortcode extends external_api {
         if ($mode !== 'card') {
             $shortcode .= ' mode=' . $mode;
             // The filter's own text= regex has no escaping, so quote characters would prematurely
-            // truncate the match — stripped rather than escaped, since they add nothing to a
-            // custom label anyway (typically a short word or a single emoji).
-            $customtext = str_replace(['"', "'"], '', $customtext);
+            // truncate the match, and a closing bracket would end the shortcode itself — stripped
+            // rather than escaped, since they add nothing to a custom label anyway (typically a
+            // short word or a single emoji).
+            $customtext = str_replace(['"', "'", '[', ']'], '', $customtext);
             if ($mode === 'text' && $customtext !== '') {
                 $shortcode .= ' text="' . $customtext . '"';
             }

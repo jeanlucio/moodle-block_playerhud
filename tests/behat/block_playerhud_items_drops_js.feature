@@ -101,6 +101,8 @@ Feature: PlayerHUD item library and drops screens driven by JavaScript
     And I click on "#modeText" "css_element"
     And I set the field "Link Text" to "Grab the key"
     And the field "finalCode" matches value "[PLAYERHUD_DROP code=GOLD01 mode=text text=\"Grab the key\"]"
+    And I set the field "Link Text" to "Key [1] 'gold'"
+    And the field "finalCode" matches value "[PLAYERHUD_DROP code=GOLD01 mode=text text=\"Key 1 gold\"]"
     And I click on "#modeImage" "css_element"
     Then the field "finalCode" matches value "[PLAYERHUD_DROP code=GOLD01 mode=image]"
 

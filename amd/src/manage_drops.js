@@ -40,6 +40,15 @@ define(['jquery', 'core/notification', 'core/copy_to_clipboard'], ($, Notificati
             $('#ph-codegen-modal').appendTo('body');
 
             /**
+             * Cleans a label typed for the shortcode: the filter reads each attribute up to the next quote and
+             * the shortcode up to the first closing bracket, so those characters would cut it short.
+             *
+             * @param {string|undefined} value Typed value.
+             * @returns {string} The label without quotes and brackets.
+             */
+            const cleanLabel = value => (value || '').replace(/["'[\]]/g, '').trim();
+
+            /**
              * Updates the preview and generated code in the modal.
              */
             const updateGenerator = () => {
@@ -54,8 +63,7 @@ define(['jquery', 'core/notification', 'core/copy_to_clipboard'], ($, Notificati
                     $groupTextLink.show();
                     $groupCardOptions.hide();
 
-                    const linkTxt = ($inputLinkText.val() && $inputLinkText.val().trim()) ?
-                        $inputLinkText.val().trim() : langStrings.defaultText;
+                    const linkTxt = cleanLabel($inputLinkText.val()) || langStrings.defaultText;
 
                     code = `[PLAYERHUD_DROP ${param} mode=text text="${linkTxt}"]`;
 
@@ -89,8 +97,8 @@ define(['jquery', 'core/notification', 'core/copy_to_clipboard'], ($, Notificati
                     $groupTextLink.hide();
                     $groupCardOptions.show();
 
-                    const userTxt = ($inputBtnText.val() && $inputBtnText.val().trim()) ? $inputBtnText.val().trim() : '';
-                    const userEmo = ($inputBtnEmoji.val() && $inputBtnEmoji.val().trim()) ? $inputBtnEmoji.val().trim() : '';
+                    const userTxt = cleanLabel($inputBtnText.val());
+                    const userEmo = cleanLabel($inputBtnEmoji.val());
                     const previewTxt = userTxt || langStrings.takeBtn;
                     const previewEmo = userEmo || '🖐';
 
