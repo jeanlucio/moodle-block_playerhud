@@ -162,6 +162,28 @@ final class tab_reports_test extends advanced_testcase {
     }
 
     /**
+     * The audit user selector lists the students the table lists: a player who left the course, one
+     * whose enrolment is suspended and a teacher who played are not offered.
+     */
+    public function test_user_selector_lists_only_the_reported_students(): void {
+        global $DB;
+
+        [$active, $gone, $suspended] = $this->create_students([['Ana', 'Active'], ['Bia', 'Gone'], ['Caio', 'Suspended']]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->seed_player_xp((int) $teacher->id, 10);
+        $enrol = enrol_get_plugin('manual');
+        $instance = $DB->get_record('enrol', ['courseid' => $this->course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        $enrol->unenrol_user($instance, $gone->id);
+        $enrol->update_user_enrol($instance, $suspended->id, ENROL_USER_SUSPENDED);
+
+        $tab = new tab_reports($this->instanceid, $this->course->id);
+        $data = $tab->export_for_template($this->mock_output());
+
+        $values = array_column(array_slice($data['user_selector']['options'], 1), 'value');
+        $this->assertSame([(int) $active->id], array_map('intval', $values));
+    }
+
+    /**
      * The audit user selector lists students in the order they are actually read — collated by
      * the visible label — not by the SQL lastname/firstname order, which looks shuffled once the
      * label renders as "Firstname Lastname". The placeholder stays first.
@@ -934,26 +956,14 @@ final class tab_reports_test extends advanced_testcase {
      * where the search box takes over.
      */
     public function test_user_selector_is_withheld_above_the_cap(): void {
-        global $DB;
-
         $this->create_students([['Ana', 'Silva']]);
         $tab = new tab_reports($this->instanceid, $this->course->id);
         $data = $tab->export_for_template($this->mock_output());
         $this->assertTrue($data['user_selector']['show']);
         $this->assertNotEmpty($data['user_selector']['options']);
 
-        $now = time();
-        for ($i = 1; $i <= tab_reports::SELECTOR_MAX; $i++) {
-            $DB->insert_record('block_playerhud_user', (object) [
-                'blockinstanceid' => $this->instanceid,
-                'userid' => 900000 + $i,
-                'currentxp' => 0,
-                'ranking_visibility' => 1,
-                'enable_gamification' => 1,
-                'timecreated' => $now,
-                'timemodified' => $now,
-            ]);
-        }
+        // The cap counts the students the table lists, so the extra players must be enrolled.
+        $this->create_students([], tab_reports::SELECTOR_MAX);
         $tab = new tab_reports($this->instanceid, $this->course->id);
         $data = $tab->export_for_template($this->mock_output());
         $this->assertFalse($data['user_selector']['show']);
@@ -964,7 +974,7 @@ final class tab_reports_test extends advanced_testcase {
      * The real template always offers the search box, and drops the dropdown above the cap.
      */
     public function test_template_renders_search_and_hides_dropdown_on_large_courses(): void {
-        global $DB, $PAGE;
+        global $PAGE;
 
         $this->create_students([['Ana', 'Silva']]);
         $renderer = $PAGE->get_renderer('core');
@@ -974,18 +984,8 @@ final class tab_reports_test extends advanced_testcase {
         $this->assertStringContainsString('name="s_name"', $html);
         $this->assertStringContainsString('id="r_userid"', $html);
 
-        $now = time();
-        for ($i = 1; $i <= tab_reports::SELECTOR_MAX; $i++) {
-            $DB->insert_record('block_playerhud_user', (object) [
-                'blockinstanceid' => $this->instanceid,
-                'userid' => 900000 + $i,
-                'currentxp' => 0,
-                'ranking_visibility' => 1,
-                'enable_gamification' => 1,
-                'timecreated' => $now,
-                'timemodified' => $now,
-            ]);
-        }
+        // The cap counts the students the table lists, so the extra players must be enrolled.
+        $this->create_students([], tab_reports::SELECTOR_MAX);
         $tab = new tab_reports($this->instanceid, $this->course->id);
         $html = $renderer->render_from_template('block_playerhud/tab_reports', $tab->export_for_template($this->mock_output()));
         $this->assertStringContainsString('name="s_name"', $html);

@@ -606,13 +606,21 @@ class tab_reports implements renderable, templatable {
      *
      * A dropdown listing every player stops being usable (and makes the page heavy) on large
      * courses, so above SELECTOR_MAX players it is withheld and the search box is the way in.
+     * It lists the same students as the table: players actively enrolled who are not staff, so
+     * someone who left the course or whose enrolment is suspended is not offered.
      *
      * @return array Keys: show (bool) and options (array).
      */
     private function get_user_selector_data(): array {
         global $DB;
 
-        if ($DB->count_records('block_playerhud_user', ['blockinstanceid' => $this->instanceid]) > self::SELECTOR_MAX) {
+        [$popsql, $popparams] = \block_playerhud\game::report_population_condition($this->instanceid, 'p');
+        $params = ['iid' => $this->instanceid] + $popparams;
+        $players = $DB->count_records_sql(
+            "SELECT COUNT(1) FROM {block_playerhud_user} p WHERE p.blockinstanceid = :iid AND $popsql",
+            $params
+        );
+        if ($players > self::SELECTOR_MAX) {
             return ['show' => false, 'options' => []];
         }
 
@@ -626,9 +634,9 @@ class tab_reports implements renderable, templatable {
         $sql = "SELECT u.id, $userfields $emailfield
                   FROM {user} u
                   JOIN {block_playerhud_user} p ON p.userid = u.id
-                 WHERE p.blockinstanceid = ?";
+                 WHERE p.blockinstanceid = :iid AND $popsql";
 
-        $users = $DB->get_records_sql($sql, [$this->instanceid]);
+        $users = $DB->get_records_sql($sql, $params);
 
         $useroptions = [];
         foreach ($users as $u) {
