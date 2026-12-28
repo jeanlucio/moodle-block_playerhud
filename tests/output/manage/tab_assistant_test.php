@@ -91,4 +91,21 @@ final class tab_assistant_test extends advanced_testcase {
         $this->assertSame(get_string('assistant_no_key_personal_disabled', 'block_playerhud'), $data['no_key_msg']);
         $this->assertSame('', $data['no_key_config_url']);
     }
+
+    /**
+     * A site key for an OpenAI-compatible provider without an address cannot be used, so the tab says that no key
+     * is configured instead of opening a chat that always fails.
+     */
+    public function test_site_openai_key_counts_only_with_an_address(): void {
+        unset_user_preference('block_playerhud_gemini_key');
+        set_config('apikey_openai', 'site-key', 'block_playerhud');
+
+        $data = (new tab_assistant($this->instanceid, $this->course->id))->export_for_template(null);
+        $this->assertFalse($data['has_key']);
+
+        // An IP address needs no DNS lookup.
+        set_config('openai_baseurl', 'https://8.8.8.8/v1', 'block_playerhud');
+        $data = (new tab_assistant($this->instanceid, $this->course->id))->export_for_template(null);
+        $this->assertTrue($data['has_key']);
+    }
 }

@@ -161,10 +161,9 @@ class tab_config implements renderable, templatable {
         $savedurl = (string) get_user_preferences('block_playerhud_openai_url', '');
         $savedmodel = (string) get_user_preferences('block_playerhud_openai_model', '');
 
-        // Default URL and model come from admin config; used to pre-fill teacher fields.
-        $defaulturl = get_config('block_playerhud', 'openai_baseurl')
-            ?: 'https://api.openai.com/v1/chat/completions';
-        $defaultmodel = get_config('block_playerhud', 'openai_model') ?: 'gpt-4o-mini';
+        // Shown in the empty fields: the address and model a personal key without its own really uses.
+        $defaulturl = \block_playerhud\ai\generator::default_openai_url();
+        $defaultmodel = \block_playerhud\ai\generator::default_openai_model();
 
         // Sort breakdown: items first (by xp_total desc), then quests.
         usort($breakdownrows, function (array $a, array $b): int {

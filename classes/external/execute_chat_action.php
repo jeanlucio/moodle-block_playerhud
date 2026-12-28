@@ -161,8 +161,8 @@ class execute_chat_action extends external_api {
     private static function action_create_item(int $instanceid, int $courseid, array $p): array {
         global $DB, $USER;
 
-        $theme      = isset($p['theme']) ? clean_param($p['theme'], PARAM_TEXT) : '';
-        $xp         = isset($p['xp']) ? max(1, (int)$p['xp']) : 10;
+        $theme      = self::text_param($p, 'theme', PARAM_TEXT);
+        $xp         = max(1, self::int_param($p, 'xp', 10));
         $createdrop = !empty($p['create_drop']);
 
         if ($theme === '') {
@@ -222,15 +222,15 @@ class execute_chat_action extends external_api {
             \block_playerhud\quest::TYPE_TRADES,
         ];
 
-        $name        = isset($p['name']) ? clean_param($p['name'], PARAM_TEXT) : '';
-        $description = isset($p['description']) ? clean_param($p['description'], PARAM_TEXT) : '';
-        $type        = isset($p['type']) ? (int)$p['type'] : 0;
-        $targetvalue = isset($p['target_value']) ? max(1, (int)$p['target_value']) : 1;
+        $name        = self::text_param($p, 'name', PARAM_TEXT);
+        $description = self::text_param($p, 'description', PARAM_TEXT);
+        $type        = self::int_param($p, 'type', 0);
+        $targetvalue = max(1, self::int_param($p, 'target_value', 1));
         if ($type === \block_playerhud\quest::TYPE_LEVEL) {
             // The player level stops at the block's maximum, so a higher target could never be reached.
             $targetvalue = min($targetvalue, \block_playerhud\utils::get_max_levels($instanceid));
         }
-        $rewardxp    = isset($p['reward_xp']) ? max(0, (int)$p['reward_xp']) : 0;
+        $rewardxp    = max(0, self::int_param($p, 'reward_xp', 0));
 
         if ($name === '' || !in_array($type, $allowedtypes, true)) {
             return [
@@ -297,7 +297,7 @@ class execute_chat_action extends external_api {
     private static function action_create_chapter(int $instanceid, int $courseid, array $p): array {
         global $DB, $USER;
 
-        $theme = isset($p['theme']) ? clean_param($p['theme'], PARAM_TEXT) : '';
+        $theme = self::text_param($p, 'theme', PARAM_TEXT);
 
         if ($theme === '') {
             return [
@@ -308,9 +308,9 @@ class execute_chat_action extends external_api {
         }
 
         $options = [
-            'karma_gain' => max(0, (int)($p['karma_gain'] ?? 0)),
-            'karma_loss' => max(0, (int)($p['karma_loss'] ?? 0)),
-            'item_qty'   => max(0, (int)($p['item_qty'] ?? 0)),
+            'karma_gain' => max(0, self::int_param($p, 'karma_gain', 0)),
+            'karma_loss' => max(0, self::int_param($p, 'karma_loss', 0)),
+            'item_qty'   => max(0, self::int_param($p, 'item_qty', 0)),
         ];
 
         $generator = new \block_playerhud\ai\generator($instanceid);
@@ -354,7 +354,7 @@ class execute_chat_action extends external_api {
      */
     private static function action_open_tab(int $instanceid, int $courseid, array $p): array {
         $labels = \block_playerhud\ai\chat::tab_labels();
-        $tab = isset($p['tab']) ? clean_param($p['tab'], PARAM_ALPHA) : '';
+        $tab = self::text_param($p, 'tab', PARAM_ALPHA);
 
         if (!isset($labels[$tab])) {
             $tab = 'items';
@@ -384,5 +384,35 @@ class execute_chat_action extends external_api {
             'message'      => new external_value(PARAM_RAW, 'Result or error message', VALUE_DEFAULT, ''),
             'redirect_url' => new external_value(PARAM_URL, 'URL to redirect to', VALUE_DEFAULT, ''),
         ]);
+    }
+
+    /**
+     * Reads a text parameter of an action, or an empty string when it is missing or is a list or an object.
+     *
+     * The parameters were written by the AI: clean_param() refuses a non-scalar with a developer error.
+     *
+     * @param array $p Action parameters.
+     * @param string $name Parameter name.
+     * @param string $type The PARAM_* type to clean it with.
+     * @return string
+     */
+    private static function text_param(array $p, string $name, string $type): string {
+        $value = $p[$name] ?? '';
+
+        return is_scalar($value) ? (string) clean_param($value, $type) : '';
+    }
+
+    /**
+     * Reads a whole number parameter of an action, or the default when it is missing or is a list or an object.
+     *
+     * @param array $p Action parameters.
+     * @param string $name Parameter name.
+     * @param int $default Value to use instead.
+     * @return int
+     */
+    private static function int_param(array $p, string $name, int $default): int {
+        $value = $p[$name] ?? $default;
+
+        return is_scalar($value) ? (int) $value : $default;
     }
 }

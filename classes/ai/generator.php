@@ -63,6 +63,12 @@ class generator {
      */
     protected const HTTP_TIMEOUT = 90;
 
+    /** @var string Address of a personal OpenAI-compatible key when neither the teacher nor the site gives one. */
+    private const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+
+    /** @var string Model asked of an OpenAI-compatible provider when none is configured. */
+    protected const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+
     /**
      * @var int Output room asked of Groq. Its reasoning model spends this room on thinking before it writes, and with
      *          the provider's default a story chapter often ran out: an empty answer refused as invalid JSON, or a
@@ -529,7 +535,7 @@ class generator {
     protected function call_openai_compatible(array $parts, string $key, string $baseurl, string $model): array {
         $url = $baseurl;
         $data = [
-            "model" => !empty($model) ? $model : 'gpt-4o-mini',
+            "model" => !empty($model) ? $model : self::DEFAULT_OPENAI_MODEL,
             "messages" => [
                 ["role" => "system", "content" => $parts['system']],
                 ["role" => "user", "content" => $parts['user']],
@@ -552,12 +558,15 @@ class generator {
      *   3. own site     (PlayerHUD config)
      *   4. hub site     (local_aihub)
      *
-     * Each tier is resolved as a whole: the first tier that holds any provider key
+     * Each tier is resolved as a whole: the first tier that holds any usable provider key
      * is used exclusively (so an own personal key always wins over a hub key, even
      * for a different provider). core_ai is the institutional default and is
      * consulted by the caller only when no tier holds a key. The hub tiers are
      * skipped when local_aihub is absent, and the hub personal tier also when the hub does not
      * allow this user personal keys.
+     *
+     * An OpenAI-compatible key is usable only with an address the request may go to. Without one it counts as no
+     * key, so it neither hides the keys of the next tiers nor passes for a configured source.
      *
      * @return array Keys [geminikey, groqkey, openaikey, openaiurl, openaimodel, keysource].
      *               keysource is 'own_personal', 'hub_personal', 'own_site', 'hub_site' or ''.
@@ -571,6 +580,8 @@ class generator {
         // personal keys here (site switch and capability): a key saved before that was turned off is not used,
         // and the ladder moves on as if the teacher had none.
         if (\block_playerhud\local\personal_keys::allowed($this->instanceid)) {
+            $personalurl = (string) get_user_preferences('block_playerhud_openai_url', '');
+            $personalmodel = (string) get_user_preferences('block_playerhud_openai_model', '');
             $tiers[] = [
                 'source' => 'own_personal',
                 // Sealed keys are opened here; one that cannot be read counts as no key.
@@ -578,8 +589,9 @@ class generator {
                     \block_playerhud\local\key_store::get_personal('gemini'),
                     \block_playerhud\local\key_store::get_personal('groq'),
                     \block_playerhud\local\key_store::get_personal('openai'),
-                    (string) get_user_preferences('block_playerhud_openai_url', ''),
-                    (string) get_user_preferences('block_playerhud_openai_model', ''),
+                    // A field left empty means the value the settings form shows in it.
+                    $personalurl !== '' ? $personalurl : self::default_openai_url(),
+                    $personalmodel !== '' ? $personalmodel : self::default_openai_model(),
                 ],
             ];
         }
@@ -629,31 +641,45 @@ class generator {
             ];
         }
 
-        // Use the first tier that holds any provider key.
+        // Use the first tier that holds any usable provider key.
         $geminikey = $groqkey = $openaikey = $openaiurl = $openaimodel = '';
         $keysource = '';
         foreach ($tiers as $tier) {
             [$gemini, $groq, $openai, $openaiurltier, $openaimodeltier] = $tier['keys'];
+            // The address check also rejects URLs that could be used to probe internal network addresses (SSRF).
+            if ($openai !== '' && ($openaiurltier === '' || !$this->is_safe_url($openaiurltier))) {
+                $openai = '';
+            }
             if ($gemini !== '' || $groq !== '' || $openai !== '') {
                 $geminikey = $gemini;
                 $groqkey = $groq;
                 $openaikey = $openai;
-                $openaiurl = $openaiurltier;
+                $openaiurl = $openai !== '' ? $this->resolve_openai_url($openaiurltier) : '';
                 $openaimodel = $openaimodeltier;
                 $keysource = $tier['source'];
                 break;
             }
         }
 
-        // Reject URLs that could be used to probe internal network addresses (SSRF).
-        if ($openaiurl !== '' && !$this->is_safe_url($openaiurl)) {
-            $openaiurl = '';
-        }
-        if ($openaiurl !== '') {
-            $openaiurl = $this->resolve_openai_url($openaiurl);
-        }
-
         return [$geminikey, $groqkey, $openaikey, $openaiurl, $openaimodel, $keysource];
+    }
+
+    /**
+     * The address used by a personal OpenAI-compatible key saved without one: the site's, or OpenAI's own.
+     *
+     * @return string
+     */
+    public static function default_openai_url(): string {
+        return (string) (get_config('block_playerhud', 'openai_baseurl') ?: self::DEFAULT_OPENAI_URL);
+    }
+
+    /**
+     * The model used by a personal OpenAI-compatible key saved without one: the site's, or the plugin's default.
+     *
+     * @return string
+     */
+    public static function default_openai_model(): string {
+        return (string) (get_config('block_playerhud', 'openai_model') ?: self::DEFAULT_OPENAI_MODEL);
     }
 
     /**
@@ -676,16 +702,23 @@ class generator {
     /**
      * Tells whether a request from this block would reach any AI source.
      *
-     * The same ladder call_with_fallback() follows: a key of any tier, or core_ai when no tier holds one. A page
-     * whose course (or activity) has the AI tools turned off has none.
+     * A page whose course (or activity) has the AI tools turned off has none, whatever is configured.
      *
      * @return bool
      */
     public function has_ai_source(): bool {
-        if (!$this->enabled_in_context()) {
-            return false;
-        }
-        [$geminikey, $groqkey, $openaikey, $openaiurl] = $this->load_api_keys();
+        return $this->enabled_in_context() && $this->has_configured_source();
+    }
+
+    /**
+     * Tells whether any AI source is configured for the current user, whether or not the course accepts AI tools.
+     *
+     * The same ladder call_with_fallback() follows: a usable key of any tier, or core_ai when no tier holds one.
+     *
+     * @return bool
+     */
+    public function has_configured_source(): bool {
+        [$geminikey, $groqkey, $openaikey] = $this->load_api_keys();
         if (!empty($geminikey) || !empty($groqkey) || !empty($openaikey)) {
             return true;
         }
@@ -978,14 +1011,26 @@ class generator {
     }
 
     /**
+     * Reads the position of a scene from the answer, or the given fallback when it is not a number.
+     *
+     * @param mixed $value The decoded JSON value.
+     * @param int $fallback Position to use instead.
+     * @return int
+     */
+    private function scene_position(mixed $value, int $fallback): int {
+        return is_numeric($value) ? (int) $value : $fallback;
+    }
+
+    /**
      * Tells whether a generated chapter can be played to an end.
      *
-     * Two defects reach students and so refuse the chapter: a choice that leads to a scene the answer does not have
+     * Two scenes with the same index refuse the chapter, because a choice could not tell which one it leads to.
+     * Two other defects reach students and so refuse it too: a choice that leads to a scene the answer does not have
      * (it used to be dropped without a word, turning its scene into a false ending), and a scene reachable from the
      * start from which no ending can be reached. Choices without text are ignored here as they are when saved, and a
      * scene nothing leads to does no harm.
      *
-     * @param array $scenes Scenes with text, exactly one of them flagged as the start.
+     * @param array $scenes Scenes with text and an integer index, exactly one of them flagged as the start.
      * @return bool
      */
     private function is_story_playable(array $scenes): bool {
@@ -993,12 +1038,15 @@ class generator {
         $links = [];
         $start = null;
         foreach ($scenes as $scene) {
-            $index = (int) ($scene['index'] ?? count($links));
+            $index = $scene['index'];
+            if (isset($links[$index])) {
+                return false;
+            }
             $targets = [];
             $choices = is_array($scene['choices'] ?? null) ? $scene['choices'] : [];
             foreach ($choices as $choice) {
                 if (is_array($choice) && trim((string) $this->scalar_text($choice['text'] ?? null)) !== '') {
-                    $targets[] = (int) ($choice['target_index'] ?? -1);
+                    $targets[] = $this->scene_position($choice['target_index'] ?? null, -1);
                 }
             }
             $links[$index] = $targets;
@@ -1269,9 +1317,18 @@ class generator {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
         }
 
+        // A scene without an index is known by its place in the answer, counted before any scene is left out: the
+        // choices were written against that order.
+        $scenes = array_values($aidata['nodes']);
+        foreach ($scenes as $position => $scene) {
+            if (is_array($scene)) {
+                $scenes[$position]['index'] = $this->scene_position($scene['index'] ?? null, $position);
+            }
+        }
+
         // Keep only scenes with text; a scene without it would be an empty page for students.
         $scenes = array_values(array_filter(
-            $aidata['nodes'],
+            $scenes,
             fn($scene) => is_array($scene) && trim($this->scalar_text($scene['content'] ?? '')) !== ''
         ));
         if (empty($scenes)) {
@@ -1326,7 +1383,7 @@ class generator {
             $node->timecreated  = $now;
             $node->timemodified = $now;
             $nid = $DB->insert_record('block_playerhud_story_nodes', $node);
-            $idxmap[(int)($nodedata['index'] ?? count($idxmap))] = $nid;
+            $idxmap[$nodedata['index']] = $nid;
         }
 
         // Second pass: insert choices with resolved next_nodeid.
@@ -1336,16 +1393,12 @@ class generator {
                 continue;
             }
 
-            $nodeid = $idxmap[(int)($nodedata['index'] ?? -1)] ?? 0;
-            if (!$nodeid) {
-                continue;
-            }
-
+            $nodeid = $idxmap[$nodedata['index']];
             foreach ($nodedata['choices'] as $choicedata) {
                 if (!is_array($choicedata) || trim($this->scalar_text($choicedata['text'] ?? '')) === '') {
                     continue;
                 }
-                $nextnodeid = $idxmap[(int)($choicedata['target_index'] ?? -1)] ?? 0;
+                $nextnodeid = $idxmap[$this->scene_position($choicedata['target_index'] ?? null, -1)] ?? 0;
                 if ($nextnodeid === 0) {
                     // Target_index out of range - skip to avoid false chapter completion.
                     continue;
@@ -1521,11 +1574,10 @@ class generator {
             $errormsg = '';
             if (!empty($response)) {
                 $decodederror = json_decode($response, true);
-                if (isset($decodederror['error']['message'])) {
-                    // The remote provider's error text is untrusted input: it reaches the
-                    // teacher's Notification.alert() modal, which renders its body as HTML.
-                    $errormsg = ': ' . clean_param($decodederror['error']['message'], PARAM_TEXT);
-                }
+                // The remote provider's error text is untrusted input: it reaches the
+                // teacher's Notification.alert() modal, which renders its body as HTML.
+                $detail = clean_param($this->scalar_text($decodederror['error']['message'] ?? ''), PARAM_TEXT);
+                $errormsg = $detail !== '' ? ': ' . $detail : '';
             }
 
             $msg = get_string(
@@ -1571,20 +1623,20 @@ class generator {
      */
     protected function answer_from_response(string $response, string $source): array {
         $decoded = json_decode($response, true);
-        $content = '';
         // The stored name stays in the result; the teacher reads the translated one.
         $label = \block_playerhud\utils::provider_label($source);
 
         if ($source === 'Gemini') {
-            $content = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $content = $this->scalar_text($decoded['candidates'][0]['content']['parts'][0]['text'] ?? '');
         } else {
-            $content = $decoded['choices'][0]['message']['content'] ?? '';
+            $content = $this->scalar_text($decoded['choices'][0]['message']['content'] ?? '');
         }
 
-        // An answer with no text (a blocked prompt, an interrupted generation, a gateway's error page)
+        // An answer with no text (a blocked prompt, an interrupted generation, a gateway's error page, a list
+        // where the text should be)
         // is a failure that names the reason, so the next provider is tried instead of the chain
         // stopping on an empty success.
-        if (trim((string) $content) === '') {
+        if (trim($content) === '') {
             $reason = $source === 'Gemini'
                 ? ($decoded['promptFeedback']['blockReason'] ?? ($decoded['candidates'][0]['finishReason'] ?? ''))
                 : ($decoded['choices'][0]['finish_reason'] ?? ($decoded['error']['message'] ?? ''));

@@ -112,6 +112,55 @@ final class execute_chat_action_test extends external_base_testcase {
     }
 
     /**
+     * Actions whose text parameter is a list or an object, as an AI answer can carry.
+     *
+     * @return array[] Action type and parameters.
+     */
+    public static function structured_params_provider(): array {
+        return [
+            'item theme' => ['create_item', ['theme' => ['pirates']]],
+            'quest name' => ['create_quest', ['name' => ['a' => 'b'], 'type' => \block_playerhud\quest::TYPE_LEVEL]],
+            'quest type' => ['create_quest', ['name' => 'Quest', 'type' => [\block_playerhud\quest::TYPE_LEVEL]]],
+            'chapter theme' => ['create_chapter', ['theme' => ['pirates']]],
+        ];
+    }
+
+    /**
+     * A list where text was expected is a bad parameter, not a developer error shown to the teacher.
+     *
+     * @dataProvider structured_params_provider
+     * @param string $action Action type.
+     * @param array $params Action parameters.
+     */
+    public function test_a_parameter_that_is_not_text_returns_failure(string $action, array $params): void {
+        $result = execute_chat_action::execute($this->instanceid, $this->course->id, $action, json_encode($params));
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('assistant_error_bad_params', 'block_playerhud'), $result['message']);
+    }
+
+    /**
+     * Optional parameters that are lists fall back to their defaults, and an unreadable tab opens the items tab.
+     */
+    public function test_optional_parameters_that_are_lists_use_the_defaults(): void {
+        global $DB;
+
+        $result = execute_chat_action::execute($this->instanceid, $this->course->id, 'open_tab', '{"tab":["quests"]}');
+        $this->assertTrue($result['success']);
+        $this->assertStringContainsString('tab=items', $result['redirect_url']);
+
+        $result = execute_chat_action::execute($this->instanceid, $this->course->id, 'create_quest', json_encode([
+            'name' => 'Quest', 'type' => \block_playerhud\quest::TYPE_XP_TOTAL,
+            'description' => ['x'], 'target_value' => [50, 60], 'reward_xp' => ['a' => 1],
+        ]));
+        $this->assertTrue($result['success']);
+        $quest = $DB->get_record('block_playerhud_quests', ['blockinstanceid' => $this->instanceid], '*', MUST_EXIST);
+        $this->assertSame('', $quest->description);
+        $this->assertSame(0, (int) $quest->reward_xp);
+        $this->assertSame('1', $quest->requirement);
+    }
+
+    /**
      * A student without block/playerhud:manage must be rejected.
      */
     public function test_execute_chat_action_requires_manage_capability(): void {

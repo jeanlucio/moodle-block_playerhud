@@ -498,6 +498,24 @@ final class generator_test extends external_base_testcase {
                     . '{"index":2,"content":"C","choices":[{"text":"Ir","target_index":3}]},'
                     . '{"index":3,"content":"D","choices":[{"text":"Voltar","target_index":2}]}]',
             ],
+            'two scenes with the same index' => [
+                '[{"index":0,"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},'
+                    . '{"index":1,"content":"B"},{"index":1,"content":"C"}]',
+            ],
+            'a place in the list that repeats an index' => [
+                '[{"index":1,"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},{"content":"Fim"}]',
+            ],
+            'a choice leading to a scene without text' => [
+                '[{"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},{"content":""},{"content":"Fim"}]',
+            ],
+            'a target that is not a number' => [
+                '[{"index":0,"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":"fim"}]},'
+                    . '{"index":1,"content":"Fim"}]',
+            ],
+            'a target that is a list' => [
+                '[{"index":0,"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":[1]}]},'
+                    . '{"index":1,"content":"Fim"}]',
+            ],
         ];
     }
 
@@ -560,6 +578,49 @@ final class generator_test extends external_base_testcase {
 
         $this->assertTrue($result['success']);
         $this->assertNotEmpty($result['node_ids']);
+    }
+
+    /**
+     * Stories whose scenes are known by their place in the answer, and the scene the start's choice leads to.
+     *
+     * @return array[] The nodes of the story, as JSON.
+     */
+    public static function unnumbered_story_provider(): array {
+        return [
+            'no scene has an index' => [
+                '[{"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},{"content":"Fim"}]',
+            ],
+            'indexes that are not numbers' => [
+                '[{"index":"a","content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},'
+                    . '{"index":[1],"content":"Fim"}]',
+            ],
+            'a scene without text in between' => [
+                '[{"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":2}]},{"content":""},{"content":"Fim"}]',
+            ],
+            'an object of scenes' => [
+                '{"x":{"content":"A","is_start":true,"choices":[{"text":"Ir","target_index":1}]},"y":{"content":"Fim"}}',
+            ],
+        ];
+    }
+
+    /**
+     * Scenes without an index keep their choices, each leading to the scene at that place in the answer. The choices
+     * used to be dropped while the story was reported as created.
+     *
+     * @dataProvider unnumbered_story_provider
+     * @param string $nodes The nodes of the answer.
+     */
+    public function test_generate_story_numbers_scenes_by_their_place(string $nodes): void {
+        global $DB;
+
+        $result = $this->make_generator_answering('{"title":"Boa","nodes":' . $nodes . '}')->generate_story('x');
+
+        $this->assertCount(2, $result['node_ids']);
+        $this->assertCount(1, $result['choice_ids']);
+        $choice = $DB->get_record('block_playerhud_choices', ['id' => $result['choice_ids'][0]], '*', MUST_EXIST);
+        $contents = $DB->get_records_menu('block_playerhud_story_nodes', ['chapterid' => $result['chapter_id']], '', 'id, content');
+        $this->assertSame('A', $contents[$choice->nodeid]);
+        $this->assertSame('Fim', $contents[$choice->next_nodeid]);
     }
 
     /**
@@ -677,9 +738,12 @@ final class generator_test extends external_base_testcase {
     }
 
     /**
-     * The wait is read from the Retry-After header of the real answer, rounded up to whole seconds.
+     * Sends one request to a local server that gives the raw HTTP response, and returns what the generator makes of it.
+     *
+     * @param string $response The raw HTTP response.
+     * @return array The result of curl_request().
      */
-    public function test_curl_request_reads_how_long_a_429_asks_to_wait(): void {
+    private function result_of_a_local_response(string $response): array {
         $probe = stream_socket_server('tcp://127.0.0.1:0');
         $name = stream_socket_get_name($probe, false);
         $port = (int) substr($name, strrpos($name, ':') + 1);
@@ -687,10 +751,9 @@ final class generator_test extends external_base_testcase {
 
         $serverscript = '$s = stream_socket_server("tcp://127.0.0.1:" . $argv[1]);'
             . '$k = @stream_socket_accept($s, 10);'
-            . 'if ($k) { fread($k, 8192); fwrite($k, "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 2.2\r\n'
-            . 'Content-Length: 2\r\nConnection: close\r\n\r\n{}"); fclose($k); }';
+            . 'if ($k) { fread($k, 8192); fwrite($k, $argv[2]); fclose($k); }';
         $process = proc_open(
-            [PHP_BINARY, '-r', $serverscript, (string) $port],
+            [PHP_BINARY, '-r', $serverscript, (string) $port, $response],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -700,14 +763,57 @@ final class generator_test extends external_base_testcase {
             $generator = new generator($this->instanceid);
             $method = new \ReflectionMethod($generator, 'curl_request');
             $method->setAccessible(true);
-            $result = $method->invoke($generator, 'http://127.0.0.1:' . $port . '/v1', '{}', [], 'Groq');
+            return $method->invoke($generator, 'http://127.0.0.1:' . $port . '/v1', '{}', [], 'Groq');
         } finally {
             proc_terminate($process);
             proc_close($process);
         }
+    }
+
+    /**
+     * The wait is read from the Retry-After header of the real answer, rounded up to whole seconds.
+     */
+    public function test_curl_request_reads_how_long_a_429_asks_to_wait(): void {
+        $result = $this->result_of_a_local_response(
+            "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 2.2\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+        );
 
         $this->assertFalse($result['success']);
         $this->assertSame(3, $result['retryafter']);
+    }
+
+    /**
+     * Bodies of a refused request, and the detail the teacher reads after the status code.
+     *
+     * @return array[] Raw response body and expected detail.
+     */
+    public static function refused_body_provider(): array {
+        return [
+            'text' => ['{"error":{"message":"Bad <b>key</b>"}}', ': Bad key'],
+            'a list' => ['{"error":{"message":["Bad key"]}}', ''],
+            'an object' => ['{"error":{"message":{"en":"Bad key"}}}', ''],
+            'no message' => ['{"error":"Bad key"}', ''],
+        ];
+    }
+
+    /**
+     * An error message that is not text is left out, and the failure is still reported so the next provider is tried.
+     * It used to stop the whole chain with a developer error.
+     *
+     * @dataProvider refused_body_provider
+     * @param string $body Raw response body.
+     * @param string $detail Expected detail.
+     */
+    public function test_curl_request_reports_an_error_message_only_when_it_is_text(string $body, string $detail): void {
+        $result = $this->result_of_a_local_response(
+            "HTTP/1.1 401 Unauthorized\r\nContent-Length: " . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body
+        );
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(
+            get_string('error_service_code', 'block_playerhud', ['service' => 'Groq', 'code' => '401' . $detail]),
+            $result['message']
+        );
     }
 
     /**
@@ -762,6 +868,109 @@ final class generator_test extends external_base_testcase {
         $method->setAccessible(true);
 
         return $method->invoke($generator);
+    }
+
+    /**
+     * Builds a generator that resolves every host to a public address without asking the DNS.
+     *
+     * @return generator
+     */
+    private function make_generator_without_dns(): generator {
+        return new class ($this->instanceid) extends generator {
+            #[\Override]
+            protected function resolve_host_ips(string $host): array {
+                return ['93.184.216.34'];
+            }
+
+            #[\Override]
+            protected function has_core_ai_provider(): bool {
+                return false;
+            }
+
+            /**
+             * Gives the result of the key ladder.
+             *
+             * @return array
+             */
+            public function ladder(): array {
+                return $this->load_api_keys();
+            }
+        };
+    }
+
+    /**
+     * A personal OpenAI-compatible key saved without an address or a model uses what the settings form shows in
+     * the empty fields: the site's values, or the plugin's defaults.
+     */
+    public function test_personal_openai_key_without_an_address_uses_the_one_shown_in_the_form(): void {
+        $this->setAdminUser();
+        set_user_preference('block_playerhud_openai_key', 'sk-personal');
+        $generator = $this->make_generator_without_dns();
+
+        $this->assertSame(
+            ['', '', 'sk-personal', 'https://api.openai.com/v1/chat/completions', 'gpt-4o-mini', 'own_personal'],
+            $generator->ladder()
+        );
+
+        set_config('openai_baseurl', 'https://ai.example.com/v1', 'block_playerhud');
+        set_config('openai_model', 'site-model', 'block_playerhud');
+        $this->assertSame(
+            ['', '', 'sk-personal', 'https://ai.example.com/v1/chat/completions', 'site-model', 'own_personal'],
+            $generator->ladder()
+        );
+
+        set_user_preference('block_playerhud_openai_url', 'https://own.example.com/v1');
+        set_user_preference('block_playerhud_openai_model', 'own-model');
+        $this->assertSame(
+            ['', '', 'sk-personal', 'https://own.example.com/v1/chat/completions', 'own-model', 'own_personal'],
+            $generator->ladder()
+        );
+    }
+
+    /**
+     * A personal key whose address is refused counts as no key, so the site's key is used instead of being hidden.
+     */
+    public function test_openai_key_with_a_refused_address_does_not_hide_the_next_tier(): void {
+        $this->setAdminUser();
+        set_user_preference('block_playerhud_openai_key', 'sk-personal');
+        set_user_preference('block_playerhud_openai_url', 'https://127.0.0.1/v1');
+        set_config('apikey_groq', 'gsk-site', 'block_playerhud');
+
+        $this->assertSame(['', 'gsk-site', '', '', '', 'own_site'], array_replace(
+            $this->make_generator_without_dns()->ladder(),
+            [4 => '']
+        ));
+    }
+
+    /**
+     * A refused address takes only the OpenAI-compatible key out of its tier: the other keys of the tier stay.
+     */
+    public function test_openai_key_with_a_refused_address_keeps_the_other_keys_of_the_tier(): void {
+        $this->setAdminUser();
+        set_user_preference('block_playerhud_gemini_key', 'AIza-personal');
+        set_user_preference('block_playerhud_openai_key', 'sk-personal');
+        set_user_preference('block_playerhud_openai_url', 'https://127.0.0.1/v1');
+
+        [$gemini, , $openai, $url, , $source] = $this->make_generator_without_dns()->ladder();
+
+        $this->assertSame(['AIza-personal', '', '', 'own_personal'], [$gemini, $openai, $url, $source]);
+    }
+
+    /**
+     * A site key without an address cannot be used, so it is not a source: the pages say that no key is configured
+     * instead of offering a request that always fails.
+     */
+    public function test_site_openai_key_without_an_address_is_not_a_source(): void {
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('apikey_openai', 'sk-site', 'block_playerhud');
+        $generator = $this->make_generator_without_dns();
+
+        $this->assertFalse($generator->has_configured_source());
+        $this->assertFalse($generator->has_ai_source());
+
+        set_config('openai_baseurl', 'https://ai.example.com/v1', 'block_playerhud');
+        $this->assertTrue($generator->has_configured_source());
+        $this->assertTrue($generator->has_ai_source());
     }
 
     /**
@@ -1481,6 +1690,38 @@ final class generator_test extends external_base_testcase {
         }
         $this->assertStringContainsString(get_string('ai_error_empty_answer', 'block_playerhud', $source), $result['message']);
         $this->assertStringContainsString($reason, $result['message']);
+    }
+
+    /**
+     * Successful responses whose text is a list or an object.
+     *
+     * @return array[] Provider and raw response body.
+     */
+    public static function structured_response_provider(): array {
+        return [
+            'Gemini' => ['Gemini', '{"candidates":[{"content":{"parts":[{"text":{"a":1}}]}}]}'],
+            'Groq' => ['Groq', '{"choices":[{"message":{"content":[{"type":"text","text":"ok"}]}}]}'],
+            'custom' => ['Custom AI', '{"choices":[{"message":{"content":{"a":1}}}]}'],
+        ];
+    }
+
+    /**
+     * A list or an object where the text should be is an empty answer, so the next provider is tried. It used to be a
+     * success that carried the list on to the code that reads the text.
+     *
+     * @dataProvider structured_response_provider
+     * @param string $source Provider name.
+     * @param string $body Raw response body.
+     */
+    public function test_an_answer_that_is_not_text_is_a_failure(string $source, string $body): void {
+        $method = new \ReflectionMethod(generator::class, 'answer_from_response');
+        $method->setAccessible(true);
+
+        $result = $method->invoke(new generator($this->instanceid), $body, $source);
+
+        $this->assertFalse($result['success']);
+        $this->assertSame($source, $result['provider']);
+        $this->assertStringContainsString(get_string('ai_error_empty_answer', 'block_playerhud', $source), $result['message']);
     }
 
     /**

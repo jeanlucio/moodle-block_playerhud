@@ -264,7 +264,7 @@ class chat extends generator {
         }
 
         $data = [
-            'model' => !empty($model) ? $model : 'gpt-4o-mini',
+            'model' => !empty($model) ? $model : self::DEFAULT_OPENAI_MODEL,
             'messages' => $msgs,
         ];
 

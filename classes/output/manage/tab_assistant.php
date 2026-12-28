@@ -63,7 +63,7 @@ class tab_assistant implements renderable, templatable {
         global $PAGE;
 
         $personalallowed = \block_playerhud\local\personal_keys::allowed($this->instanceid);
-        $haskey = $this->has_any_key($personalallowed);
+        $haskey = (new \block_playerhud\ai\generator($this->instanceid))->has_configured_source();
 
         $PAGE->requires->js_call_amd('block_playerhud/assistant', 'init', [[
             'instanceid' => $this->instanceid,
@@ -101,60 +101,5 @@ class tab_assistant implements renderable, templatable {
             'action_prompt_label'   => get_string('assistant_action_prompt', 'block_playerhud'),
             'disclaimer'            => get_string('assistant_disclaimer', 'block_playerhud'),
         ];
-    }
-
-    /**
-     * Returns true when at least one AI provider key is configured.
-     *
-     * Checks user preferences (teacher's personal keys) first, then falls back
-     * to the global plugin config — the same priority order as the generator.
-     *
-     * @param bool $personalallowed Whether the teacher's PlayerHUD personal keys may be used; a key kept
-     *                              after the administrator turned them off does not count.
-     * @return bool
-     */
-    private function has_any_key(bool $personalallowed): bool {
-        // Priority 0: Moodle core_ai subsystem.
-        if (
-            class_exists(\core_ai\manager::class)
-            && class_exists(\core_ai\aiactions\generate_text::class)
-        ) {
-            try {
-                $actionclass = \core_ai\aiactions\generate_text::class;
-                $manager = \core\di::get(\core_ai\manager::class);
-                $providers = $manager->get_providers_for_actions([$actionclass], true);
-                if (!empty($providers[$actionclass])) {
-                    return true;
-                }
-            } catch (\Throwable $e) {
-                debugging('core_ai check failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
-            }
-        }
-
-        // PlayerHUD personal and site keys, opened: a key that cannot be read does not count.
-        foreach (array_keys(\block_playerhud\local\key_store::SITE) as $provider) {
-            if ($personalallowed && \block_playerhud\local\key_store::get_personal($provider) !== '') {
-                return true;
-            }
-            if (\block_playerhud\local\key_store::get_site($provider) !== '') {
-                return true;
-            }
-        }
-
-        // AI Hub keys (personal + site config only — core_ai already checked above).
-        if (class_exists(\local_aihub\local\keys::class)) {
-            $hubproviders = [
-                \local_aihub\local\keys::PROVIDER_GEMINI,
-                \local_aihub\local\keys::PROVIDER_GROQ,
-                \local_aihub\local\keys::PROVIDER_OPENAI,
-            ];
-            foreach ($hubproviders as $provider) {
-                if (\local_aihub\local\keys::get_key($provider) !== '') {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 }
