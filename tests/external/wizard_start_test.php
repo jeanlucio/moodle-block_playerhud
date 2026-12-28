@@ -223,6 +223,22 @@ final class wizard_start_test extends external_base_testcase {
     }
 
     /**
+     * A run with no module selected is refused before anything is recorded.
+     */
+    public function test_wizard_start_refuses_a_run_without_modules(): void {
+        global $DB;
+
+        try {
+            wizard_start::execute($this->instanceid, $this->course->id, '', '', 'short', false);
+            $this->fail('A run without modules was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_wizard_no_module', $e->errorcode);
+        }
+
+        $this->assertSame(0, $DB->count_records('block_playerhud_wizard_runs'));
+    }
+
+    /**
      * A student without block/playerhud:manage must be rejected.
      */
     public function test_wizard_start_requires_manage_capability(): void {

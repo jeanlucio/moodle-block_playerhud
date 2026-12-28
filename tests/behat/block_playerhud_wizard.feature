@@ -35,6 +35,16 @@ Feature: PlayerHUD gamification wizard
     And I should see "Groups (PlayerGroup)" in the "#ph-wizard-external-view" "css_element"
     And I should see "Deadline Extension (latepenalty)" in the "#ph-wizard-external-view" "css_element"
 
+  Scenario: The wizard reopens on the form alone after closing the few activities warning
+    # Items is ticked by default and the course has no activity to receive its drops.
+    When I click on "#ph-wizard-generate-btn" "css_element"
+    Then the "#ph-wizard-confirm-few-activities-view" element is visible
+    When I click on "#ph-wizard-cancel-btn" "css_element"
+    And I wait for the PlayerHUD wizard to close and reload the page
+    And I open the PlayerHUD wizard
+    Then the "#ph-wizard-form" element is visible
+    And "#ph-wizard-confirm-few-activities-view.ph-display-none" "css_element" should exist
+
   Scenario: Teacher generates PlayerCoin from the wizard
     # Items is ticked by default and needs a real AI key — untick it so only the
     # deterministic PlayerCoin mechanic runs.

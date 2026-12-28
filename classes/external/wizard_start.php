@@ -258,6 +258,10 @@ class wizard_start extends external_api {
         $config = \block_playerhud\utils::get_block_config($bi);
 
         $steptypes = wizard_generate::build_step_types($params);
+        if ($steptypes === []) {
+            // A run without steps would never finish on the screen and would leave an empty entry in the history.
+            throw new \moodle_exception('error_wizard_no_module', 'block_playerhud');
+        }
         // The run's own manifest stores the logical module list (unexpanded) — a human reading
         // the run history should see "next_chapter", not 6 individual "story_chapter_N" entries.
         $runid = \block_playerhud\local\wizard::start_run($params['instanceid'], (int) $USER->id, $steptypes);

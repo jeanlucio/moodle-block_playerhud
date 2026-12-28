@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-define(['jquery', 'core/notification', 'core/copy_to_clipboard'], ($, Notification) => {
+define(['jquery', 'core/notification', 'block_playerhud/modal_opener', 'core/copy_to_clipboard'],
+($, Notification, ModalOpener) => {
 
     /**
      * Manage Drops module.
@@ -225,13 +226,7 @@ define(['jquery', 'core/notification', 'core/copy_to_clipboard'], ($, Notificati
 
                     updateGenerator();
 
-                    const modalEl = document.getElementById('ph-codegen-modal');
-                    if (modalEl) {
-                        document.body.appendChild(modalEl);
-                        require(['theme_boost/bootstrap/modal'], (BootstrapModal) => {
-                            new BootstrapModal(modalEl).show();
-                        });
-                    }
+                    ModalOpener.open(document.getElementById('ph-codegen-modal'));
                 }
             });
 

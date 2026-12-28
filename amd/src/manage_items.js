@@ -14,8 +14,9 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_clipboard',
-        'core/modal_save_cancel', 'core/modal_events', 'block_playerhud/modal_error', 'block_playerhud/ai_policy'],
-($, Notification, Ajax, Str, _clipboard, ModalSaveCancel, ModalEvents, ModalError, AiPolicy) => {
+        'core/modal_save_cancel', 'core/modal_events', 'block_playerhud/modal_error', 'block_playerhud/ai_policy',
+        'block_playerhud/modal_opener'],
+($, Notification, Ajax, Str, _clipboard, ModalSaveCancel, ModalEvents, ModalError, AiPolicy, ModalOpener) => {
 
     /**
      * Manage Items module for PlayerHUD.
@@ -65,13 +66,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
             // Explicitly handle AI Modal opening to ensure it works even if moved.
             $('body').on('click', '#btn-open-ai-modal', (e) => {
                 e.preventDefault();
-                const modalEl = document.getElementById('ph-ai-modal');
-                if (modalEl) {
-                    document.body.appendChild(modalEl);
-                    require(['theme_boost/bootstrap/modal'], (BootstrapModal) => {
-                        new BootstrapModal(modalEl).show();
-                    });
-                }
+                ModalOpener.open(document.getElementById('ph-ai-modal'));
             });
 
             // --- 1. BULK ACTIONS ---
@@ -168,13 +163,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                     }));
                 }
 
-                // Open Modal (Bootstrap 5 compatible).
-                const modalEl = document.getElementById('ph-item-modal-view');
-
-                document.body.appendChild(modalEl);
-                require(['theme_boost/bootstrap/modal'], (BootstrapModal) => {
-                    new BootstrapModal(modalEl).show();
-                });
+                ModalOpener.open(document.getElementById('ph-item-modal-view'));
             });
 
             // --- 3. AI GENERATION (EXTERNAL API) ---
@@ -387,10 +376,15 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                     return;
                 }
 
-                // Optionally place a drop for the new coin. The page reloads to show the coin, but a
-                // refusal (no news forum, editing the forum forbidden) is shown first and the reload
-                // waits until it is closed: reloading at once wiped the message, leaving the teacher
-                // with a coin, no drop and no reason.
+                // The coin exists from here on, so every way out reloads the page to show it. A message
+                // is shown first and the reload waits until it is closed: reloading at once wiped it,
+                // leaving the teacher with a coin, no drop and no reason.
+                const alertThenReload = async(message) => {
+                    const alert = await Notification.alert(await Str.get_string('error', 'moodle'), message);
+                    alert.getRoot().on(ModalEvents.hidden, () => window.location.reload());
+                };
+
+                // Optionally place a drop for the new coin.
                 const setupDrop = async() => {
                     let dropResp;
                     try {
@@ -403,16 +397,14 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                             }
                         }])[0];
                     } catch (ex) {
-                        // A real failure: keep its dialog readable instead of reloading under it.
-                        Notification.exception(ex);
+                        await alertThenReload(ex.message);
                         return;
                     }
                     if (dropResp.success) {
                         window.location.reload();
                         return;
                     }
-                    const alert = await Notification.alert(await Str.get_string('error', 'moodle'), dropResp.message);
-                    alert.getRoot().on(ModalEvents.hidden, () => window.location.reload());
+                    await alertThenReload(dropResp.message);
                 };
 
                 try {
@@ -425,17 +417,23 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                     modal.getRoot().find('[data-action="cancel"]').text(
                         config.strings.playercoinDropNo
                     );
+                    let dropRequested = false;
                     modal.getRoot().on(ModalEvents.save, (e) => {
                         e.preventDefault();
+                        dropRequested = true;
                         modal.hide();
                         setupDrop();
                     });
-                    modal.getRoot().on(ModalEvents.cancel, () => {
-                        window.location.reload();
+                    // The "cancel" event only comes from the button; the X, Escape and a click
+                    // outside fire "hidden" alone, which accepting the drop fires as well.
+                    modal.getRoot().on(ModalEvents.hidden, () => {
+                        if (!dropRequested) {
+                            window.location.reload();
+                        }
                     });
                     modal.show();
                 } catch (ex) {
-                    Notification.exception(ex);
+                    await alertThenReload(ex.message);
                 }
             });
 

@@ -24,8 +24,9 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 define([
-    'core/ajax', 'core/str', 'block_playerhud/wizard_octalysis', 'block_playerhud/ai_policy'
-], (Ajax, Str, WizardOctalysis, AiPolicy) => {
+    'core/ajax', 'core/str', 'block_playerhud/wizard_octalysis', 'block_playerhud/ai_policy',
+    'block_playerhud/modal_opener'
+], (Ajax, Str, WizardOctalysis, AiPolicy, ModalOpener) => {
     'use strict';
 
     /**
@@ -136,18 +137,14 @@ define([
 
         let lastRunId = null;
         let contentChanged = false;
+        let generating = false;
         let pendingRetry = null;
 
         /**
          * Opens the wizard modal, hoisting it to the body first (established
          * cross-theme pattern for Bootstrap modals in this plugin).
          */
-        const openModal = () => {
-            document.body.appendChild(modalEl);
-            require(['theme_boost/bootstrap/modal'], (BootstrapModal) => {
-                new BootstrapModal(modalEl).show();
-            });
-        };
+        const openModal = () => ModalOpener.open(modalEl);
 
         const openBtn = document.getElementById('ph-wizard-open-btn');
         if (openBtn) {
@@ -471,11 +468,15 @@ define([
          * generated/undone content shows up immediately, matching the reload-on-close pattern
          * used by the other AI generation modals (manage_items.js, ai_story.js, ai_oracle.js).
          * Otherwise just reopens on the generation form, regardless of which view was showing
-         * when it was last closed.
+         * when it was last closed. A run still in progress goes on in the background, so its view
+         * is left alone: reopening shows how far it is, not a form that could start another run.
          *
          * @return {void}
          */
         const onModalHidden = () => {
+            if (generating) {
+                return;
+            }
             stopHuddyCarousel();
             if (contentChanged) {
                 window.location.reload();
@@ -483,6 +484,7 @@ define([
             }
             setSideView(null);
             setProgressView(false);
+            setConfirmFewActivitiesView(false);
         };
 
         // Detected via the 'show' class instead of listening for the 'hidden.bs.modal' event:
@@ -828,6 +830,23 @@ define([
         };
 
         /**
+         * Runs a generation task, refusing a second one while the first is still going.
+         *
+         * @param {Function} task Async function that resolves when the run ends or stops on an error.
+         */
+        const whileGenerating = async(task) => {
+            if (generating) {
+                return;
+            }
+            generating = true;
+            try {
+                await task();
+            } finally {
+                generating = false;
+            }
+        };
+
+        /**
          * Builds the run params from the form's current state and starts the live progress view.
          * Split out of generateBtn's own click handler so the "few/no activities" confirmation
          * can call it too, once the teacher chooses to continue anyway.
@@ -907,12 +926,12 @@ define([
                 return;
             }
 
-            await beginGeneration();
+            await whileGenerating(beginGeneration);
         });
 
         confirmContinueBtn.addEventListener('click', async() => {
             setConfirmFewActivitiesView(false);
-            await beginGeneration();
+            await whileGenerating(beginGeneration);
         });
 
         confirmCancelBtn.addEventListener('click', () => {
@@ -927,8 +946,10 @@ define([
             pendingRetry = null;
             progressErrorEl.classList.add('ph-display-none');
             progressCloseWarningEl.classList.remove('ph-display-none');
-            await startHuddyCarousel();
-            await retry();
+            await whileGenerating(async() => {
+                await startHuddyCarousel();
+                await retry();
+            });
         });
 
         progressUndoBtn.addEventListener('click', () => {

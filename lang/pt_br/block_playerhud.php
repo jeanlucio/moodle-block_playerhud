@@ -475,6 +475,7 @@ $string['error_trade_lock'] = 'Transação em andamento. Aguarde um momento e te
 $string['error_trade_onetime'] = 'Você já realizou esta troca. Ela só pode ser feita uma vez.';
 $string['error_unknown_mode'] = 'Modo de geração desconhecido.';
 $string['error_use_lock'] = 'Uso em andamento. Aguarde um instante e tente novamente.';
+$string['error_wizard_no_module'] = 'Selecione pelo menos uma mecânica para gerar.';
 $string['error_xp_per_level_min'] = 'O XP por nível deve ser um número inteiro maior ou igual a 1.';
 $string['event_ai_attempt_failed'] = 'Falha em requisição de IA do PlayerHUD';
 $string['event_character_selected'] = 'Personagem do PlayerHUD selecionado';

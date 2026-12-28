@@ -78,6 +78,16 @@ Feature: PlayerHUD item library and drops screens driven by JavaScript
     And I click on "No, create the item only" "button" in the ".modal.show" "css_element"
     Then I should see "PlayerCoin" in the "region-main" "region"
 
+  Scenario: Closing the PlayerCoin drop question with the X still shows the new coin
+    When I click on "Game Master Panel" "link" in the "PlayerHUD" "block"
+    And I close block drawer if open
+    And I click on "button.dropdown-toggle-split[aria-label='Create PlayerCoin']" "css_element"
+    And I click on "#btn-create-playercoin" "css_element"
+    And I should see "Create PlayerCoin" in the ".modal.show" "css_element"
+    And I click on ".modal.show .modal-header [data-action='hide']" "css_element"
+    And I wait until ".ph-preview-trigger" "css_element" exists
+    Then I should see "PlayerCoin" in the "region-main" "region"
+
   Scenario: Teacher creates the avatar pack after confirming
     When I click on "Game Master Panel" "link" in the "PlayerHUD" "block"
     And I close block drawer if open
