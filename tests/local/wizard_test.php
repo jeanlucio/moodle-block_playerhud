@@ -291,12 +291,14 @@ final class wizard_test extends advanced_testcase {
         $player = \block_playerhud\game::get_player($this->instanceid, (int) $student->id);
         $DB->set_field('block_playerhud_user', 'currentxp', 100, ['id' => $player->id]);
 
-        // An item worth 10 XP the student is holding once.
+        // An item worth 10 XP the student is holding once in the older inventory table.
         $itemid = $this->create_item();
         $DB->insert_record('block_playerhud_inventory', (object) [
             'userid' => $student->id, 'itemid' => $itemid, 'dropid' => 0,
             'source' => 'map', 'timecreated' => time(), 'xpawarded' => 10,
         ]);
+        // A second copy as items are granted today, in the stack and its log: 10 XP on top of the 100.
+        external_items::grant($this->instanceid, $itemid, (int) $student->id, 1, 'map', false);
 
         // A quest worth 15 XP the student has already claimed.
         $questid = (int) $DB->insert_record('block_playerhud_quests', (object) [
@@ -321,9 +323,11 @@ final class wizard_test extends advanced_testcase {
         $this->assertFalse($DB->record_exists('block_playerhud_items', ['id' => $itemid]));
         $this->assertFalse($DB->record_exists('block_playerhud_quests', ['id' => $questid]));
         $this->assertFalse($DB->record_exists('block_playerhud_inventory', ['itemid' => $itemid]));
+        $this->assertFalse($DB->record_exists('block_playerhud_stack', ['itemid' => $itemid]));
+        $this->assertFalse($DB->record_exists('block_playerhud_stack_log', ['itemid' => $itemid]));
         $this->assertFalse($DB->record_exists('block_playerhud_quest_log', ['questid' => $questid]));
 
-        // ...and the 10 + 15 XP they granted has been taken back.
+        // ...and the 10 + 10 + 15 XP they granted has been taken back.
         $this->assertSame(75, (int) $DB->get_field('block_playerhud_user', 'currentxp', ['id' => $player->id]));
     }
 

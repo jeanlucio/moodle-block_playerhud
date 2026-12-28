@@ -160,10 +160,13 @@ final class collect_item_test extends external_base_testcase {
         $result = collect_item::execute($this->instanceid, $dropid, $this->course->id, $this->drop_code($dropid));
 
         $this->assertFalse($result['success']);
-        $this->assertEquals(
+        $this->assertSame(get_string('limitreached', 'block_playerhud'), $result['message']);
+        // Collection writes to the stack and its log; the inventory only holds the seeded pickup.
+        $this->assertSame(0, $DB->count_records('block_playerhud_stack', ['userid' => $USER->id]));
+        $this->assertSame(0, $DB->count_records('block_playerhud_stack_log', ['userid' => $USER->id]));
+        $this->assertSame(
             1,
-            $DB->count_records('block_playerhud_inventory', ['userid' => $USER->id, 'dropid' => $dropid]),
-            'No extra inventory record must be created once the limit is reached.'
+            \block_playerhud\local\external_items::get_available_quantity($this->instanceid, (int) $item->id, (int) $USER->id)
         );
     }
 
