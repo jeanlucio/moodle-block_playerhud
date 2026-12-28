@@ -248,6 +248,7 @@ final class insert_drop_shortcode_test extends external_base_testcase {
         ]);
 
         $this->assertFalse($results[0]['success']);
+        $this->assertSame(get_string('distribute_err_field', 'block_playerhud'), $results[0]['message']);
         $this->assertTrue($results[1]['success']);
         $content2 = $DB->get_field('page', 'content', ['id' => $page2->id]);
         $this->assertStringContainsString('code=' . $code2, $content2);
@@ -257,6 +258,8 @@ final class insert_drop_shortcode_test extends external_base_testcase {
      * Inserting the same drop twice is rejected the second time.
      */
     public function test_insert_duplicate_is_rejected(): void {
+        global $DB;
+
         $page = $this->getDataGenerator()->create_module('page', [
             'course'  => $this->course->id,
             'content' => '',
@@ -264,7 +267,9 @@ final class insert_drop_shortcode_test extends external_base_testcase {
         $item       = $this->create_item($this->instanceid, 'Gem');
         [$dropid]   = $this->create_drop($item->id);
 
-        insert_drop_shortcode::execute($this->instanceid, $this->course->id, $dropid, $page->cmid, 'content', 'top');
+        $first = insert_drop_shortcode::execute($this->instanceid, $this->course->id, $dropid, $page->cmid, 'content', 'top');
+        $this->assertTrue($first['success']);
+        $content = $DB->get_field('page', 'content', ['id' => $page->id]);
         $second = insert_drop_shortcode::execute(
             $this->instanceid,
             $this->course->id,
@@ -275,12 +280,16 @@ final class insert_drop_shortcode_test extends external_base_testcase {
         );
 
         $this->assertFalse($second['success']);
+        $this->assertSame(get_string('distribute_already_inserted', 'block_playerhud'), $second['message']);
+        $this->assertSame($content, $DB->get_field('page', 'content', ['id' => $page->id]));
     }
 
     /**
      * A drop from another block instance cannot be inserted (not found).
      */
     public function test_insert_rejects_drop_from_other_instance(): void {
+        global $DB;
+
         $page = $this->getDataGenerator()->create_module('page', [
             'course'  => $this->course->id,
             'content' => '',
@@ -300,6 +309,8 @@ final class insert_drop_shortcode_test extends external_base_testcase {
         );
 
         $this->assertFalse($result['success']);
+        $this->assertSame(get_string('invalidrecord', 'error'), $result['message']);
+        $this->assertSame('', $DB->get_field('page', 'content', ['id' => $page->id]));
     }
 
     /**

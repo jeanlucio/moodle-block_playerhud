@@ -92,6 +92,7 @@ final class execute_chat_action_test extends external_base_testcase {
         );
 
         $this->assertFalse($result['success']);
+        $this->assertSame(get_string('assistant_error_unknown_action', 'block_playerhud'), $result['message']);
         $this->assertEmpty($result['redirect_url']);
     }
 
@@ -107,6 +108,7 @@ final class execute_chat_action_test extends external_base_testcase {
         );
 
         $this->assertFalse($result['success']);
+        $this->assertSame(get_string('assistant_error_bad_params', 'block_playerhud'), $result['message']);
     }
 
     /**

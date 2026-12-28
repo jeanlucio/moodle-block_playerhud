@@ -1068,16 +1068,19 @@ final class generator_test extends external_base_testcase {
         $port = (int) substr($name, strrpos($name, ':') + 1);
         fclose($probe);
 
-        // A throwaway TLS server that answers 200 to whoever completes the handshake.
+        // A throwaway TLS server that gives a good answer to whoever completes the handshake, so a client
+        // that skipped the verification would report a success.
+        $answer = '{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}';
         $serverscript = '$c = stream_context_create(["ssl" => ["local_cert" => $argv[1], "verify_peer" => false]]);'
             . '$s = stream_socket_server("ssl://127.0.0.1:" . $argv[2], $e, $m, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $c);'
             . 'while ($k = @stream_socket_accept($s, 10)) {'
             . '  fread($k, 8192);'
-            . '  fwrite($k, "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\n{}");'
+            . '  fwrite($k, "HTTP/1.1 200 OK\\r\\nContent-Length: " . strlen($argv[3])'
+            . '    . "\\r\\nConnection: close\\r\\n\\r\\n" . $argv[3]);'
             . '  fclose($k);'
             . '}';
         $process = proc_open(
-            [PHP_BINARY, '-r', $serverscript, $pemfile, (string) $port],
+            [PHP_BINARY, '-r', $serverscript, $pemfile, (string) $port, $answer],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -1100,6 +1103,8 @@ final class generator_test extends external_base_testcase {
         }
 
         $this->assertFalse($result['success']);
+        // Any other failure (the server not starting, an empty answer) would prove nothing about the certificate.
+        $this->assertStringContainsStringIgnoringCase('certificate', $result['message']);
     }
 
     /**

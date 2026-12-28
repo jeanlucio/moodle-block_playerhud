@@ -63,7 +63,7 @@ final class wizard_test extends advanced_testcase {
         global $DB;
         return (int) $DB->insert_record('block_playerhud_items', (object) [
             'blockinstanceid' => $this->instanceid, 'name' => 'Item', 'xp' => 10, 'enabled' => 1,
-            'maxusage' => 1, 'respawntime' => 0, 'tradable' => 1, 'secret' => 0, 'required_class_id' => '0',
+            'tradable' => 1, 'secret' => 0, 'required_class_id' => '0',
             'timecreated' => time(), 'timemodified' => time(),
         ]);
     }

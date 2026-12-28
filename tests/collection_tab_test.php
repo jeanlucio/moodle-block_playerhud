@@ -92,6 +92,10 @@ final class collection_tab_test extends advanced_testcase {
             $this->markTestSkipped('Requires local_latepenalty.');
         }
 
+        // Without an activity in the course the rules are never queried, memoised or not.
+        $module = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $this->enable_lp_rule($module->cmid);
+
         // Owned items only: the deadline_extension detail block (where get_lp_activities() is
         // called) is skipped entirely for unowned items.
         $item1 = $this->create_item('Extra Time A', 'deadline_extension');
@@ -113,15 +117,21 @@ final class collection_tab_test extends advanced_testcase {
         $ref = new \ReflectionMethod($tab, 'get_lp_activities');
         $ref->setAccessible(true);
 
+        // The core caches the context and the course modules on its own: warmed here, so the only
+        // query left to count is the one to local_latepenalty_rules.
+        \context_block::instance($this->instanceid)->get_course_context();
+        $this->assertTrue(get_fast_modinfo($this->course->id)->get_cm($module->cmid)->uservisible);
+
         $beforefirst = $DB->perf_get_queries();
-        $ref->invoke($tab);
+        $activities = $ref->invoke($tab);
         $firstcallqueries = $DB->perf_get_queries() - $beforefirst;
 
         $beforesecond = $DB->perf_get_queries();
-        $ref->invoke($tab);
+        $this->assertSame($activities, $ref->invoke($tab));
         $secondcallqueries = $DB->perf_get_queries() - $beforesecond;
 
-        $this->assertGreaterThan(0, $firstcallqueries, 'The first call must actually query local_latepenalty_rules.');
+        $this->assertSame([(int) $module->cmid], array_map('intval', array_keys($activities)));
+        $this->assertSame(1, $firstcallqueries, 'The first call must actually query local_latepenalty_rules.');
         $this->assertSame(0, $secondcallqueries, 'A second call to get_lp_activities() must not hit the database.');
 
         // End-to-end: the real render (two owned deadline_extension items) still works and
@@ -129,7 +139,7 @@ final class collection_tab_test extends advanced_testcase {
         $data = $tab->export_for_template($output);
         $found = $this->find_item($data, $item1->id);
         $this->assertNotNull($found);
-        $this->assertArrayHasKey('lp_activities', $found);
+        $this->assertEquals([$module->cmid], array_column($found['lp_activities'], 'cmid'));
     }
 
     /**
