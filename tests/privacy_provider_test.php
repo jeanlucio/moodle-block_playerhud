@@ -1095,6 +1095,109 @@ final class privacy_provider_test extends advanced_testcase {
     }
 
     /**
+     * The database finds the rows to delete by itself: listing their ids would exceed the parameters a query accepts
+     * in a large class, and core marks the context as cleaned even when the deletion fails.
+     */
+    public function test_delete_data_for_users_does_not_read_the_rows_first(): void {
+        global $DB;
+
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed_user($user->id);
+        $approved = new approved_userlist($this->context, 'block_playerhud', [$user->id]);
+
+        $before = $DB->perf_get_reads();
+        provider::delete_data_for_users($approved);
+
+        $this->assertSame($before, $DB->perf_get_reads());
+        $this->assertSame(0, $this->total_user_rows($user->id));
+    }
+
+    /**
+     * A list of users longer than one batch is deleted to the end, and only from the block asked for.
+     */
+    public function test_delete_data_for_users_covers_every_batch_of_this_block_only(): void {
+        global $DB;
+
+        $first = $this->getDataGenerator()->create_user();
+        $last = $this->getDataGenerator()->create_user();
+        $survivor = $this->getDataGenerator()->create_user();
+        foreach ([$first, $last, $survivor] as $user) {
+            $this->seed_user($user->id);
+        }
+
+        // The same user has data, and a wizard manifest, in another block too.
+        $target = $this->instanceid;
+        $this->instanceid = $DB->insert_record('block_instances', (object) array_diff_key(
+            (array) $DB->get_record('block_instances', ['id' => $target], '*', MUST_EXIST),
+            ['id' => 0]
+        ));
+        $this->itemid = null;
+        $this->seed_user($first->id);
+        foreach ($DB->get_records('block_playerhud_wizard_runs') as $run) {
+            $DB->insert_record('block_playerhud_wizard_objects', (object) [
+                'runid' => $run->id, 'objecttable' => 'block_playerhud_items', 'objectid' => 1, 'timecreated' => time(),
+            ]);
+            $DB->insert_record('block_playerhud_wizard_shortcodes', (object) [
+                'runid' => $run->id, 'dropid' => 1, 'cmid' => 1, 'field' => 'intro', 'timecreated' => time(),
+            ]);
+        }
+
+        // Ids of no user in between push the last one into the third batch.
+        $userids = array_merge([(int) $first->id], range(900000000, 900002100), [(int) $last->id]);
+        provider::delete_data_for_users(new approved_userlist($this->context, 'block_playerhud', $userids));
+
+        $this->assertSame(9, $this->total_user_rows($first->id), 'Only the rows of the other block are left.');
+        $this->assertSame(1, $DB->count_records('block_playerhud_user', [
+            'userid' => $first->id, 'blockinstanceid' => $this->instanceid,
+        ]));
+        $this->assertSame(1, $DB->count_records('block_playerhud_stack_log', [
+            'userid' => $first->id, 'itemid' => $this->itemid,
+        ]));
+        $this->assertSame(0, $this->total_user_rows($last->id));
+        $this->assertSame(9, $this->total_user_rows($survivor->id));
+
+        // The manifests left are the ones of the runs left: the survivor's and the one of the other block.
+        $runids = array_map('intval', $DB->get_fieldset_select('block_playerhud_wizard_runs', 'id', '1 = 1'));
+        $this->assertCount(2, $runids);
+        foreach (['block_playerhud_wizard_objects', 'block_playerhud_wizard_shortcodes'] as $table) {
+            $left = array_map('intval', $DB->get_fieldset_select($table, 'runid', '1 = 1'));
+            $this->assertEqualsCanonicalizing($runids, $left);
+        }
+    }
+
+    /**
+     * A failure half way undoes what was already deleted, instead of leaving part of the data behind.
+     */
+    public function test_delete_data_for_users_rolls_back_on_failure(): void {
+        global $DB;
+
+        $error = new \dml_write_exception('Simulated');
+        $transaction = $this->createMock(\moodle_transaction::class);
+        $transaction->expects($this->never())->method('allow_commit');
+        $transaction->expects($this->once())->method('rollback')->with($error)->willThrowException($error);
+
+        $realdb = $DB;
+        $DB = $this->createMock(\moodle_database::class);
+        $DB->method('start_delegated_transaction')->willReturn($transaction);
+        $DB->method('get_in_or_equal')->willReturn(['= :u', ['u' => 1]]);
+        $DB->method('delete_records_select')->willReturnCallback(static function (string $table) use ($error): bool {
+            if ($table === 'block_playerhud_stack_log') {
+                throw $error;
+            }
+            return true;
+        });
+
+        try {
+            provider::delete_data_for_users(new approved_userlist($this->context, 'block_playerhud', [1]));
+            $this->fail('The failure must reach the caller.');
+        } catch (\dml_write_exception $e) {
+            $this->assertSame($error, $e);
+        } finally {
+            $DB = $realdb;
+        }
+    }
+
+    /**
      * Test that every entry point safely ignores non-block contexts without touching data.
      */
     public function test_guards_ignore_non_block_contexts(): void {

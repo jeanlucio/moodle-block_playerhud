@@ -36,6 +36,9 @@ class provider implements
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider,
     \core_privacy\local\request\user_preference_provider {
+    /** @var int Users whose data is deleted by the same query, well below the number of parameters a query accepts. */
+    protected const DELETE_BATCH = 1000;
+
     /**
      * Returns metadata about the data stored by this plugin.
      *
@@ -657,6 +660,9 @@ class provider implements
     /**
      * Helper function to delete data for a list of users in a context.
      *
+     * The rows are found by the database itself, never by a list of their ids: a large class has more log rows than
+     * a single query accepts as parameters, and core marks the context as cleaned even when the deletion fails.
+     *
      * @param int $instanceid The block instance ID.
      * @param array $userids The list of user IDs.
      */
@@ -667,99 +673,35 @@ class provider implements
             return;
         }
 
-        [$usql, $uparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $params = array_merge(['instanceid' => $instanceid], $uparams);
+        // Child tables come before the parent rows their subquery reads: the wizard manifest is found through
+        // block_playerhud_wizard_runs, which is deleted last.
+        $runs = 'runid IN (SELECT id FROM {block_playerhud_wizard_runs} WHERE blockinstanceid = :instanceid AND userid';
+        $items = 'itemid IN (SELECT id FROM {block_playerhud_items} WHERE blockinstanceid = :instanceid) AND userid';
+        $quests = 'questid IN (SELECT id FROM {block_playerhud_quests} WHERE blockinstanceid = :instanceid) AND userid';
+        $trades = 'tradeid IN (SELECT id FROM {block_playerhud_trades} WHERE blockinstanceid = :instanceid) AND userid';
+        $direct = 'blockinstanceid = :instanceid AND userid';
 
-        // 1. Delete main tables.
-        $DB->delete_records_select(
-            'block_playerhud_user',
-            "blockinstanceid = :instanceid AND userid $usql",
-            $params
-        );
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            foreach (array_chunk($userids, self::DELETE_BATCH) as $batch) {
+                [$usql, $params] = $DB->get_in_or_equal($batch, SQL_PARAMS_NAMED);
+                $params['instanceid'] = $instanceid;
 
-        $DB->delete_records_select(
-            'block_playerhud_rpg_progress',
-            "blockinstanceid = :instanceid AND userid $usql",
-            $params
-        );
-
-        $DB->delete_records_select(
-            'block_playerhud_ai_logs',
-            "blockinstanceid = :instanceid AND userid $usql",
-            $params
-        );
-
-        // Wizard rollback manifest (children) must go before their parent wizard runs, or the
-        // rows are left dangling with a runid that no longer exists in block_playerhud_wizard_runs.
-        $sqlwizardruns = "SELECT id FROM {block_playerhud_wizard_runs}
-                            WHERE blockinstanceid = :instanceid AND userid $usql";
-        $wizardrunrecords = $DB->get_records_sql($sqlwizardruns, $params);
-        if ($wizardrunrecords) {
-            $runids = array_keys($wizardrunrecords);
-            [$rdelsql, $rdelparams] = $DB->get_in_or_equal($runids);
-            $DB->delete_records_select('block_playerhud_wizard_objects', "runid $rdelsql", $rdelparams);
-            $DB->delete_records_select('block_playerhud_wizard_shortcodes', "runid $rdelsql", $rdelparams);
-        }
-
-        $DB->delete_records_select(
-            'block_playerhud_wizard_runs',
-            "blockinstanceid = :instanceid AND userid $usql",
-            $params
-        );
-
-        // 2. Delete Inventory (JOIN with Items).
-        $sqlinv = "SELECT inv.id FROM {block_playerhud_inventory} inv
-                    JOIN {block_playerhud_items} it ON inv.itemid = it.id
-                    WHERE it.blockinstanceid = :instanceid AND inv.userid $usql";
-        $invrecords = $DB->get_records_sql($sqlinv, $params);
-        if ($invrecords) {
-            $invids = array_keys($invrecords);
-            [$delsql, $delparams] = $DB->get_in_or_equal($invids);
-            $DB->delete_records_select('block_playerhud_inventory', "id $delsql", $delparams);
-        }
-
-        // 2b. Delete item quantity balance (JOIN with Items).
-        $sqlstack = "SELECT s.id FROM {block_playerhud_stack} s
-                      JOIN {block_playerhud_items} it ON s.itemid = it.id
-                      WHERE it.blockinstanceid = :instanceid AND s.userid $usql";
-        $stackrecords = $DB->get_records_sql($sqlstack, $params);
-        if ($stackrecords) {
-            $stackids = array_keys($stackrecords);
-            [$sdelsql, $sdelparams] = $DB->get_in_or_equal($stackids);
-            $DB->delete_records_select('block_playerhud_stack', "id $sdelsql", $sdelparams);
-        }
-
-        // 2c. Delete item quantity ledger (JOIN with Items).
-        $sqlstacklog = "SELECT sl.id FROM {block_playerhud_stack_log} sl
-                          JOIN {block_playerhud_items} it ON sl.itemid = it.id
-                         WHERE it.blockinstanceid = :instanceid AND sl.userid $usql";
-        $stacklogrecords = $DB->get_records_sql($sqlstacklog, $params);
-        if ($stacklogrecords) {
-            $stacklogids = array_keys($stacklogrecords);
-            [$sldelsql, $sldelparams] = $DB->get_in_or_equal($stacklogids);
-            $DB->delete_records_select('block_playerhud_stack_log', "id $sldelsql", $sldelparams);
-        }
-
-        // 3. Delete Quest Logs.
-        $sqlquest = "SELECT ql.id FROM {block_playerhud_quest_log} ql
-                      JOIN {block_playerhud_quests} q ON ql.questid = q.id
-                      WHERE q.blockinstanceid = :instanceid AND ql.userid $usql";
-        $questrecords = $DB->get_records_sql($sqlquest, $params);
-        if ($questrecords) {
-            $qlids = array_keys($questrecords);
-            [$qdelsql, $qdelparams] = $DB->get_in_or_equal($qlids);
-            $DB->delete_records_select('block_playerhud_quest_log', "id $qdelsql", $qdelparams);
-        }
-
-        // 4. Delete Trade Logs.
-        $sqltrade = "SELECT tl.id FROM {block_playerhud_trade_log} tl
-                      JOIN {block_playerhud_trades} t ON tl.tradeid = t.id
-                      WHERE t.blockinstanceid = :instanceid AND tl.userid $usql";
-        $traderecords = $DB->get_records_sql($sqltrade, $params);
-        if ($traderecords) {
-            $tlids = array_keys($traderecords);
-            [$tdelsql, $tdelparams] = $DB->get_in_or_equal($tlids);
-            $DB->delete_records_select('block_playerhud_trade_log', "id $tdelsql", $tdelparams);
+                $DB->delete_records_select('block_playerhud_wizard_objects', "$runs $usql)", $params);
+                $DB->delete_records_select('block_playerhud_wizard_shortcodes', "$runs $usql)", $params);
+                $DB->delete_records_select('block_playerhud_wizard_runs', "$direct $usql", $params);
+                $DB->delete_records_select('block_playerhud_inventory', "$items $usql", $params);
+                $DB->delete_records_select('block_playerhud_stack', "$items $usql", $params);
+                $DB->delete_records_select('block_playerhud_stack_log', "$items $usql", $params);
+                $DB->delete_records_select('block_playerhud_quest_log', "$quests $usql", $params);
+                $DB->delete_records_select('block_playerhud_trade_log', "$trades $usql", $params);
+                $DB->delete_records_select('block_playerhud_rpg_progress', "$direct $usql", $params);
+                $DB->delete_records_select('block_playerhud_ai_logs', "$direct $usql", $params);
+                $DB->delete_records_select('block_playerhud_user', "$direct $usql", $params);
+            }
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
         }
     }
 
