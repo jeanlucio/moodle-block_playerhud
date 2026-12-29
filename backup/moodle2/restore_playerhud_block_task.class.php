@@ -17,6 +17,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/blocks/playerhud/backup/moodle2/restore_playerhud_stepslib.php');
+require_once($CFG->dirroot . '/blocks/playerhud/backup/moodle2/restore_playerhud_help_decode_content.class.php');
 
 /**
  * Restore task for the PlayerHUD block.
@@ -64,12 +65,19 @@ class restore_playerhud_block_task extends restore_block_task {
     }
 
     /**
-     * Define the decode contents.
+     * Define the decode contents: every text the backup may have written with encoded links to this site.
      *
      * @return array
      */
     public static function define_decode_contents() {
-        return [];
+        return [
+            new restore_decode_content('block_playerhud_items', ['description'], 'playerhud_item'),
+            new restore_decode_content('block_playerhud_quests', ['description'], 'playerhud_quest'),
+            new restore_decode_content('block_playerhud_classes', ['description'], 'playerhud_class'),
+            new restore_decode_content('block_playerhud_chapters', ['intro_text'], 'playerhud_chapter'),
+            new restore_decode_content('block_playerhud_story_nodes', ['content'], 'playerhud_node'),
+            new restore_playerhud_help_decode_content('block_instances', 'configdata', 'block_instance'),
+        ];
     }
 
     /**

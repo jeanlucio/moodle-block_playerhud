@@ -75,17 +75,7 @@ class tab_rules implements renderable, templatable {
      * @return array Context data for the template.
      */
     public function export_for_template(renderer_base $output): array {
-        $rawcontent = '';
-
-        // Safely retrieve help_content from block configuration.
-        // It can be a simple string or an array if using the editor field.
-        if (isset($this->config->help_content)) {
-            if (is_array($this->config->help_content)) {
-                $rawcontent = $this->config->help_content['text'] ?? '';
-            } else {
-                $rawcontent = (string)$this->config->help_content;
-            }
-        }
+        $rawcontent = \block_playerhud\utils::get_help_text($this->config);
 
         // Use explicit flag when present; legacy blocks without the flag fall back
         // to empty-content detection to preserve their existing behaviour.

@@ -144,25 +144,37 @@ class story_manager {
             return $progress;
         }
 
-        $newprogress = new \stdClass();
-        $newprogress->blockinstanceid   = $instanceid;
-        $newprogress->userid            = $userid;
-        $newprogress->classid           = 0;
-        $newprogress->karma             = 0;
-        $newprogress->current_nodes     = json_encode([]);
-        $newprogress->completed_chapters = json_encode([]);
-        $newprogress->timecreated       = time();
-        $newprogress->timemodified      = $newprogress->timecreated;
+        // Nothing in the table refuses a second row for the same user: two devices opening the story for the
+        // first time together would each add one. The key differs from the one make_choice() already holds.
+        $lockfactory = \core\lock\lock_config::get_lock_factory('block_playerhud');
+        $lock = $lockfactory->get_lock('progress_usr_' . $userid . '_inst_' . $instanceid, 10);
+        if (!$lock) {
+            throw new \moodle_exception('error_story_lock', 'block_playerhud');
+        }
 
         try {
-            $id = $DB->insert_record('block_playerhud_rpg_progress', $newprogress);
-            return $DB->get_record('block_playerhud_rpg_progress', ['id' => $id]);
-        } catch (\Exception $e) {
-            unset($e);
-            return $DB->get_record(
+            $progress = $DB->get_record(
                 'block_playerhud_rpg_progress',
                 ['blockinstanceid' => $instanceid, 'userid' => $userid]
             );
+            if ($progress) {
+                return $progress;
+            }
+
+            $now = time();
+            $id = $DB->insert_record('block_playerhud_rpg_progress', (object) [
+                'blockinstanceid'    => $instanceid,
+                'userid'             => $userid,
+                'classid'            => 0,
+                'karma'              => 0,
+                'current_nodes'      => json_encode([]),
+                'completed_chapters' => json_encode([]),
+                'timecreated'        => $now,
+                'timemodified'       => $now,
+            ]);
+            return $DB->get_record('block_playerhud_rpg_progress', ['id' => $id], '*', MUST_EXIST);
+        } finally {
+            $lock->release();
         }
     }
 

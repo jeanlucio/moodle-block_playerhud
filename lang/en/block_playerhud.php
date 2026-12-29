@@ -959,7 +959,6 @@ $string['report_src_quest'] = 'Quest reward';
 $string['report_src_revoked'] = 'Revoked by Game Master';
 $string['report_src_shop'] = 'Bought in shop';
 $string['report_src_teacher'] = 'Granted by Game Master';
-$string['report_status_completed'] = 'Completed';
 $string['report_status_level'] = 'Level / XP';
 $string['report_status_transaction'] = 'Transaction Executed';
 $string['report_total_xp'] = 'Total XP Earned by Students';

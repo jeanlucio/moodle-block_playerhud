@@ -27,6 +27,11 @@ engajamento de acordo com seus objetivos pedagógicos.
 
 <p class="page-hint">👈 Use a barra lateral para ir a qualquer seção desta página.</p>
 
+<div class="video-embed">
+  <iframe src="https://www.youtube-nocookie.com/embed/QDVmGMYfBH0" title="Suíte PlayerHUD — Demonstração de gamificação para Moodle (Português)" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
+<p class="video-caption">🎬 <a href="https://youtu.be/QDVmGMYfBH0" target="_blank" rel="noopener">Assistir no YouTube (Português)</a> · <a href="https://youtu.be/GQzy9Ewi-mM" target="_blank" rel="noopener">Watch in English</a></p>
+
 ---
 
 <span id="screenshots"></span>

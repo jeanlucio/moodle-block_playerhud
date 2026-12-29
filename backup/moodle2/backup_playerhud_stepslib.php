@@ -28,8 +28,14 @@ class backup_playerhud_block_structure_step extends backup_block_structure_step 
      * @return backup_nested_element
      */
     protected function define_structure() {
+        global $DB;
+
         // 1. Root element.
         $playerhud = new backup_nested_element('playerhud', ['id'], null);
+
+        // The custom help text lives in the block configuration, which the core copies without encoding its
+        // links (it handles plain text only and this is an editor value). It travels here as well for that.
+        $help = new backup_nested_element('help', ['id'], ['text']);
 
         // 2. Game Content Structure.
         $items = new backup_nested_element('items');
@@ -137,6 +143,8 @@ class backup_playerhud_block_structure_step extends backup_block_structure_step 
         ]);
 
         // 4. Hierarchy.
+        $playerhud->add_child($help);
+
         $playerhud->add_child($items);
         $items->add_child($item);
 
@@ -184,6 +192,11 @@ class backup_playerhud_block_structure_step extends backup_block_structure_step 
         $rpgprogresses->add_child($rpgprogress);
 
         // 5. Data Sources.
+        $blockid = (int) $this->task->get_blockid();
+        $blockinstance = $DB->get_record('block_instances', ['id' => $blockid], 'id, configdata', MUST_EXIST);
+        $helptext = \block_playerhud\utils::get_help_text(\block_playerhud\utils::get_block_config($blockinstance));
+        $help->set_source_array($helptext === '' ? [] : [['id' => $blockid, 'text' => $helptext]]);
+
         $item->set_source_table('block_playerhud_items', ['blockinstanceid' => backup::VAR_BLOCKID]);
         $drop->set_source_table('block_playerhud_drops', ['blockinstanceid' => backup::VAR_BLOCKID]);
 

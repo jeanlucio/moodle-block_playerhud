@@ -121,6 +121,7 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
     protected function define_structure() {
         $paths = [];
         // Content.
+        $paths[] = new restore_path_element('help', '/block/playerhud/help');
         $paths[] = new restore_path_element('item', '/block/playerhud/items/item');
         $paths[] = new restore_path_element('drop', '/block/playerhud/drops/drop');
         $paths[] = new restore_path_element('quest', '/block/playerhud/quests/quest');
@@ -178,6 +179,22 @@ class restore_playerhud_block_structure_step extends restore_structure_step {
         }
 
         return $paths;
+    }
+
+    /**
+     * Puts the help text with its encoded links in the configuration, for the final decoding of the restore.
+     *
+     * @param array $data The help element of the backup.
+     * @return void
+     */
+    public function process_help(array $data): void {
+        global $DB;
+
+        $blockid = (int) $this->task->get_blockid();
+        $blockinstance = $DB->get_record('block_instances', ['id' => $blockid], 'id, configdata', MUST_EXIST);
+        $config = \block_playerhud\utils::get_block_config($blockinstance);
+        \block_playerhud\utils::set_help_text($config, (string) $data['text']);
+        $DB->set_field('block_instances', 'configdata', base64_encode(serialize($config)), ['id' => $blockid]);
     }
 
     /**

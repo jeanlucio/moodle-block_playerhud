@@ -211,15 +211,90 @@ final class tab_quests_test extends advanced_testcase {
     }
 
     /**
-     * get_type_label() maps every quest type constant to a non-placeholder label, and
-     * falls back to '-' for an unrecognised type.
+     * Quantities of the reward item and how the card shows them.
+     *
+     * @return array[]
      */
-    public function test_get_type_label_maps_known_types_and_falls_back(): void {
-        $tab = new tab_quests(new \stdClass(), $this->make_player(), $this->instanceid, $this->course->id);
-        $method = new \ReflectionMethod($tab, 'get_type_label');
-        $method->setAccessible(true);
+    public static function reward_quantity_provider(): array {
+        return [
+            'one unit' => [1, '10 XP + Coin"'],
+            'many units' => [50, '10 XP + Coin x50"'],
+        ];
+    }
 
-        $this->assertNotSame('-', $method->invoke($tab, quest::TYPE_XP_TOTAL));
-        $this->assertSame('-', $method->invoke($tab, 999));
+    /**
+     * The card tells how many units of the reward item the student gets, claimed or not.
+     *
+     * @dataProvider reward_quantity_provider
+     * @param int $quantity Units given by the quest.
+     * @param string $expected End of the title of the reward badge.
+     */
+    public function test_display_shows_the_quantity_of_the_reward_item(int $quantity, string $expected): void {
+        global $DB;
+
+        $itemid = $DB->insert_record('block_playerhud_items', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Coin', 'xp' => 0, 'image' => '',
+            'description' => '', 'enabled' => 1, 'secret' => 0, 'timecreated' => time(), 'timemodified' => time(),
+        ]);
+        $openid = $this->create_always_completable_quest('Open');
+        $claimedid = $this->create_always_completable_quest('Claimed');
+        foreach ([$openid, $claimedid] as $questid) {
+            $DB->update_record('block_playerhud_quests', (object) [
+                'id' => $questid, 'reward_itemid' => $itemid, 'reward_itemqty' => $quantity,
+            ]);
+        }
+        $DB->insert_record('block_playerhud_quest_log', (object) [
+            'questid' => $claimedid, 'userid' => $this->user->id, 'timecreated' => time(),
+        ]);
+
+        $tab = new tab_quests(new \stdClass(), $this->make_player(), $this->instanceid, $this->course->id);
+
+        $this->assertSame(2, substr_count($tab->display(), $expected));
+    }
+
+    /**
+     * Orders of the list and the quests in each of them.
+     *
+     * @return array[]
+     */
+    public static function sort_provider(): array {
+        return [
+            'default' => ['', ['Água', 'Banana', 'Nível 3', 'Nível 10', 'Zebra']],
+            'name, descending' => ['name_desc', ['Zebra', 'Nível 10', 'Nível 3', 'Banana', 'Água']],
+            'claimed first' => ['claimed_first', ['Banana', 'Água', 'Nível 3', 'Nível 10', 'Zebra']],
+            'missing first' => ['missing', ['Água', 'Nível 3', 'Nível 10', 'Zebra', 'Banana']],
+            'most XP first' => ['xp_desc', ['Zebra', 'Água', 'Banana', 'Nível 3', 'Nível 10']],
+            'least XP first' => ['xp_asc', ['Água', 'Banana', 'Nível 3', 'Nível 10', 'Zebra']],
+        ];
+    }
+
+    /**
+     * Names follow the alphabet of the language, also when they only break a tie.
+     *
+     * @dataProvider sort_provider
+     * @param string $sort Order asked for, empty for the default one.
+     * @param string[] $expected Names in the expected order.
+     */
+    public function test_display_sorts_accented_names_in_their_place(string $sort, array $expected): void {
+        global $DB;
+
+        $ids = [];
+        foreach (['Zebra', 'Nível 10', 'Banana', 'Água', 'Nível 3'] as $name) {
+            $ids[$name] = $this->create_always_completable_quest($name);
+        }
+        $DB->set_field('block_playerhud_quests', 'reward_xp', 90, ['id' => $ids['Zebra']]);
+        $DB->insert_record('block_playerhud_quest_log', (object) [
+            'questid' => $ids['Banana'], 'userid' => $this->user->id, 'timecreated' => time(),
+        ]);
+        if ($sort !== '') {
+            $_GET['sort'] = $sort;
+        }
+
+        $tab = new tab_quests(new \stdClass(), $this->make_player(), $this->instanceid, $this->course->id);
+        $html = $tab->display();
+        unset($_GET['sort']);
+
+        preg_match_all('/ph-text-truncate-2lines-inner">(' . implode('|', array_keys($ids)) . ')</', $html, $found);
+        $this->assertSame($expected, $found[1]);
     }
 }

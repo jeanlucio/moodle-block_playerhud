@@ -20,6 +20,7 @@ use renderable;
 use templatable;
 use renderer_base;
 use moodle_url;
+use block_playerhud\utils;
 
 /**
  * Collection tab output renderer.
@@ -193,9 +194,7 @@ class tab_collection implements renderable, templatable {
                     }
                 }
 
-                // Format name for sorting.
                 $visiblename = \block_playerhud\utils::plain_string($item->name);
-                $sortname = $visiblename;
 
                 // Uncollected Item Logic.
                 if ($totalcount == 0) {
@@ -206,7 +205,6 @@ class tab_collection implements renderable, templatable {
 
                     if ($item->secret) {
                         $itemobj['name'] = get_string('secret_name', 'block_playerhud');
-                        $sortname = 'zzzz_secret';
                         $itemobj['xp_text'] = "???";
                         $itemobj['description'] = get_string('secret_desc', 'block_playerhud');
                         $itemobj['is_image'] = false;
@@ -321,8 +319,9 @@ class tab_collection implements renderable, templatable {
 
                 // Common data for sorting.
                 $itemobj['id'] = $item->id;
-                $itemobj['sort_name'] = $sortname;
-                if ($totalcount == 0 && $item->secret) {
+                $itemobj['sort_name'] = $visiblename;
+                $itemobj['is_undiscovered'] = ($totalcount == 0 && $item->secret);
+                if ($itemobj['is_undiscovered']) {
                     $itemobj['raw_xp'] = -1;
                 } else {
                     $itemobj['raw_xp'] = (int)$item->xp;
@@ -407,11 +406,11 @@ class tab_collection implements renderable, templatable {
                 $itemobj['has_finite_copies'] = ($countfinite > 0);
                 $itemobj['is_infinite_type'] = $isinfiniteconfig;
 
-                $itemobj['is_image_bool'] = $media['is_image'] ? 1 : 0;
+                $itemobj['is_image_bool'] = $itemobj['is_image'] ? 1 : 0;
                 $itemobj['tabindex'] = '0';
 
                 $actiontype = $item->action_type ?? '';
-                if ($totalcount == 0 && $item->secret) {
+                if ($itemobj['is_undiscovered']) {
                     // The power filter would tell what a secret item does before the student finds it.
                     $itemobj['filter_type'] = 'none';
                 } else if ($actiontype === 'avatar_profile') {
@@ -426,49 +425,8 @@ class tab_collection implements renderable, templatable {
             }
         }
 
-        // 3. Robust Sorting with core_collator for locale-aware sorting.
-        usort($itemsdata, function ($a, $b) use ($currentsort) {
-            switch ($currentsort) {
-                case 'name_asc':
-                    return strnatcasecmp($a['sort_name'], $b['sort_name']);
-
-                case 'name_desc':
-                    return strnatcasecmp($b['sort_name'], $a['sort_name']);
-
-                case 'count_desc':
-                    if ($a['count'] == $b['count']) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $b['count'] <=> $a['count'];
-
-                case 'count_asc':
-                    if ($a['count'] == $b['count']) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $a['count'] <=> $b['count'];
-
-                case 'acquired':
-                    $hasa = ($a['count'] > 0) ? 1 : 0;
-                    $hasb = ($b['count'] > 0) ? 1 : 0;
-                    if ($hasa == $hasb) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $hasb <=> $hasa;
-
-                case 'missing':
-                    $hasa = ($a['count'] > 0) ? 1 : 0;
-                    $hasb = ($b['count'] > 0) ? 1 : 0;
-                    if ($hasa == $hasb) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $hasa <=> $hasb;
-
-                case 'recent':
-                default:
-                    // Default: Recent.
-                    return $b['timestamp'] <=> $a['timestamp'];
-            }
-        });
+        // 3. Sorting.
+        $itemsdata = $this->sort_items($itemsdata, $currentsort);
 
         // 4. Prepare Filter Dropdown Data (No XP options).
         $url = new moodle_url($PAGE->url);
@@ -544,5 +502,39 @@ class tab_collection implements renderable, templatable {
 
         $this->lpactivitiescache = $activities;
         return $activities;
+    }
+
+    /**
+     * Puts the cards in the order chosen by the student.
+     *
+     * Every order but the most recent one starts from the names, which the stable usort() keeps on ties.
+     *
+     * @param array[] $items Cards of the collection.
+     * @param string $sort Chosen order; an unknown one means the most recent first.
+     * @return array[] The sorted cards.
+     */
+    private function sort_items(array $items, string $sort): array {
+        $criteria = [
+            'count_desc' => fn(array $a, array $b): int => $b['count'] <=> $a['count'],
+            'count_asc'  => fn(array $a, array $b): int => $a['count'] <=> $b['count'],
+            'acquired'   => fn(array $a, array $b): int => ($b['count'] > 0) <=> ($a['count'] > 0),
+            'missing'    => fn(array $a, array $b): int => ($a['count'] > 0) <=> ($b['count'] > 0),
+        ];
+        if (!isset($criteria[$sort]) && $sort !== 'name_asc' && $sort !== 'name_desc') {
+            usort($items, fn(array $a, array $b): int => $b['timestamp'] <=> $a['timestamp']);
+            return $items;
+        }
+
+        // An item not found yet goes after every name: its place among them would hint at the real one.
+        $hidden = array_values(array_filter($items, fn(array $item): bool => $item['is_undiscovered']));
+        $known = array_filter($items, fn(array $item): bool => !$item['is_undiscovered']);
+        $items = array_merge(utils::sort_by_name($known, 'sort_name'), $hidden);
+        if ($sort === 'name_desc') {
+            return array_reverse($items);
+        }
+        if (isset($criteria[$sort])) {
+            usort($items, $criteria[$sort]);
+        }
+        return $items;
     }
 }

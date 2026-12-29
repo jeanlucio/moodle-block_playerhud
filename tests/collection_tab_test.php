@@ -648,4 +648,82 @@ final class collection_tab_test extends advanced_testcase {
             true
         );
     }
+
+    /**
+     * A secret item with an image, before and after the student finds it.
+     *
+     * @return array[]
+     */
+    public static function secret_image_provider(): array {
+        return [
+            'not found yet' => [false, 0, '❓'],
+            'found' => [true, 1, 'https://example.com/gem.png'],
+        ];
+    }
+
+    /**
+     * The image flag read by the details window goes with the image sent, not with the one kept secret.
+     *
+     * @dataProvider secret_image_provider
+     * @param bool $owned Whether the student has the item.
+     * @param int $isimage Expected flag.
+     * @param string $payload Expected image content.
+     */
+    public function test_image_flag_of_a_secret_item(bool $owned, int $isimage, string $payload): void {
+        global $DB;
+
+        $item = $this->create_item('Gem', '', secret: true);
+        $DB->set_field('block_playerhud_items', 'image', 'https://example.com/gem.png', ['id' => $item->id]);
+        if ($owned) {
+            $this->grant_copy((int) $item->id, 'map');
+        }
+
+        $found = $this->find_item($this->export_for_user((int) $this->user->id), (int) $item->id);
+
+        $this->assertSame($isimage, $found['is_image_bool']);
+        $this->assertSame($payload, $found['data_image_payload']);
+    }
+
+    /**
+     * Orders of the collection and the cards in each of them.
+     *
+     * @return array[]
+     */
+    public static function sort_provider(): array {
+        $secret = 'secret';
+        return [
+            'name' => ['name_asc', ['Água', 'Banana', 'Nível 3', 'Nível 10', 'Zebra', $secret]],
+            'name, descending' => ['name_desc', [$secret, 'Zebra', 'Nível 10', 'Nível 3', 'Banana', 'Água']],
+            'most copies' => ['count_desc', ['Zebra', 'Banana', 'Água', 'Nível 3', 'Nível 10', $secret]],
+            'fewest copies' => ['count_asc', ['Água', 'Nível 3', 'Nível 10', $secret, 'Banana', 'Zebra']],
+            'acquired' => ['acquired', ['Banana', 'Zebra', 'Água', 'Nível 3', 'Nível 10', $secret]],
+            'missing' => ['missing', ['Água', 'Nível 3', 'Nível 10', $secret, 'Banana', 'Zebra']],
+        ];
+    }
+
+    /**
+     * Names follow the alphabet of the language, and an item not found yet comes after all of them.
+     *
+     * @dataProvider sort_provider
+     * @param string $sort Order asked for.
+     * @param string[] $expected Names in the expected order.
+     */
+    public function test_sorts_accented_names_in_their_place(string $sort, array $expected): void {
+        $ids = [];
+        foreach (['Zebra', 'Nível 10', 'Banana', 'Água', 'Nível 3'] as $name) {
+            $ids[$name] = (int) $this->create_item($name, '')->id;
+        }
+        $this->create_item('Abacate', '', secret: true);
+        $this->grant_copy($ids['Banana'], 'map');
+        $this->grant_copy($ids['Zebra'], 'map');
+        $this->grant_copy($ids['Zebra'], 'map');
+
+        $_GET['sort'] = $sort;
+        $data = $this->export_for_user((int) $this->user->id);
+        unset($_GET['sort']);
+
+        $secretname = get_string('secret_name', 'block_playerhud');
+        $names = array_map(fn($name) => $name === $secretname ? 'secret' : $name, array_column($data['items'], 'name'));
+        $this->assertSame($expected, $names);
+    }
 }

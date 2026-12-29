@@ -20,6 +20,7 @@ use renderable;
 use templatable;
 use renderer_base;
 use moodle_url;
+use block_playerhud\trade_manager;
 use block_playerhud\utils;
 
 /**
@@ -113,6 +114,7 @@ class tab_shop implements renderable, templatable {
         );
 
         if ($trades) {
+            $usergroups = groups_get_user_groups($this->courseid, (int) $this->player->userid);
             foreach ($trades as $trade) {
                 if ($trade->centralized != 1) {
                     continue; // Skip hidden/map-only trades.
@@ -120,6 +122,10 @@ class tab_shop implements renderable, templatable {
 
                 if ($trade->unavailable) {
                     continue; // Skip trades referencing a disabled item.
+                }
+
+                if (!trade_manager::is_open_to_groups((int) $trade->groupid, $usergroups)) {
+                    continue; // Skip trades of a group the user is not in: execute_trade() refuses them.
                 }
 
                 // 4. Check class restrictions on rewards.

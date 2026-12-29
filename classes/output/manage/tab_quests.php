@@ -510,11 +510,8 @@ class tab_quests implements renderable {
         ];
         $PAGE->requires->js_call_amd('block_playerhud/manage_quests', 'init', [$jsvars]);
 
-        $biconfig = $DB->get_field('block_instances', 'configdata', ['id' => $this->instanceid]);
-        $config = unserialize_object(base64_decode($biconfig));
-        if (!$config) {
-            $config = new \stdClass();
-        }
+        $blockinstance = $DB->get_record('block_instances', ['id' => $this->instanceid], 'id, configdata', MUST_EXIST);
+        $config = utils::get_block_config($blockinstance);
         $questsuggestions = quest::get_heuristic_suggestions($this->instanceid, $this->courseid, $config);
         $urlsuggest = empty($questsuggestions)
             ? ''

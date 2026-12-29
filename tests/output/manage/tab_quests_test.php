@@ -382,4 +382,26 @@ final class tab_quests_test extends advanced_testcase {
         $this->assertStringContainsString($label . get_string('quest_status_removed', 'block_playerhud') . '<', $html);
         $this->assertStringNotContainsString($label . $cmid, $html);
     }
+
+    /**
+     * A block created by a script or another plugin may have no configuration at all, not even an empty one.
+     */
+    public function test_display_accepts_a_block_with_null_configuration(): void {
+        global $DB;
+
+        $DB->set_field('block_instances', 'configdata', null, ['id' => $this->instanceid]);
+
+        $warnings = [];
+        set_error_handler(function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+            return true;
+        });
+        try {
+            (new tab_quests($this->instanceid, (int) $this->course->id))->display();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+    }
 }

@@ -191,7 +191,8 @@ class tab_quests implements renderable {
                 $rewardparts[] = $q->reward_xp . ' ' . get_string('xp', 'block_playerhud');
             }
             if ($q->reward_itemid > 0 && isset($rewarditems[$q->reward_itemid])) {
-                $rewardparts[] = $rewarditems[$q->reward_itemid];
+                $itemqty = max(1, (int) $q->reward_itemqty);
+                $rewardparts[] = $rewarditems[$q->reward_itemid] . ($itemqty > 1 ? ' x' . $itemqty : '');
             }
             $rewardcombined = implode(' + ', $rewardparts);
 
@@ -206,10 +207,7 @@ class tab_quests implements renderable {
                     : '',
                 'image_todo'       => !empty($q->image_todo) ? $q->image_todo : '📋',
                 'image_done'       => !empty($q->image_done) ? $q->image_done : '🏅',
-                'type_label'       => $this->get_type_label($q->type),
-                'is_activity'      => ($q->type == quest::TYPE_ACTIVITY),
                 'progress_pct'     => $progresspct,
-                'str_progress'     => $progresspct . '%',
                 'progress_label'   => $isclaimed
                     ? get_string('quest_status_completed', 'block_playerhud')
                     : $status->label,
@@ -228,7 +226,6 @@ class tab_quests implements renderable {
                     : '',
                 'activity_url'     => $status->action_url ? $status->action_url->out(false) : '',
                 'str_claim'        => get_string('quest_claim', 'block_playerhud'),
-                'str_pending'      => get_string('quest_status_pending', 'block_playerhud'),
                 'str_claimed'      => get_string('quest_status_completed', 'block_playerhud'),
                 'str_go_activity'  => get_string('quest_go_activity', 'block_playerhud'),
                 'sort_name'        => utils::plain_string($q->name),
@@ -236,43 +233,7 @@ class tab_quests implements renderable {
             ];
         }
 
-        // Sort quests.
-        usort($questsdata, function ($a, $b) use ($currentsort) {
-            switch ($currentsort) {
-                case 'name_desc':
-                    return strnatcasecmp($b['sort_name'], $a['sort_name']);
-
-                case 'claimed_first':
-                    if ($a['is_claimed'] !== $b['is_claimed']) {
-                        return ($b['is_claimed'] ? 1 : 0) <=> ($a['is_claimed'] ? 1 : 0);
-                    }
-                    return strnatcasecmp($a['sort_name'], $b['sort_name']);
-
-                case 'missing':
-                    $pendinga = $a['is_claimed'] ? 0 : 1;
-                    $pendingb = $b['is_claimed'] ? 0 : 1;
-                    if ($pendinga !== $pendingb) {
-                        return $pendingb <=> $pendinga;
-                    }
-                    return strnatcasecmp($a['sort_name'], $b['sort_name']);
-
-                case 'xp_desc':
-                    if ($a['reward_xp_val'] === $b['reward_xp_val']) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $b['reward_xp_val'] <=> $a['reward_xp_val'];
-
-                case 'xp_asc':
-                    if ($a['reward_xp_val'] === $b['reward_xp_val']) {
-                        return strnatcasecmp($a['sort_name'], $b['sort_name']);
-                    }
-                    return $a['reward_xp_val'] <=> $b['reward_xp_val'];
-
-                case 'name_asc':
-                default:
-                    return strnatcasecmp($a['sort_name'], $b['sort_name']);
-            }
-        });
+        $questsdata = $this->sort_quests($questsdata, $currentsort);
 
         // Build sort options dropdown.
         $sortbaseurl = new moodle_url('/blocks/playerhud/view.php', [
@@ -302,8 +263,6 @@ class tab_quests implements renderable {
             'quests'             => $questsdata,
             'sort_options'       => $sortoptions,
             'show_filter'        => !empty($questsdata),
-            'str_reward'         => get_string('quest_rewards_hdr', 'block_playerhud'),
-            'str_progress_label' => get_string('report_status_completed', 'block_playerhud'),
             'str_description'    => get_string('description', 'moodle'),
         ];
 
@@ -311,22 +270,28 @@ class tab_quests implements renderable {
     }
 
     /**
-     * Return the display label for a given quest type.
+     * Puts the quests in the order chosen by the student.
      *
-     * @param int $type Quest type constant.
-     * @return string Localised label.
+     * Every order starts from the names, which the stable usort() keeps on ties.
+     *
+     * @param array[] $quests Quest cards.
+     * @param string $sort Chosen order; an unknown one means by name.
+     * @return array[] The sorted cards.
      */
-    protected function get_type_label(int $type): string {
-        $map = [
-            quest::TYPE_LEVEL          => get_string('quest_type_level', 'block_playerhud'),
-            quest::TYPE_XP_TOTAL       => get_string('quest_type_xp_total', 'block_playerhud'),
-            quest::TYPE_UNIQUE_ITEMS   => get_string('quest_type_unique_items', 'block_playerhud'),
-            quest::TYPE_TOTAL_ITEMS    => get_string('quest_type_total_items', 'block_playerhud'),
-            quest::TYPE_TRADES         => get_string('quest_type_trades', 'block_playerhud'),
-            quest::TYPE_SPECIFIC_ITEM  => get_string('quest_type_specific_item', 'block_playerhud'),
-            quest::TYPE_SPECIFIC_TRADE => get_string('quest_type_specific_trade', 'block_playerhud'),
-            quest::TYPE_ACTIVITY       => get_string('quest_type_activity', 'block_playerhud'),
+    private function sort_quests(array $quests, string $sort): array {
+        $criteria = [
+            'claimed_first' => fn(array $a, array $b): int => $b['is_claimed'] <=> $a['is_claimed'],
+            'missing'       => fn(array $a, array $b): int => $a['is_claimed'] <=> $b['is_claimed'],
+            'xp_desc'       => fn(array $a, array $b): int => $b['reward_xp_val'] <=> $a['reward_xp_val'],
+            'xp_asc'        => fn(array $a, array $b): int => $a['reward_xp_val'] <=> $b['reward_xp_val'],
         ];
-        return $map[$type] ?? '-';
+        $quests = utils::sort_by_name($quests, 'sort_name');
+        if ($sort === 'name_desc') {
+            return array_reverse($quests);
+        }
+        if (isset($criteria[$sort])) {
+            usort($quests, $criteria[$sort]);
+        }
+        return $quests;
     }
 }

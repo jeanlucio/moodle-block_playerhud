@@ -42,15 +42,20 @@ class recording_lock_factory extends file_lock_factory {
     /** @var string[] Keys requested since the last call to start(). */
     private static array $requested = [];
 
+    /** @var callable|null Runs once, when the next lock is asked for: what another request does meanwhile. */
+    private static $meanwhile = null;
+
     /**
      * Selects this factory for the rest of the test and clears the record.
      *
+     * @param callable|null $meanwhile Runs once, right before the first lock is given.
      * @return void
      */
-    public static function start(): void {
+    public static function start(?callable $meanwhile = null): void {
         global $CFG;
         $CFG->lock_factory = self::class;
         self::$requested = [];
+        self::$meanwhile = $meanwhile;
     }
 
     /**
@@ -66,6 +71,11 @@ class recording_lock_factory extends file_lock_factory {
     #[\Override]
     public function get_lock($resource, $timeout, $maxlifetime = 86400) {
         self::$requested[] = (string) $resource;
+        if (self::$meanwhile !== null) {
+            $meanwhile = self::$meanwhile;
+            self::$meanwhile = null;
+            $meanwhile();
+        }
         return parent::get_lock($resource, $timeout, $maxlifetime);
     }
 }

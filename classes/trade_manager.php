@@ -33,6 +33,25 @@ class trade_manager {
     public const GROUP_MISSING = -9999999999;
 
     /**
+     * Tells whether the group restriction of a trade lets a user in.
+     *
+     * Shared by the shop, which leaves out what the user cannot trade, and by execute_trade().
+     *
+     * @param int $groupid The trade's groupid column: a group, a grouping as a negative id, or 0 for everyone.
+     * @param array $usergroups What groups_get_user_groups() returns for the user in the course of the block.
+     * @return bool
+     */
+    public static function is_open_to_groups(int $groupid, array $usergroups): bool {
+        if ($groupid === 0) {
+            return true;
+        }
+        if ($groupid > 0) {
+            return in_array($groupid, array_map('intval', $usergroups[0] ?? []), true);
+        }
+        return $groupid !== self::GROUP_MISSING && !empty($usergroups[abs($groupid)]);
+    }
+
+    /**
      * Executes a trade transaction securely, checking balances, limits, and enforcing atomic operations.
      *
      * @param int $tradeid The trade ID.
@@ -58,23 +77,8 @@ class trade_manager {
             throw new \moodle_exception('error_trade_invalid', 'block_playerhud');
         }
 
-        if ($trade->groupid != 0) {
-            $authorized = false;
-            if ($trade->groupid > 0) {
-                if (groups_is_member($trade->groupid, $userid)) {
-                    $authorized = true;
-                }
-            } else if ((int) $trade->groupid !== self::GROUP_MISSING) {
-                $groupingid = abs($trade->groupid);
-                $usergroups = groups_get_all_groups($courseid, $userid, $groupingid);
-                if (!empty($usergroups)) {
-                    $authorized = true;
-                }
-            }
-
-            if (!$authorized) {
-                throw new \moodle_exception('error_trade_group', 'block_playerhud');
-            }
+        if (!self::is_open_to_groups((int) $trade->groupid, groups_get_user_groups($courseid, $userid))) {
+            throw new \moodle_exception('error_trade_group', 'block_playerhud');
         }
 
         $requirements = $DB->get_records('block_playerhud_trade_reqs', ['tradeid' => $trade->id]);

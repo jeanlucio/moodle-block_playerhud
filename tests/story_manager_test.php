@@ -1264,4 +1264,49 @@ final class story_manager_test extends advanced_testcase {
         $this->assertStringNotContainsString('@@PLUGINFILE@@', $scene['node']['content']);
         $this->assertStringContainsString($expected, $recap);
     }
+
+    /**
+     * Only the request that creates the progress takes the lock, and it gives the lock back.
+     */
+    public function test_get_or_create_progress_creates_the_row_under_a_lock(): void {
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $key = 'progress_usr_' . $userid . '_inst_' . $this->instanceid;
+
+        \block_playerhud\tests\recording_lock_factory::start();
+        $created = story_manager::get_or_create_progress($this->instanceid, $userid);
+        $this->assertTrue(\block_playerhud\tests\recording_lock_factory::was_requested($key));
+
+        // The file lock factory is not reentrant: the key is free only if it was released.
+        $lock = \core\lock\lock_config::get_lock_factory('block_playerhud')->get_lock($key, 0);
+        $this->assertNotFalse($lock);
+        $lock->release();
+
+        \block_playerhud\tests\recording_lock_factory::start();
+        $this->assertEquals($created, story_manager::get_or_create_progress($this->instanceid, $userid));
+        $this->assertFalse(\block_playerhud\tests\recording_lock_factory::was_requested($key));
+    }
+
+    /**
+     * A row added by another request while this one waited for the lock is used, not duplicated.
+     */
+    public function test_get_or_create_progress_reuses_the_row_created_while_waiting(): void {
+        global $DB;
+
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $keys = ['blockinstanceid' => $this->instanceid, 'userid' => (int) $this->getDataGenerator()->create_user()->id];
+
+        \block_playerhud\tests\recording_lock_factory::start(function () use ($DB, $keys): void {
+            $DB->insert_record('block_playerhud_rpg_progress', (object) ($keys + [
+                'classid' => 0, 'karma' => 7, 'current_nodes' => '[]', 'completed_chapters' => '[]',
+                'timecreated' => time(), 'timemodified' => time(),
+            ]));
+        });
+        $progress = story_manager::get_or_create_progress($keys['blockinstanceid'], $keys['userid']);
+
+        $this->assertEquals(7, $progress->karma);
+        $this->assertSame(1, $DB->count_records('block_playerhud_rpg_progress', $keys));
+    }
 }

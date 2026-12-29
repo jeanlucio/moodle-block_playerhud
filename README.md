@@ -25,6 +25,8 @@ It provides a dynamic **HUD (Head-Up Display)** inside courses, allowing student
 
 📚 **[Full documentation](https://jeanlucio.github.io/moodle-block_playerhud/)** — features, group ranking, the Economy Health panel, the usage and diagnostics page, the PlayerGames ecosystem, the gamification wizard, AI tools, the demo environment, the full test suite, and security details.
 
+🎬 **[Video walkthrough (YouTube)](https://youtu.be/GQzy9Ewi-mM)** — 3-minute overview of the PlayerHUD suite ([also in Portuguese](https://youtu.be/QDVmGMYfBH0)).
+
 ### 🔎 Third-party Service Disclosure
 
 AI features (Content Generator and Game Master Assistant) are **optional** and disabled until a
@@ -104,6 +106,8 @@ O **Bloco PlayerHUD** é um sistema modular de gamificação para o Moodle que i
 Ele fornece um **HUD (Head-Up Display)** dinâmico dentro do curso, permitindo que os alunos acompanhem seu progresso em tempo real, enquanto o professor configura as mecânicas de engajamento de acordo com seus objetivos pedagógicos.
 
 📚 **[Documentação completa](https://jeanlucio.github.io/moodle-block_playerhud/pt.html)** — funcionalidades, ranking de grupos, o painel de Saúde da Economia, a página de uso e diagnóstico, o ecossistema PlayerGames, o assistente de gamificação, ferramentas de IA, o ambiente de demonstração, a suíte completa de testes, e detalhes de segurança.
+
+🎬 **[Vídeo demonstrativo (YouTube)](https://youtu.be/QDVmGMYfBH0)** — visão geral de 3 minutos da suíte PlayerHUD ([também em inglês](https://youtu.be/GQzy9Ewi-mM)).
 
 ### 🔎 Divulgação de Serviço de Terceiros
 

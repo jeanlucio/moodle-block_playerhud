@@ -787,6 +787,21 @@ class utils {
     }
 
     /**
+     * Puts a list of rows in the order of a name shown to the user, following the rules of the language.
+     *
+     * Accented letters take their place in the alphabet and numbers sort by value. A usort() by another
+     * criterion can follow: it is stable, so rows that tie keep this order.
+     *
+     * @param array[] $rows Rows to sort.
+     * @param string $key Key of the name in each row.
+     * @return array[] The sorted rows, reindexed.
+     */
+    public static function sort_by_name(array $rows, string $key): array {
+        \core_collator::asort_array_of_arrays_by_key($rows, $key, \core_collator::SORT_NATURAL);
+        return array_values($rows);
+    }
+
+    /**
      * Decodes a block instance's configuration, whatever state configdata is in.
      *
      * A block added through the interface stores an empty string until it is first configured,
@@ -800,6 +815,32 @@ class utils {
         $raw = base64_decode($blockinstance->configdata ?? '', true);
         $config = ($raw !== false && $raw !== '') ? unserialize_object($raw) : null;
         return is_object($config) ? $config : new \stdClass();
+    }
+
+    /**
+     * The custom help text of a block, which its configuration keeps as an editor value or as a plain string.
+     *
+     * @param \stdClass $config Block configuration.
+     * @return string Empty when there is none.
+     */
+    public static function get_help_text(\stdClass $config): string {
+        $help = $config->help_content ?? '';
+        return is_array($help) ? (string) ($help['text'] ?? '') : (string) $help;
+    }
+
+    /**
+     * Stores the custom help text in a block configuration, keeping the shape the value already has.
+     *
+     * @param \stdClass $config Block configuration, changed in place.
+     * @param string $text New text.
+     * @return void
+     */
+    public static function set_help_text(\stdClass $config, string $text): void {
+        if (is_array($config->help_content ?? null)) {
+            $config->help_content['text'] = $text;
+        } else {
+            $config->help_content = $text;
+        }
     }
 
     /**

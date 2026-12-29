@@ -30,6 +30,7 @@ use advanced_testcase;
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_playerhud\output\view\tab_shop
+ * @covers     \block_playerhud\trade_manager
  */
 final class tab_shop_test extends advanced_testcase {
     /** @var \stdClass Shared course. */
@@ -231,5 +232,95 @@ final class tab_shop_test extends advanced_testcase {
         $this->assertTrue($req['show_owned']);
         $this->assertSame('ph-shop-item-lack', $req['compact_qty_class']);
         $this->assertStringContainsString('text-danger', $req['popover_content']);
+    }
+
+    /**
+     * Restrictions of a trade and whether a member of group A, which is in grouping A, can make it.
+     *
+     * @return array[]
+     */
+    public static function group_restriction_provider(): array {
+        return [
+            'open to everyone' => ['none', true],
+            'own group' => ['group a', true],
+            'another group' => ['group b', false],
+            'own grouping' => ['grouping a', true],
+            'another grouping' => ['grouping b', false],
+            'group lost in a restore' => ['missing', false],
+        ];
+    }
+
+    /**
+     * The shop offers exactly the trades that the server accepts from this student.
+     *
+     * @dataProvider group_restriction_provider
+     * @param string $restriction Group restriction of the trade.
+     * @param bool $allowed Whether the student gets in.
+     */
+    public function test_shop_offers_only_trades_open_to_the_groups_of_the_student(string $restriction, bool $allowed): void {
+        global $DB;
+
+        $generator = $this->getDataGenerator();
+        $generator->enrol_user($this->user->id, $this->course->id, 'student');
+        $ids = ['none' => 0, 'missing' => \block_playerhud\trade_manager::GROUP_MISSING];
+        foreach (['a', 'b'] as $letter) {
+            $groupid = (int) $generator->create_group(['courseid' => $this->course->id])->id;
+            $groupingid = (int) $generator->create_grouping(['courseid' => $this->course->id])->id;
+            $generator->create_grouping_group(['groupingid' => $groupingid, 'groupid' => $groupid]);
+            $ids["group $letter"] = $groupid;
+            $ids["grouping $letter"] = -$groupingid;
+        }
+        $generator->create_group_member(['groupid' => $ids['group a'], 'userid' => $this->user->id]);
+
+        $wood = $this->create_item('Wood');
+        $tradeid = $this->create_trade('Restricted', $wood, $this->create_item('Sword'));
+        $DB->set_field('block_playerhud_trades', 'groupid', $ids[$restriction], ['id' => $tradeid]);
+        \block_playerhud\local\external_items::grant($this->instanceid, $wood, (int) $this->user->id, 1, 'teacher', true);
+
+        $tab = new tab_shop(new \stdClass(), $this->make_player(), $this->instanceid, (int) $this->course->id);
+        $data = $tab->export_for_template($this->createMock(\renderer_base::class));
+        $this->assertSame($allowed ? [$tradeid] : [], array_map('intval', array_column($data['trades'], 'id')));
+
+        $accepted = true;
+        try {
+            \block_playerhud\trade_manager::execute_trade(
+                $tradeid,
+                (int) $this->user->id,
+                $this->instanceid,
+                (int) $this->course->id
+            );
+        } catch (\moodle_exception $e) {
+            $accepted = false;
+            // A lost group closes the trade with the same answer as any other group.
+            $this->assertSame('error_trade_group', $e->errorcode);
+        }
+        $this->assertSame($allowed, $accepted);
+    }
+
+    /**
+     * Checking the groups costs the same however many restricted trades the shop has.
+     */
+    public function test_group_check_does_not_query_per_trade(): void {
+        global $DB;
+
+        $group = $this->getDataGenerator()->create_group(['courseid' => $this->course->id]);
+        $wood = $this->create_item('Wood');
+        $sword = $this->create_item('Sword');
+        $tab = new tab_shop(new \stdClass(), $this->make_player(), $this->instanceid, (int) $this->course->id);
+        $output = $this->createMock(\renderer_base::class);
+
+        $counts = [];
+        foreach ([1, 5] as $number) {
+            for ($i = 0; $i < $number; $i++) {
+                $tradeid = $this->create_trade("Trade $number $i", $wood, $sword);
+                $DB->set_field('block_playerhud_trades', 'groupid', $group->id, ['id' => $tradeid]);
+            }
+            $tab->export_for_template($output);
+            $before = $DB->perf_get_reads();
+            $tab->export_for_template($output);
+            $counts[] = $DB->perf_get_reads() - $before;
+        }
+
+        $this->assertSame($counts[0], $counts[1]);
     }
 }

@@ -959,7 +959,6 @@ $string['report_src_quest'] = 'Recompensa de missão';
 $string['report_src_revoked'] = 'Revogado pelo Mestre';
 $string['report_src_shop'] = 'Comprado na loja';
 $string['report_src_teacher'] = 'Concedido pelo Mestre';
-$string['report_status_completed'] = 'Concluído';
 $string['report_status_level'] = 'Nível / XP';
 $string['report_status_transaction'] = 'Transação Executada';
 $string['report_total_xp'] = 'Total de XP Conquistado pelos Estudantes';
