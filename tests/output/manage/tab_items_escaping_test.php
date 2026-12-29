@@ -206,4 +206,15 @@ final class tab_items_escaping_test extends escaping_testcase {
         );
         $this->assertStringContainsString('aria-label="' . get_string('selectall') . '"', $checkbox[0]);
     }
+
+    /**
+     * The quantity field of the AI modal shows the limit the web service applies.
+     */
+    public function test_ai_modal_quantity_field_shows_the_limit_of_the_service(): void {
+        $this->assertSame(1, preg_match('/<input[^>]*id="ai-amount"[^>]*>/', $this->render('render_list_view'), $field));
+        $this->assertStringContainsString(
+            'max="' . \block_playerhud\external\generate_ai_content::MAX_AMOUNT . '"',
+            $field[0]
+        );
+    }
 }

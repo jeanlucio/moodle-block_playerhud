@@ -45,6 +45,7 @@
                 "ai_btn_conjure": "Generate"
             }
         ],
+        "max_amount": 10,
         "tone_options": [
             {"value": "fantasy", "label": "Medieval fantasy"},
             {"value": "scifi", "label": "Science fiction"}
@@ -90,7 +91,7 @@
                 </div>
                 <div class="col-6">
                     <label for="ai-amount" class="form-label fw-bold">{{#str}} qty, block_playerhud {{/str}}</label>
-                    <input type="number" class="form-control" id="ai-amount" value="1" min="1" max="10">
+                    <input type="number" class="form-control" id="ai-amount" value="1" min="1" max="{{max_amount}}">
                 </div>
             </div>
 

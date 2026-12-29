@@ -518,6 +518,7 @@ class tab_items implements renderable {
 
             // Modals.
             'modal_ai_html' => $OUTPUT->render_from_template('block_playerhud/modal_ai', [
+                'max_amount' => \block_playerhud\external\generate_ai_content::MAX_AMOUNT,
                 'tone_options' => [
                     ['value' => 'scifi', 'label' => get_string('ai_tone_scifi', 'block_playerhud')],
                     ['value' => 'fantasy', 'label' => get_string('ai_tone_fantasy', 'block_playerhud')],

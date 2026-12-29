@@ -120,4 +120,41 @@ final class generate_ai_content_test extends external_base_testcase {
             $DB->get_field('block_playerhud_drops', 'name', ['blockinstanceid' => $this->instanceid], MUST_EXIST)
         );
     }
+
+    /**
+     * A quantity outside the limits of the field is brought back to them, instead of spending an AI call to create
+     * nothing or creating everything the AI answers.
+     *
+     * @dataProvider amount_provider
+     * @param int $amount Quantity sent.
+     * @param int $expected Items created.
+     */
+    public function test_amount_is_kept_within_the_limits_of_the_field(int $amount, int $expected): void {
+        global $DB;
+
+        $items = array_map(static fn(int $n): array => ['name' => 'Item ' . $n, 'description' => 'd'], range(1, 15));
+        $this->answer_next_ai_request(json_encode(['items' => $items]));
+
+        $result = generate_ai_content::execute($this->instanceid, $this->course->id, 'Forest', '', 10, $amount);
+
+        $this->assertTrue($result['success'], $result['message'] ?? '');
+        $this->assertCount($expected, $result['created_items']);
+        $this->assertSame('Item 1', $result['item_name']);
+        $this->assertSame($expected, $DB->count_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid]));
+    }
+
+    /**
+     * Quantities and how many items each one creates.
+     *
+     * @return array
+     */
+    public static function amount_provider(): array {
+        return [
+            'negative' => [-3, 1],
+            'zero' => [0, 1],
+            'within the limits' => [4, 4],
+            'the limit' => [10, 10],
+            'above the limit' => [200, 10],
+        ];
+    }
 }

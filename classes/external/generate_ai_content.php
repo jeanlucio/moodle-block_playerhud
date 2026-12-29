@@ -39,6 +39,9 @@ use core_external\external_multiple_structure;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class generate_ai_content extends external_api {
+    /** @var int Most items one request creates; the field of the modal shows the same limit. */
+    public const MAX_AMOUNT = 10;
+
     /**
      * Define parameters for generate_ai_content.
      *
@@ -52,7 +55,7 @@ class generate_ai_content extends external_api {
             'theme' => new external_value(PARAM_RAW, 'Theme for generation'),
             'tone' => new external_value(PARAM_TEXT, 'Narrative tone hint', VALUE_DEFAULT, ''),
             'xp' => new external_value(PARAM_INT, 'XP value', VALUE_DEFAULT, -1),
-            'amount' => new external_value(PARAM_INT, 'Amount of items', VALUE_DEFAULT, 1),
+            'amount' => new external_value(PARAM_INT, 'Amount of items, from 1 to 10', VALUE_DEFAULT, 1),
             'create_drop' => new external_value(PARAM_BOOL, 'Create drop location?', VALUE_DEFAULT, false),
             'drop_location' => new external_value(PARAM_RAW, 'Drop location name', VALUE_DEFAULT, ''),
             'drop_max' => new external_value(PARAM_INT, 'Max usage count', VALUE_DEFAULT, 0),
@@ -106,6 +109,8 @@ class generate_ai_content extends external_api {
             'drop_value' => $dropvalue,
             'drop_time' => $droptime,
         ]);
+        // The browser does not apply the limits of the field: the button that sends it is outside a form.
+        $params['amount'] = max(1, min(self::MAX_AMOUNT, $params['amount']));
 
         $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
