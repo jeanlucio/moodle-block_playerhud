@@ -203,7 +203,7 @@ class generator {
         // so a stray string or a nameless entry can neither crash nor create an empty item.
         $itemstosave = array_values(array_filter(
             $itemstosave,
-            fn($entry) => is_array($entry) && trim($this->scalar_text($entry['name'] ?? null)) !== ''
+            fn($entry) => is_array($entry) && $this->clean_text($entry['name'] ?? null) !== ''
         ));
         if (empty($itemstosave)) {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
@@ -258,7 +258,8 @@ class generator {
                     if ($dropmult <= 0) {
                         $totaladdedxp = 0;
                     } else {
-                        $totaladdedxp *= $dropmult;
+                        // Every unit of a collection pays the XP, as save_item() stores the quantity.
+                        $totaladdedxp *= $dropmult * max(1, (int)($extraoptions['drop_value'] ?? 1));
                     }
                 }
 
@@ -308,7 +309,7 @@ class generator {
         // column's own char(255) limit, as generate_class() does for a class name.
         $item = new \stdClass();
         $item->blockinstanceid = $this->instanceid;
-        $item->name = \core_text::substr(clean_param($this->scalar_text($data['name'] ?? null), PARAM_TEXT), 0, 255);
+        $item->name = \core_text::substr($this->clean_text($data['name'] ?? null), 0, 255);
         $item->description = \block_playerhud\utils::sanitize_rich_description(
             $this->scalar_text($data['description'] ?? null)
         );
@@ -339,7 +340,7 @@ class generator {
             $drop->code = $dropcode;
 
             // Use default_drop_name if location_name is not provided by AI.
-            $fallbackname = clean_param($this->scalar_text($data['location_name'] ?? ''), PARAM_TEXT);
+            $fallbackname = $this->clean_text($data['location_name'] ?? '');
             if ($fallbackname === '') {
                 $fallbackname = get_string('default_drop_name', 'block_playerhud');
             }
@@ -870,6 +871,7 @@ class generator {
         $nokeys = empty($geminikey) && empty($groqkey) && empty($openaikey);
         if (!$nokeys || $this->has_core_ai_provider()) {
             ai_policy::require_agreed((int) $USER->id);
+            $this->release_session();
         }
         $result = ['success' => false, 'message' => ''];
         $attempts = [];
@@ -1057,7 +1059,7 @@ class generator {
             $targets = [];
             $choices = is_array($scene['choices'] ?? null) ? $scene['choices'] : [];
             foreach ($choices as $choice) {
-                if (is_array($choice) && trim((string) $this->scalar_text($choice['text'] ?? null)) !== '') {
+                if (is_array($choice) && $this->clean_text($choice['text'] ?? null) !== '') {
                     $targets[] = $this->scene_position($choice['target_index'] ?? null, -1);
                 }
             }
@@ -1242,7 +1244,7 @@ class generator {
         // Every beat becomes prompt text later, so keep only plain strings. They also travel through the browser
         // in PARAM_TEXT fields, which refuse the whole step when a tag is left in one of them.
         $beats = array_values(array_filter(
-            array_map(fn($beat) => trim(clean_param($this->scalar_text($beat), PARAM_TEXT)), $aidata['beats']),
+            array_map(fn($beat) => $this->clean_text($beat), $aidata['beats']),
             static fn(string $beat) => $beat !== ''
         ));
         if (count($beats) < $chaptercount) {
@@ -1281,13 +1283,14 @@ class generator {
             }
         }
 
-        if (!is_array($aidata) || empty($aidata['name'])) {
+        $name = is_array($aidata) ? $this->clean_text($aidata['name'] ?? null) : '';
+        if ($name === '') {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
         }
 
         $class = new \stdClass();
         $class->blockinstanceid = $this->instanceid;
-        $class->name            = \core_text::substr(clean_param($this->scalar_text($aidata['name']), PARAM_TEXT), 0, 100);
+        $class->name            = \core_text::substr($name, 0, 100);
         $class->description     = \block_playerhud\utils::sanitize_rich_description(
             $this->scalar_text($aidata['description'] ?? '')
         );
@@ -1334,9 +1337,9 @@ class generator {
             $aidata['title'] = $fixedtitle;
         }
 
+        $title = is_array($aidata) ? self::without_chapter_number($this->clean_text($aidata['title'] ?? null)) : '';
         if (
-            !is_array($aidata)
-            || !isset($aidata['title']) || !is_string($aidata['title']) || trim($aidata['title']) === ''
+            $title === ''
             || empty($aidata['nodes']) || !is_array($aidata['nodes'])
         ) {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
@@ -1354,7 +1357,7 @@ class generator {
         // Keep only scenes with text; a scene without it would be an empty page for students.
         $scenes = array_values(array_filter(
             $scenes,
-            fn($scene) => is_array($scene) && trim($this->scalar_text($scene['content'] ?? '')) !== ''
+            fn($scene) => is_array($scene) && $this->clean_text($scene['content'] ?? '') !== ''
         ));
         if (empty($scenes)) {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
@@ -1381,7 +1384,6 @@ class generator {
 
         $chapter = new \stdClass();
         $chapter->blockinstanceid = $this->instanceid;
-        $title                    = self::without_chapter_number(clean_param($aidata['title'], PARAM_TEXT));
         $chapter->title           = \core_text::substr($title, 0, 255);
         $chapter->intro_text      = clean_param($this->scalar_text($aidata['intro'] ?? ''), PARAM_TEXT);
         $chapter->unlock_date     = 0;
@@ -1417,7 +1419,8 @@ class generator {
 
             $nodeid = $idxmap[$nodedata['index']];
             foreach ($nodedata['choices'] as $choicedata) {
-                if (!is_array($choicedata) || trim($this->scalar_text($choicedata['text'] ?? '')) === '') {
+                $choicetext = is_array($choicedata) ? $this->clean_text($choicedata['text'] ?? null) : '';
+                if ($choicetext === '') {
                     continue;
                 }
                 $nextnodeid = $idxmap[$this->scene_position($choicedata['target_index'] ?? null, -1)] ?? 0;
@@ -1431,11 +1434,7 @@ class generator {
                 $choice->nodeid       = $nodeid;
                 // The answer is untrusted and the column holds 255 characters: a longer choice would make
                 // the insert throw and roll the whole generated chapter back.
-                $choice->text         = \core_text::substr(
-                    clean_param($this->scalar_text($choicedata['text']), PARAM_TEXT),
-                    0,
-                    255
-                );
+                $choice->text         = \core_text::substr($choicetext, 0, 255);
                 $choice->next_nodeid  = $nextnodeid;
                 $choice->req_class_id = 0;
                 $choice->req_karma_min = 0;
@@ -1501,6 +1500,30 @@ class generator {
      */
     private function scalar_text(mixed $value): string {
         return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Returns a value from the AI's JSON as the plain text that is stored.
+     *
+     * Whether a required text is missing has to be asked of this value: a name made only of tags or spaces is
+     * not empty in the answer, and used to be saved as an item, class or chapter without a name.
+     *
+     * @param mixed $value The decoded JSON value.
+     * @return string The text without tags or surrounding spaces, or '' when nothing is left.
+     */
+    private function clean_text(mixed $value): string {
+        return trim(clean_param($this->scalar_text($value), PARAM_TEXT));
+    }
+
+    /**
+     * Lets the other pages of the same user load while the AI answers, which may take minutes.
+     *
+     * The session stays readable. Nothing may be written to it after this call.
+     *
+     * @return void
+     */
+    protected function release_session(): void {
+        \core\session\manager::write_close();
     }
 
     /**

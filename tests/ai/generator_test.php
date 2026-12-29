@@ -2092,4 +2092,128 @@ final class generator_test extends external_base_testcase {
             (int) $DB->get_field('block_playerhud_chapters', 'sortorder', ['id' => $result['chapter_id']], MUST_EXIST)
         );
     }
+
+    /**
+     * Drop settings and whether the generated item takes the game over its XP target.
+     *
+     * @return array[] Limit of collections, units per collection and whether the teacher is warned.
+     */
+    public static function drop_balance_provider(): array {
+        return [
+            'one unit fits' => [2, 1, false],
+            'several units do not' => [2, 5, true],
+            'invalid quantity counts as one' => [2, 0, false],
+            'infinite drop pays nothing' => [0, 5, false],
+        ];
+    }
+
+    /**
+     * The balance message counts every unit a collection gives, as the collection pays them.
+     *
+     * @dataProvider drop_balance_provider
+     * @param int $max Limit of collections.
+     * @param int $value Units per collection.
+     * @param bool $warned Whether the excess warning is expected.
+     */
+    public function test_the_balance_message_counts_the_units_of_each_collection(int $max, int $value, bool $warned): void {
+        $result = $this->make_generator_answering('{"name":"Espada"}')->generate('item', 'espada', 100, true, [
+            'drop_max' => $max,
+            'drop_value' => $value,
+            'balance_context' => ['gap' => 500, 'current_xp' => 1500, 'target_xp' => 2000],
+        ]);
+
+        $this->assertSame($warned, isset($result['warning_msg']));
+        if ($warned) {
+            $this->assertSame(get_string('ai_warn_overflow', 'block_playerhud', 25), $result['warning_msg']);
+        }
+    }
+
+    /**
+     * Names that look filled in the answer and have no text left once cleaned.
+     *
+     * @return array[] The name as JSON.
+     */
+    public static function empty_name_provider(): array {
+        return [
+            'object' => ['{"pt":"Guerreiro"}'],
+            'only tags' => ['"<b></b>"'],
+            'only spaces' => ['"   "'],
+            'spaces inside tags' => ['"<b> </b>"'],
+        ];
+    }
+
+    /**
+     * An item, class or chapter whose name is empty once cleaned is refused, and nothing is saved.
+     *
+     * @dataProvider empty_name_provider
+     * @param string $name The name as JSON.
+     */
+    public function test_a_name_with_no_text_is_refused(string $name): void {
+        global $DB;
+
+        $calls = [
+            'block_playerhud_items' => fn() => $this->make_generator_answering('{"name":' . $name . '}')
+                ->generate('item', 'tema', 10, false),
+            'block_playerhud_classes' => fn() => $this->make_generator_answering('{"name":' . $name . '}')
+                ->generate_class('tema'),
+            'block_playerhud_chapters' => fn() => $this->make_generator_answering(
+                '{"title":' . $name . ',"nodes":[{"index":0,"content":"Início","is_start":true}]}'
+            )->generate_story('tema'),
+        ];
+        foreach ($calls as $table => $call) {
+            $error = '';
+            try {
+                $call();
+            } catch (\moodle_exception $e) {
+                $error = $e->errorcode;
+            }
+            $this->assertSame('ai_error_parsing', $error, $table);
+            $this->assertSame(0, $DB->count_records($table, ['blockinstanceid' => $this->instanceid]), $table);
+        }
+    }
+
+    /**
+     * Scenes and choices made only of tags are left out, as the ones with no text already were.
+     */
+    public function test_scenes_and_choices_made_only_of_tags_are_left_out(): void {
+        global $DB;
+
+        $json = '{"title":"Torre","nodes":['
+            . '{"index":0,"content":"Início","is_start":true,"choices":['
+            . '{"text":"<b></b>","target_index":1},{"text":" <i>Subir</i> ","target_index":1}]},'
+            . '{"index":1,"content":"Fim"},{"index":2,"content":"<p></p>"}]}';
+
+        $result = $this->make_generator_answering($json)->generate_story('torre');
+
+        $this->assertCount(2, $result['node_ids']);
+        $this->assertCount(1, $result['choice_ids']);
+        $this->assertSame('Subir', $DB->get_field('block_playerhud_choices', 'text', ['id' => $result['choice_ids'][0]]));
+    }
+
+    /**
+     * The session is released before the first provider is asked, so the other pages of the user do not wait.
+     */
+    public function test_the_session_is_released_before_the_first_request(): void {
+        set_config('apikey_groq', 'groq-key', 'block_playerhud');
+        $generator = new class ($this->instanceid) extends generator {
+            /** @var string[] What happened, in order. */
+            public array $steps = [];
+
+            #[\Override]
+            protected function release_session(): void {
+                parent::release_session();
+                $this->steps[] = 'release';
+            }
+
+            #[\Override]
+            protected function call_groq(array $parts, string $key): array {
+                $this->steps[] = 'request';
+                return ['success' => true, 'data' => '{"name":"Mago"}', 'provider' => 'Groq'];
+            }
+        };
+
+        $generator->generate_class('magia');
+
+        $this->assertSame(['release', 'request'], $generator->steps);
+    }
 }

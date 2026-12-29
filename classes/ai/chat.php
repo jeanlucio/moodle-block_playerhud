@@ -55,6 +55,7 @@ class chat extends generator {
         $nokeys = empty($geminikey) && empty($groqkey) && empty($openaikey);
         if (!$nokeys || $this->has_core_ai_provider()) {
             ai_policy::require_agreed((int) $USER->id);
+            $this->release_session();
         }
         $result = ['success' => false, 'message' => ''];
         $attempts = [];

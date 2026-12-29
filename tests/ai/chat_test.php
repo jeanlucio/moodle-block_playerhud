@@ -211,4 +211,31 @@ final class chat_test extends external_base_testcase {
         $this->assertSame([4], $chat->waits);
         $this->assertSame(6000, json_decode($chat->payloads[1], true)['max_completion_tokens']);
     }
+
+    /**
+     * The session is released before the first provider is asked, so the other pages of the user do not wait.
+     */
+    public function test_the_session_is_released_before_the_first_request(): void {
+        set_config('apikey_groq', 'groq-key', 'block_playerhud');
+        $chat = new class ($this->instanceid) extends chat {
+            /** @var string[] What happened, in order. */
+            public array $steps = [];
+
+            #[\Override]
+            protected function release_session(): void {
+                parent::release_session();
+                $this->steps[] = 'release';
+            }
+
+            #[\Override]
+            protected function call_groq_chat(string $systemprompt, array $messages, string $key): array {
+                $this->steps[] = 'request';
+                return ['success' => true, 'data' => '{"reply":"Hi"}', 'provider' => 'Groq'];
+            }
+        };
+
+        $chat->send('system', [['role' => 'user', 'content' => 'Hello']]);
+
+        $this->assertSame(['release', 'request'], $chat->steps);
+    }
 }
