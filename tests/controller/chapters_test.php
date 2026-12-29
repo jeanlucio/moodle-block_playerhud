@@ -527,7 +527,8 @@ final class chapters_test extends advanced_testcase {
 
         $chapter = $DB->get_record('block_playerhud_chapters', ['id' => $id], '*', MUST_EXIST);
         $this->assertGreaterThanOrEqual($before, (int) $chapter->timecreated);
-        $this->assertEquals($chapter->timecreated, $chapter->timemodified);
+        // Placing the new chapter in the list is a second write, which may fall in the next second.
+        $this->assertGreaterThanOrEqual((int) $chapter->timecreated, (int) $chapter->timemodified);
 
         $DB->set_field('block_playerhud_chapters', 'timecreated', 1000, ['id' => $id]);
         $DB->set_field('block_playerhud_chapters', 'timemodified', 1000, ['id' => $id]);
