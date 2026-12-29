@@ -188,7 +188,8 @@ if ($action === 'delete' && $itemid && confirm_sesskey()) {
                 ],
                 $sort,
                 $dir,
-                $questimpact
+                $questimpact,
+                !empty($item->enabled)
             );
 
             echo $OUTPUT->header();
@@ -343,7 +344,8 @@ if ($action == 'delete_quest' && $questid && confirm_sesskey()) {
                     ]))->out(false),
                 ],
                 $sort,
-                $dir
+                $dir,
+                !empty($quest->enabled)
             );
 
             echo $OUTPUT->header();

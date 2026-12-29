@@ -363,4 +363,58 @@ final class tab_ranking_test extends advanced_testcase {
         $this->assertStringContainsString('id="ph-test-paging"', $html);
         $this->assertSame(1, substr_count($html, 'ph-rank-gap'));
     }
+
+    /**
+     * Showing many different avatars costs the same number of reads as showing one: the images are loaded once.
+     */
+    public function test_avatar_images_are_loaded_once_for_the_page(): void {
+        global $DB;
+
+        $students = $this->create_ranked_students(8);
+        $equip = function (\stdClass $student, int $number) use ($DB): void {
+            $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $this->instanceid,
+                'name'            => 'Avatar ' . $number,
+                'image'           => 'Face' . $number,
+                'xp'              => 0,
+                'enabled'         => 1,
+                'action_type'     => 'avatar_profile',
+                'timecreated'     => time(),
+                'timemodified'    => time(),
+            ]);
+            $DB->insert_record('block_playerhud_stack', (object) [
+                'userid'       => $student->id,
+                'itemid'       => $itemid,
+                'qty'          => 1,
+                'timemodified' => time(),
+            ]);
+            set_user_preference('block_playerhud_avatar_' . $this->instanceid, $itemid, $student);
+        };
+        $config = (object) ['enable_ranking' => 1];
+        $player = (object) ['userid' => $this->user->id, 'ranking_visibility' => 1];
+        $output = $this->createMock(\core_renderer::class);
+        $output->method('user_picture')->willReturn('<img alt="picture">');
+        $output->method('render_from_template')->willReturnCallback(
+            static fn(string $template, $data): string => json_encode($data)
+        );
+        $export = function () use ($config, $player, $output, $DB): array {
+            $tab = new tab_ranking($config, $player, $this->instanceid, $this->course->id, false);
+            $before = $DB->perf_get_reads();
+            $data = $tab->export_for_template($output);
+            return [$DB->perf_get_reads() - $before, json_encode($data)];
+        };
+
+        $equip($students[0], 1);
+        $export();
+        [$readsone, $htmlone] = $export();
+        $this->assertStringContainsString('Face1', $htmlone);
+
+        for ($i = 1; $i < 8; $i++) {
+            $equip($students[$i], $i + 1);
+        }
+        [$readsmany, $htmlmany] = $export();
+        $this->assertStringContainsString('Face1', $htmlmany);
+        $this->assertStringContainsString('Face8', $htmlmany);
+        $this->assertSame($readsone, $readsmany);
+    }
 }

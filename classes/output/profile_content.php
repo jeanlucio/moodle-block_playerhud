@@ -123,7 +123,7 @@ class profile_content implements \renderable, \templatable {
      * @return array Array of item data arrays for the template.
      */
     private function get_recent_items(int $limit = self::ITEM_LIMIT): array {
-        global $DB;
+        global $DB, $USER;
 
         // Combines both storage generations: legacy inventory rows (excluding
         // revoked/consumed) and the new engine's current balance (qty > 0 — an item fully
@@ -164,6 +164,18 @@ class profile_content implements \renderable, \templatable {
         $context = \context_block::instance($this->blockinstanceid);
         $mediamap = \block_playerhud\utils::get_items_display_data($items, $context);
 
+        // A classmate sees a secret item as the collection tab shows it, until they find it themselves.
+        $secretids = array_keys(array_filter($items, static fn(stdClass $item): bool => !empty($item->secret)));
+        $hidden = [];
+        if ($secretids && (int) $USER->id !== $this->userid && !has_capability('block/playerhud:manage', $context)) {
+            $found = \block_playerhud\local\external_items::get_available_quantities_bulk(
+                $this->blockinstanceid,
+                $secretids,
+                (int) $USER->id
+            );
+            $hidden = array_flip(array_filter($secretids, static fn(int $id): bool => empty($found[$id])));
+        }
+
         $result = [];
         foreach ($itemids as $iid) {
             if (!isset($items[$iid])) {
@@ -171,14 +183,21 @@ class profile_content implements \renderable, \templatable {
             }
             $item = $items[$iid];
             $media = $mediamap[$iid] ?? ['is_image' => false, 'url' => '', 'content' => ''];
+            $name = \block_playerhud\utils::plain_string($item->name);
+            $description = format_text($item->description, FORMAT_HTML, ['context' => $context]);
+            if (isset($hidden[$iid])) {
+                $media = ['is_image' => false, 'url' => '', 'content' => '❓'];
+                $name = get_string('secret_name', 'block_playerhud');
+                $description = get_string('secret_desc', 'block_playerhud');
+            }
             $lastts = (int)$rows[$iid]->lastcollected;
             $result[] = [
-                'name' => \block_playerhud\utils::plain_string($item->name),
+                'name' => $name,
                 'isimage' => (bool)$media['is_image'],
                 'isimageint' => $media['is_image'] ? 1 : 0,
                 'imageurl' => $media['is_image'] ? $media['url'] : '',
                 'imagecontent' => !$media['is_image'] ? strip_tags($media['content']) : '',
-                'description' => format_text($item->description, FORMAT_HTML, ['context' => $context]),
+                'description' => $description,
                 'lasttimestamp' => $lastts,
                 'lastdate' => $lastts > 0 ? userdate($lastts, get_string('strftimedatefullshort', 'langconfig')) : '',
             ];

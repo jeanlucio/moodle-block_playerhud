@@ -24,6 +24,7 @@
     * heading - Pre-formatted, safe heading text.
     * has_xp_impact - Whether any student would lose recorded XP.
     * xp_impact_warning - Aggregate XP impact message (student count + total XP).
+    * has_disable_suggestion - Whether to suggest disabling (not for a single quest that is already disabled).
     * has_disable_link - Whether to show the "disable instead" link (single quest only).
     * disable_url - URL of the disable-instead link.
     * str_disable_suggestion - Suggestion text pointing at disabling instead of deleting.
@@ -45,6 +46,7 @@
         "heading": "Bonus Quest",
         "has_xp_impact": true,
         "xp_impact_warning": "This quest has already been claimed by 2 student(s), totalling 400 XP. Deleting it will permanently take that XP back.",
+        "has_disable_suggestion": true,
         "has_disable_link": true,
         "disable_url": "https://example.com/manage.php?action=toggle_quest&questid=5",
         "str_disable_suggestion": "If you don't want to affect these students' XP, disable the quest instead of deleting it.",
@@ -67,12 +69,14 @@
     {{#has_xp_impact}}
         <div class="alert alert-warning" role="alert">
             {{xp_impact_warning}}
-            <div class="mt-2 small">
-                {{str_disable_suggestion}}
-                {{#has_disable_link}}
-                    <a href="{{disable_url}}" class="alert-link">{{str_disable_instead}}</a>
-                {{/has_disable_link}}
-            </div>
+            {{#has_disable_suggestion}}
+                <div class="mt-2 small">
+                    {{str_disable_suggestion}}
+                    {{#has_disable_link}}
+                        <a href="{{disable_url}}" class="alert-link">{{str_disable_instead}}</a>
+                    {{/has_disable_link}}
+                </div>
+            {{/has_disable_suggestion}}
         </div>
     {{/has_xp_impact}}
     <form method="post" action="{{form_action}}">

@@ -47,6 +47,7 @@ class quest_delete_confirm {
      * @param array $urls URL strings keyed 'form', 'cancel' and (single only) 'toggle'.
      * @param string $sort Current sort column, carried through the form.
      * @param string $dir Current sort direction, carried through the form.
+     * @param bool $isenabled Whether the single quest is active; a disabled one gets no suggestion to disable it.
      * @return array The template context.
      */
     public static function build_context(
@@ -56,7 +57,8 @@ class quest_delete_confirm {
         array $ids,
         array $urls,
         string $sort,
-        string $dir
+        string $dir,
+        bool $isenabled = true
     ): array {
         // Only the bulk path posts the id list; the single path posts questid.
         $bulkids = [];
@@ -73,12 +75,14 @@ class quest_delete_confirm {
                 'xp'       => $xpimpact->totalxp,
             ])
             : '';
-        $hasdisablelink = $hasxpimpact && !$isbulk && !empty($urls['toggle']);
+        // The link flips the current state: on a disabled quest it would bring it back to students.
+        $hasdisablelink = $hasxpimpact && !$isbulk && $isenabled && !empty($urls['toggle']);
 
         return [
             'heading'                => $heading,
             'has_xp_impact'          => $hasxpimpact,
             'xp_impact_warning'      => $xpwarning,
+            'has_disable_suggestion' => $hasxpimpact && ($isbulk || $isenabled),
             'has_disable_link'       => $hasdisablelink,
             'disable_url'            => $urls['toggle'] ?? '',
             'str_disable_suggestion' => get_string('quest_delete_disable_suggestion', 'block_playerhud'),

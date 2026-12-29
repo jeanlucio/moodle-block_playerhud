@@ -327,7 +327,7 @@ class tab_ranking implements renderable, templatable {
      *
      * Honours the per-instance avatar preference (block_playerhud_avatar_<instanceid>)
      * while the student still owns the item, and falls back to the standard Moodle profile
-     * picture. Avatars are bulk-loaded to avoid N+1 queries; rendered avatar HTML is memoised
+     * picture. Avatars and their images are bulk-loaded to avoid N+1 queries; rendered avatar HTML is memoised
      * per item so each distinct avatar is built only once.
      *
      * @param array $individual Leaderboard entries (each exposes ->userid and userpic fields).
@@ -346,12 +346,18 @@ class tab_ranking implements renderable, templatable {
 
         // Render per entry, memoising avatar HTML per item.
         $context = \context_block::instance($this->instanceid);
+        $avatarmedia = \block_playerhud\utils::get_items_display_data(array_column($avatars, null, 'id'), $context);
         $rendered = [];
         foreach ($individual as $entry) {
             $avatar = $avatars[(int) $entry->userid] ?? null;
 
             if ($avatar) {
-                $rendered[$avatar->id] ??= \block_playerhud\utils::get_avatar_html($avatar, $context, $output);
+                $rendered[$avatar->id] ??= \block_playerhud\utils::get_avatar_html(
+                    $avatar,
+                    $context,
+                    $output,
+                    $avatarmedia[$avatar->id]
+                );
                 $entry->userpicture = $rendered[$avatar->id];
             } else {
                 $entry->userpicture = $output->user_picture($entry, ['size' => 45, 'class' => 'rounded-circle']);

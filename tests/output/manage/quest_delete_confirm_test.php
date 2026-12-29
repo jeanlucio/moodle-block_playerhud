@@ -118,4 +118,34 @@ final class quest_delete_confirm_test extends advanced_testcase {
         $this->assertSame('', $ctx['xp_impact_warning']);
         $this->assertFalse($ctx['has_disable_link']);
     }
+
+    /**
+     * The link flips the state, so a quest that is already disabled gets neither the suggestion nor the link.
+     */
+    public function test_disabled_quest_gets_no_suggestion_to_disable(): void {
+        global $OUTPUT;
+
+        $this->resetAfterTest();
+        $xpimpact = (object) ['studentcount' => 3, 'totalxp' => 300];
+        $template = 'block_playerhud/manage_quest_delete_confirm';
+
+        $active = quest_delete_confirm::build_context('Relic', $xpimpact, false, [5], $this->urls(true), 'id', 'DESC', true);
+        $html = html_entity_decode($OUTPUT->render_from_template($template, $active), ENT_QUOTES);
+        $this->assertStringContainsString($active['str_disable_suggestion'], $html);
+        $this->assertStringContainsString($active['str_disable_instead'], $html);
+
+        $disabled = quest_delete_confirm::build_context('Relic', $xpimpact, false, [5], $this->urls(true), 'id', 'DESC', false);
+        $this->assertTrue($disabled['has_xp_impact']);
+        $this->assertFalse($disabled['has_disable_link']);
+        $html = html_entity_decode($OUTPUT->render_from_template($template, $disabled), ENT_QUOTES);
+        $this->assertStringContainsString($disabled['xp_impact_warning'], $html);
+        $this->assertStringNotContainsString($disabled['str_disable_suggestion'], $html);
+        $this->assertStringNotContainsString($disabled['str_disable_instead'], $html);
+
+        // Several at once: the text stays, there is no single state to change with a link.
+        $bulk = quest_delete_confirm::build_context('Relic', $xpimpact, true, [5], $this->urls(true), 'id', 'DESC', true);
+        $html = html_entity_decode($OUTPUT->render_from_template($template, $bulk), ENT_QUOTES);
+        $this->assertStringContainsString($bulk['str_disable_suggestion'], $html);
+        $this->assertStringNotContainsString($bulk['str_disable_instead'], $html);
+    }
 }

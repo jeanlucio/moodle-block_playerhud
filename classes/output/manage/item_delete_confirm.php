@@ -51,6 +51,7 @@ class item_delete_confirm {
      * @param array $questimpact What the deletion affects: the 'requirement' and 'reward' quest lists
      *        and the 'choices' list of story choices that charge the item (each entry with ->name),
      *        from items::find_affected_quests().
+     * @param bool $isenabled Whether the single item is active; a disabled one gets no suggestion to disable it.
      * @return array The template context.
      */
     public static function build_context(
@@ -63,7 +64,8 @@ class item_delete_confirm {
         array $urls,
         string $sort,
         string $dir,
-        array $questimpact = []
+        array $questimpact = [],
+        bool $isenabled = true
     ): array {
         // Names are plain text with the string filters applied: the template escapes them once.
         $plainname = static fn($record): array => ['name' => \block_playerhud\utils::plain_string($record->name)];
@@ -101,7 +103,8 @@ class item_delete_confirm {
                 'xp'       => $xpimpact->totalxp,
             ])
             : '';
-        $hasdisablelink = $hasxpimpact && !$isbulk && !empty($urls['toggle']);
+        // The link flips the current state: on a disabled item it would bring it back to students.
+        $hasdisablelink = $hasxpimpact && !$isbulk && $isenabled && !empty($urls['toggle']);
 
         $hassurviving = !empty($surviving);
 
@@ -126,6 +129,7 @@ class item_delete_confirm {
             'choice_cost_list'       => $choicecost,
             'has_xp_impact'          => $hasxpimpact,
             'xp_impact_warning'      => $xpwarning,
+            'has_disable_suggestion' => $hasxpimpact && ($isbulk || $isenabled),
             'has_disable_link'       => $hasdisablelink,
             'disable_url'            => $urls['toggle'] ?? '',
             'str_disable_suggestion' => get_string('item_delete_disable_suggestion', 'block_playerhud'),

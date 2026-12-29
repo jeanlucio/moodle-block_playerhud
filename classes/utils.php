@@ -641,10 +641,17 @@ class utils {
      * @param \stdClass $item The equipped item record.
      * @param \context $context Block context.
      * @param \renderer_base $output Renderer.
+     * @param array|null $media Entry of get_items_display_data() for the item, when a list was already loaded: without
+     *     it every call reads the whole image area of the block.
      * @return string HTML string.
      */
-    public static function get_avatar_html(\stdClass $item, \context $context, \renderer_base $output): string {
-        $media = self::get_item_display_data($item, $context);
+    public static function get_avatar_html(
+        \stdClass $item,
+        \context $context,
+        \renderer_base $output,
+        ?array $media = null
+    ): string {
+        $media ??= self::get_item_display_data($item, $context);
 
         if ($media['is_image']) {
             return \html_writer::img(
