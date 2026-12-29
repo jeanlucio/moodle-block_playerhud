@@ -676,7 +676,7 @@ class wizard_generate {
         $chapter->intro_text = '';
         $chapter->unlock_date = 0;
         $chapter->required_level = 0;
-        $chapter->sortorder = $DB->count_records('block_playerhud_chapters', ['blockinstanceid' => $instanceid]) + 1;
+        $chapter->sortorder = \block_playerhud\controller\chapters::next_sortorder($instanceid);
         $chapter->timecreated = time();
         $chapter->timemodified = $chapter->timecreated;
         $chapterid = (int) $DB->insert_record('block_playerhud_chapters', $chapter);
@@ -1415,7 +1415,14 @@ class wizard_generate {
     public static function resolve_previous_chapter_context(int $instanceid): string {
         global $DB;
 
-        $chapters = $DB->get_records('block_playerhud_chapters', ['blockinstanceid' => $instanceid], 'sortorder DESC', '*', 0, 1);
+        $chapters = $DB->get_records(
+            'block_playerhud_chapters',
+            ['blockinstanceid' => $instanceid],
+            'sortorder DESC, id DESC',
+            '*',
+            0,
+            1
+        );
         $chapter = reset($chapters);
         if (!$chapter) {
             return '';

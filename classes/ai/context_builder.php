@@ -138,7 +138,8 @@ class context_builder {
                 $lines[] = "\n### Items (most recent " . count($items) . ")";
                 foreach ($items as $it) {
                     $status = $it->enabled ? '' : ' [disabled]';
-                    $lines[] = "- " . s($it->name) . " ({$it->xp} XP){$status}";
+                    $itemname = \block_playerhud\utils::plain_string($it->name);
+                    $lines[] = "- {$itemname} ({$it->xp} XP, item_id {$it->id}){$status}";
                 }
             } else {
                 $lines[] = "\n### Items: none created yet.";
@@ -166,7 +167,8 @@ class context_builder {
                 foreach ($quests as $q) {
                     $tname = $typenames[$q->type] ?? "type {$q->type}";
                     $status = $q->enabled ? '' : ' [disabled]';
-                    $lines[] = "- " . s($q->name) . " ({$tname} = {$q->requirement}"
+                    $questname = \block_playerhud\utils::plain_string($q->name);
+                    $lines[] = "- {$questname} ({$tname} = {$q->requirement}"
                         . ", reward: {$q->reward_xp} XP){$status}";
                 }
             } else {
@@ -185,6 +187,7 @@ class context_builder {
     private function commands_section(): string {
         $itemsen  = !empty($this->config->enable_items)  || !isset($this->config->enable_items);
         $questsen = !empty($this->config->enable_quests) || !isset($this->config->enable_quests);
+        $rpgen    = !empty($this->config->enable_rpg)    || !isset($this->config->enable_rpg);
 
         $lines = ["## Available Actions You Can Propose"];
         $lines[] = "When you want to suggest a concrete game action, include an \"action\" key in your JSON reply.";
@@ -216,18 +219,26 @@ class context_builder {
             $lines[] = "- target_value and reward_xp must be positive integers\n";
         }
 
-        $lines[] = "### create_chapter";
-        $lines[] = "Generate a full interactive story chapter with branching nodes and choices.";
-        $lines[] = "Use this when the teacher wants to create narrative content for the course.";
-        $lines[] = "\x60\x60\x60";
-        $lines[] = '{"type":"create_chapter",'
-            . '"params":{"title":"<title>","theme":"<theme>","karma_gain":<int>,"karma_loss":<int>,"item_qty":<int>}}';
-        $lines[] = "\x60\x60\x60";
-        $lines[] = "- title: the chapter title you suggest, in your reply language";
-        $lines[] = "- theme: narrative description in the course language (can be long and detailed)";
-        $lines[] = "- karma_gain: total positive karma to distribute across choices (0 = none)";
-        $lines[] = "- karma_loss: total negative karma to distribute across choices (0 = none)";
-        $lines[] = "- item_qty: total item cost to distribute across key choices (0 = no item cost)\n";
+        if ($rpgen) {
+            $lines[] = "### create_chapter";
+            $lines[] = "Generate a full interactive story chapter with branching nodes and choices.";
+            $lines[] = "Use this when the teacher wants to create narrative content for the course.";
+            $lines[] = "\x60\x60\x60";
+            $lines[] = '{"type":"create_chapter",'
+                . '"params":{"title":"<title>","theme":"<theme>","karma_gain":<int>,"karma_loss":<int>'
+                . ($itemsen ? ',"item_id":<int>,"item_qty":<int>' : '') . '}}';
+            $lines[] = "\x60\x60\x60";
+            $lines[] = "- title: the chapter title you suggest, in your reply language";
+            $lines[] = "- theme: narrative description in the course language (can be long and detailed)";
+            $lines[] = "- karma_gain: total positive karma to distribute across choices (0 = none)";
+            $lines[] = "- karma_loss: total negative karma to distribute across choices (0 = none)";
+            if ($itemsen) {
+                $lines[] = "- item_id: the item the choices cost, by its item_id in the list of items above (0 = no item cost)."
+                    . " It must be an enabled item. If the teacher wants a cost and the item is not there, ask before proposing";
+                $lines[] = "- item_qty: total quantity of that item to distribute across key choices (0 = no item cost)";
+            }
+            $lines[] = '';
+        }
 
         $lines[] = "### open_tab";
         $lines[] = "Navigate the teacher to a management tab.";

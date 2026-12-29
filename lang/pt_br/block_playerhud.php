@@ -123,6 +123,7 @@ $string['assistant_error_unknown_action'] = 'Tipo de ação desconhecido.';
 $string['assistant_heading'] = 'Assistente Game Master';
 $string['assistant_intro'] = 'Pergunte sobre seu jogo ou solicite ações como criar itens e missões.';
 $string['assistant_label_create_chapter'] = 'Criar capítulo: {$a}';
+$string['assistant_label_create_chapter_cost'] = 'Criar capítulo: {$a->title} (as escolhas custam cerca de {$a->qty}x {$a->item} no total)';
 $string['assistant_label_create_item'] = 'Criar item: {$a->name} ({$a->xp} XP)';
 $string['assistant_label_create_quest'] = 'Criar missão: {$a}';
 $string['assistant_label_open_tab'] = 'Ir para a aba {$a}';

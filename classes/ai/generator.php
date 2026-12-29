@@ -121,7 +121,8 @@ class generator {
      * @param string $theme The theme for generation.
      * @param int $xp Target XP value.
      * @param bool $createdrop Whether to create a drop location.
-     * @param array $extraoptions Additional options for drops, balancing and 'tone'.
+     * @param array $extraoptions Additional options for drops, balancing and 'tone', and the 'name' of a single item
+     *     when the teacher has already confirmed it.
      * @param int $amount Number of items to generate.
      * @return array Result array with success status and data.
      * @throws \moodle_exception If API keys are missing or parsing fails.
@@ -163,7 +164,8 @@ class generator {
 
         // 4. Build Prompt.
         $tone = (string)($extraoptions['tone'] ?? '');
-        $parts = $this->build_prompt($mode, $theme, $xp, $balance, $amount, $tone);
+        $fixedname = ($amount === 1) ? trim((string) ($extraoptions['name'] ?? '')) : '';
+        $parts = $this->build_prompt($mode, $theme, $xp, $balance, $amount, $tone, $fixedname);
 
         // 5. Call API.
         $result = $this->call_with_fallback($parts, 'item');
@@ -190,6 +192,11 @@ class generator {
             $itemstosave = $aidata;
         } else {
             $itemstosave = [$aidata];
+        }
+
+        // The AI is told the confirmed name, but only the server can guarantee it.
+        if ($fixedname !== '' && is_array($itemstosave[0] ?? null)) {
+            $itemstosave[0]['name'] = $fixedname;
         }
 
         // The answer is untrusted: keep only entries shaped like an item (an object with a name),
@@ -376,6 +383,7 @@ class generator {
      * @param array|null $balance Balance context.
      * @param int $amount Amount to generate.
      * @param string $tone Optional narrative tone hint (e.g. 'Fantasia Medieval').
+     * @param string $fixedname Name of the single item, when it is already decided.
      * @return array Associative array with 'system' and 'user' string keys.
      */
     protected function build_prompt(
@@ -384,7 +392,8 @@ class generator {
         int $xp,
         ?array $balance = null,
         int $amount = 1,
-        string $tone = ''
+        string $tone = '',
+        string $fixedname = ''
     ): array {
         if ($mode === 'item') {
             $contextstr = '';
@@ -400,6 +409,9 @@ class generator {
                     . '"emoji":"<emoji>","location_name":"Location"},...]}';
             } else {
                 $taskstr = "Create ONE item related to the theme: '{$theme}'.";
+                if ($fixedname !== '') {
+                    $taskstr .= " Its name is already decided, use exactly this one: '{$fixedname}'.";
+                }
                 $jsonstruct = '{"name":"Name","description":"Description...",'
                     . '"emoji":"<emoji>","location_name":"Location"}';
             }
@@ -1002,7 +1014,7 @@ class generator {
      * @param string $title The title, already cleaned.
      * @return string
      */
-    private function without_chapter_number(string $title): string {
+    public static function without_chapter_number(string $title): string {
         $pattern = '/^\s*(?:chapter|cap[ií]tulo|cap\.|chapitre|kapitel|capitolo)\s*'
             . '(?:\d+|(?-i:[IVX]+))\s*(?::|\||–|—|\.(?=\s)|-(?=\s))\s*/iu';
         $name = trim((string) preg_replace($pattern, '', $title));
@@ -1110,7 +1122,7 @@ class generator {
      * Builds the Story Generation AI prompt.
      *
      * @param string $theme The story theme or setting.
-     * @param array $options Optional mechanics constraints (karma_gain, karma_loss, item_qty).
+     * @param array $options The options of generate_story().
      * @return array Prompt parts with 'system' and 'user' keys.
      */
     protected function build_prompt_story(string $theme, array $options = []): array {
@@ -1132,7 +1144,13 @@ class generator {
 
         $karmagain = max(0, (int)($options['karma_gain'] ?? 0));
         $karmaloss = max(0, (int)($options['karma_loss'] ?? 0));
-        $itemqty   = max(0, (int)($options['item_qty'] ?? 0));
+        // Without an item to pay with every choice is saved as free: the scenes must not mention a price.
+        $itemqty   = (int)($options['item_id'] ?? 0) > 0 ? max(0, (int)($options['item_qty'] ?? 0)) : 0;
+
+        $fixedtitle = trim((string) ($options['title'] ?? ''));
+        if ($fixedtitle !== '') {
+            $prompt .= "\n\nThe chapter title is already decided, use exactly this one: {$fixedtitle}";
+        }
 
         if ($karmagain > 0 || $karmaloss > 0) {
             $prompt .= "\n\nReputation constraints: add a \"karma_delta\" integer field to every choice object. "
@@ -1294,7 +1312,8 @@ class generator {
      * Generates a story chapter with nodes and choices via AI and saves everything in a transaction.
      *
      * @param string $theme The story theme or setting.
-     * @param array $options Optional mechanics constraints: karma_gain, karma_loss, item_id, item_qty.
+     * @param array $options Optional mechanics constraints: karma_gain, karma_loss, item_id, item_qty (ignored without
+     *     an item_id). Optional context: arc_summary, beat, previous_context. Also title, when already confirmed.
      * @return array Result array with 'success', 'chapter_title', 'provider', 'chapter_id',
      *     'node_ids' (int[]) and 'choice_ids' (int[]).
      * @throws \moodle_exception If parsing fails or key loading fails.
@@ -1308,6 +1327,11 @@ class generator {
         // Backtick markdown cleanup.
         $cleanjson = preg_replace('/^\x60{3}json|\x60{3}$/m', '', $result['data']);
         $aidata = json_decode($cleanjson, true);
+
+        $fixedtitle = trim((string) ($options['title'] ?? ''));
+        if ($fixedtitle !== '' && is_array($aidata)) {
+            $aidata['title'] = $fixedtitle;
+        }
 
         if (
             !is_array($aidata)
@@ -1356,15 +1380,12 @@ class generator {
 
         $chapter = new \stdClass();
         $chapter->blockinstanceid = $this->instanceid;
-        $title                    = $this->without_chapter_number(clean_param($aidata['title'], PARAM_TEXT));
+        $title                    = self::without_chapter_number(clean_param($aidata['title'], PARAM_TEXT));
         $chapter->title           = \core_text::substr($title, 0, 255);
         $chapter->intro_text      = clean_param($this->scalar_text($aidata['intro'] ?? ''), PARAM_TEXT);
         $chapter->unlock_date     = 0;
         $chapter->required_level  = 0;
-        $chapter->sortorder       = $DB->count_records(
-            'block_playerhud_chapters',
-            ['blockinstanceid' => $this->instanceid]
-        ) + 1;
+        $chapter->sortorder       = \block_playerhud\controller\chapters::next_sortorder($this->instanceid);
         $chapter->timecreated     = $now;
         $chapter->timemodified    = $now;
 

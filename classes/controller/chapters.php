@@ -66,6 +66,7 @@ class chapters {
         $PAGE->set_context($context);
         $PAGE->set_pagelayout('incourse');
 
+        // A place in the list, not a sort order: save_chapter() renumbers the whole list.
         $nextposition = $DB->count_records('block_playerhud_chapters', ['blockinstanceid' => $instanceid]) + 1;
         $mform = new \block_playerhud\form\edit_chapter_form(null, [
             'chapterid'    => $chapterid,
@@ -153,6 +154,23 @@ class chapters {
         $this->set_chapter_position($chapterid, $instanceid, $position > 0 ? $position : PHP_INT_MAX);
 
         return $chapterid;
+    }
+
+    /**
+     * The sort order that puts a new chapter after every other one of the block.
+     *
+     * Deleting chapters leaves gaps in the numbering, so counting them would place it in the middle.
+     *
+     * @param int $instanceid Block instance ID.
+     * @return int
+     */
+    public static function next_sortorder(int $instanceid): int {
+        global $DB;
+
+        return 1 + (int) $DB->get_field_sql(
+            'SELECT MAX(sortorder) FROM {block_playerhud_chapters} WHERE blockinstanceid = ?',
+            [$instanceid]
+        );
     }
 
     /**

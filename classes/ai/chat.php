@@ -133,6 +133,46 @@ class chat extends generator {
     }
 
     /**
+     * Reads a name the AI suggested in an action, as the card shows it and as the action saves it.
+     *
+     * @param array $params Action parameters, written by the AI.
+     * @param string $key Parameter name.
+     * @return string Empty when it is missing or is not text.
+     */
+    public static function suggested_name(array $params, string $key): string {
+        $value = (isset($params[$key]) && is_scalar($params[$key])) ? (string) $params[$key] : '';
+        return \core_text::substr(trim(clean_param($value, PARAM_TEXT)), 0, 255);
+    }
+
+    /**
+     * Reads what the choices of a proposed chapter cost, shared by the card and by the action.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param array $params Action parameters, written by the AI.
+     * @return \stdClass|null The id and name of the item and the total qty; null when the choices are free, which
+     *     includes an item that is disabled or belongs to another block.
+     */
+    public static function chapter_cost(int $instanceid, array $params): ?\stdClass {
+        global $DB;
+
+        $number = static fn(string $key): int => is_scalar($params[$key] ?? null) ? (int) $params[$key] : 0;
+        if ($number('item_qty') <= 0 || $number('item_id') <= 0) {
+            return null;
+        }
+        $item = $DB->get_record('block_playerhud_items', [
+            'id' => $number('item_id'),
+            'blockinstanceid' => $instanceid,
+            'enabled' => 1,
+        ], 'id, name');
+
+        return $item ? (object) [
+            'id' => (int) $item->id,
+            'name' => \block_playerhud\utils::plain_string($item->name),
+            'qty' => $number('item_qty'),
+        ] : null;
+    }
+
+    /**
      * Writes the label of the confirmation card from the action itself, in the interface language.
      *
      * A label written by the AI copied the English wording of the prompt's examples, so the card read
@@ -147,10 +187,7 @@ class chat extends generator {
             return $action;
         }
         $params = (isset($action['params']) && is_array($action['params'])) ? $action['params'] : [];
-        $text = static function (string $key) use ($params): string {
-            $value = (isset($params[$key]) && is_scalar($params[$key])) ? (string) $params[$key] : '';
-            return \core_text::substr(trim(clean_param($value, PARAM_TEXT)), 0, 255);
-        };
+        $text = static fn(string $key): string => self::suggested_name($params, $key);
 
         switch ($action['type']) {
             case 'create_item':
@@ -164,8 +201,15 @@ class chat extends generator {
                 $label = get_string('assistant_label_create_quest', 'block_playerhud', $text('name'));
                 break;
             case 'create_chapter':
-                $title = $text('title') !== '' ? $text('title') : $text('theme');
-                $label = get_string('assistant_label_create_chapter', 'block_playerhud', $title);
+                $title = self::without_chapter_number($text('title') !== '' ? $text('title') : $text('theme'));
+                $cost = self::chapter_cost($this->instanceid, $params);
+                $label = $cost === null
+                    ? get_string('assistant_label_create_chapter', 'block_playerhud', $title)
+                    : get_string('assistant_label_create_chapter_cost', 'block_playerhud', (object) [
+                        'title' => $title,
+                        'qty' => $cost->qty,
+                        'item' => $cost->name,
+                    ]);
                 break;
             case 'open_tab':
                 $tabs = self::tab_labels();

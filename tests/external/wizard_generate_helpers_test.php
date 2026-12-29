@@ -485,4 +485,36 @@ final class wizard_generate_helpers_test extends external_base_testcase {
         $this->assertStringNotContainsString('<', $context);
         $this->assertStringNotContainsString('@@PLUGINFILE@@', $context);
     }
+
+    /**
+     * The ready-made chapter goes after the last one, even when deletions left gaps in the numbering.
+     */
+    public function test_generate_rpg_classes_adds_its_chapter_at_the_end(): void {
+        global $DB;
+
+        $chapter = $this->create_chapter('Last one');
+        $DB->set_field('block_playerhud_chapters', 'sortorder', 5, ['id' => $chapter->id]);
+
+        $result = wizard_generate::generate_rpg_classes($this->instanceid, (int) $this->course->id, 'fantasy', 0);
+
+        $stored = $DB->get_field('block_playerhud_chapters', 'sortorder', [
+            'blockinstanceid' => $this->instanceid,
+            'title' => $result['chapter_title'],
+        ], MUST_EXIST);
+        $this->assertSame(6, (int) $stored);
+    }
+
+    /**
+     * Two chapters that share a position are read as the student sees them: the newest one is the last.
+     */
+    public function test_resolve_previous_chapter_context_breaks_a_tie_by_the_newest(): void {
+        global $DB;
+
+        foreach (['Older', 'Newer'] as $title) {
+            $chapter = $this->create_chapter($title);
+            $DB->set_field('block_playerhud_chapters', 'sortorder', 3, ['id' => $chapter->id]);
+        }
+
+        $this->assertStringContainsString('Newer', wizard_generate::resolve_previous_chapter_context($this->instanceid));
+    }
 }

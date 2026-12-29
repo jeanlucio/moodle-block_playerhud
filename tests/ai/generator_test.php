@@ -2004,4 +2004,92 @@ final class generator_test extends external_base_testcase {
         $this->assertSame($custom, $empty['provider']);
         $this->assertSame($custom, $cut['provider']);
     }
+
+    /**
+     * A name the teacher confirmed is the one saved, whatever the AI answered, even without a name.
+     */
+    public function test_a_confirmed_item_name_is_the_one_saved(): void {
+        global $DB;
+
+        $answers = ['{"name":"Outro","description":"d"}', '{"items":[{"name":"Outro"}]}', '{"description":"d"}'];
+        foreach ($answers as $answer) {
+            $result = $this->make_generator_answering($answer)
+                ->generate('item', 'chave', 10, false, ['name' => 'Chave & "Bronze"']);
+
+            $this->assertSame('Chave & "Bronze"', $result['item_name']);
+            $this->assertSame(
+                1,
+                $DB->count_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid, 'name' => 'Chave & "Bronze"'])
+            );
+            $DB->delete_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid]);
+        }
+    }
+
+    /**
+     * One confirmed name is not repeated over a list of items.
+     */
+    public function test_a_confirmed_name_is_ignored_for_several_items(): void {
+        global $DB;
+
+        $this->make_generator_answering('{"items":[{"name":"Um"},{"name":"Dois"}]}')
+            ->generate('item', 'chave', 10, false, ['name' => 'Chave'], 2);
+
+        $names = $DB->get_fieldset_select('block_playerhud_items', 'name', 'blockinstanceid = ?', [$this->instanceid]);
+        $this->assertEqualsCanonicalizing(['Um', 'Dois'], $names);
+    }
+
+    /**
+     * A title the teacher confirmed is the one saved, whatever the AI answered.
+     */
+    public function test_a_confirmed_chapter_title_is_the_one_saved(): void {
+        global $DB;
+
+        $json = '{"title":"Outro","nodes":[{"index":0,"content":"Início","is_start":true}]}';
+        $result = $this->make_generator_answering($json)->generate_story('feira', ['title' => 'A Feira & o "Rio"']);
+
+        $saved = $DB->get_field('block_playerhud_chapters', 'title', ['id' => $result['chapter_id']], MUST_EXIST);
+        $this->assertSame('A Feira & o "Rio"', $saved);
+    }
+
+    /**
+     * The AI is told the confirmed names, and a price only when there is an item to pay with.
+     */
+    public function test_the_requests_carry_the_confirmed_name_and_a_payable_cost(): void {
+        $generator = new generator($this->instanceid);
+        $story = new \ReflectionMethod(generator::class, 'build_prompt_story');
+        $story->setAccessible(true);
+        $item = new \ReflectionMethod(generator::class, 'build_prompt');
+        $item->setAccessible(true);
+
+        $free = $story->invoke($generator, 'feira', ['title' => 'A Feira', 'item_id' => 0, 'item_qty' => 4]);
+        $this->assertStringContainsString('use exactly this one: A Feira', $free['user']);
+        $this->assertStringNotContainsString('cost_item_qty', $free['user']);
+
+        $paid = $story->invoke($generator, 'feira', ['item_id' => 7, 'item_qty' => 4]);
+        $this->assertStringContainsString('cost_item_qty', $paid['user']);
+        $this->assertStringNotContainsString('already decided', $paid['user']);
+
+        $named = $item->invoke($generator, 'item', 'chave', 10, null, 1, '', 'Chave de Bronze');
+        $this->assertStringContainsString("use exactly this one: 'Chave de Bronze'", implode("\n", $named));
+    }
+
+    /**
+     * After chapters in the middle are deleted, a new one still goes to the end of the story.
+     */
+    public function test_a_new_chapter_goes_to_the_end_after_deletions(): void {
+        global $DB;
+
+        foreach ([1, 4, 5] as $position) {
+            $chapter = $this->create_chapter("Chapter at $position");
+            $DB->set_field('block_playerhud_chapters', 'sortorder', $position, ['id' => $chapter->id]);
+        }
+
+        $json = '{"title":"Fim","nodes":[{"index":0,"content":"Início","is_start":true}]}';
+        $result = $this->make_generator_answering($json)->generate_story('fim');
+
+        $this->assertSame(
+            6,
+            (int) $DB->get_field('block_playerhud_chapters', 'sortorder', ['id' => $result['chapter_id']], MUST_EXIST)
+        );
+    }
 }

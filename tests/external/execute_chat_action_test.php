@@ -266,4 +266,95 @@ final class execute_chat_action_test extends external_base_testcase {
         $stored = $DB->get_field('block_playerhud_quests', 'requirement', ['blockinstanceid' => $this->instanceid], MUST_EXIST);
         $this->assertSame('5', $stored);
     }
+
+    /**
+     * Makes the next AI request answer with the given text, without leaving the server.
+     *
+     * The address is an IP so that no name has to be resolved.
+     *
+     * @param string $content Text the AI answers with.
+     * @return void
+     */
+    private function answer_next_ai_request(string $content): void {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
+        $this->accept_ai_policy();
+        set_config('apikey_openai', 'test-key', 'block_playerhud');
+        set_config('openai_baseurl', 'https://8.8.8.8/v1', 'block_playerhud');
+        \curl::mock_response(json_encode([
+            'choices' => [['message' => ['content' => $content], 'finish_reason' => 'stop']],
+        ]));
+    }
+
+    /**
+     * The item is saved with the name of the card the teacher confirmed.
+     */
+    public function test_create_item_saves_the_confirmed_name(): void {
+        global $DB;
+
+        $this->answer_next_ai_request('{"name":"Other","description":"d","emoji":"🔑"}');
+        $result = execute_chat_action::execute(
+            $this->instanceid,
+            $this->course->id,
+            'create_item',
+            json_encode(['name' => 'Key & "Lock"', 'theme' => 'keys', 'xp' => 10])
+        );
+
+        $this->assertTrue($result['success'], $result['message']);
+        $this->assertSame(
+            'Key & "Lock"',
+            $DB->get_field('block_playerhud_items', 'name', ['blockinstanceid' => $this->instanceid], MUST_EXIST)
+        );
+    }
+
+    /**
+     * What the assistant proposes as payment and what the choice ends up charging.
+     *
+     * @return array[] Item used ('own', 'foreign' or 'none') and whether it is charged.
+     */
+    public static function chapter_cost_provider(): array {
+        return [
+            'item of the block' => ['own', true],
+            'item of another block' => ['foreign', false],
+            'no item' => ['none', false],
+        ];
+    }
+
+    /**
+     * The chapter keeps the confirmed title and charges the confirmed item, only when the block has it.
+     *
+     * @dataProvider chapter_cost_provider
+     * @param string $which Item the action names.
+     * @param bool $charged Whether the choice must cost it.
+     */
+    public function test_create_chapter_saves_the_confirmed_title_and_cost(string $which, bool $charged): void {
+        global $DB;
+
+        $items = [
+            'own' => (int) $this->create_item($this->instanceid, 'Coin')->id,
+            'foreign' => (int) $this->create_item($this->create_block_instance(), 'Foreign coin')->id,
+            'none' => 0,
+        ];
+        $this->answer_next_ai_request('{"title":"Other","nodes":['
+            . '{"index":0,"content":"Start","is_start":true,"choices":[{"text":"Pay","target_index":1,"cost_item_qty":2}]},'
+            . '{"index":1,"content":"End"}]}');
+
+        $result = execute_chat_action::execute(
+            $this->instanceid,
+            $this->course->id,
+            'create_chapter',
+            json_encode(['title' => 'The Fair', 'theme' => 'fair', 'item_id' => $items[$which], 'item_qty' => 2])
+        );
+
+        $this->assertTrue($result['success'], $result['message']);
+        $chapter = $DB->get_record('block_playerhud_chapters', ['blockinstanceid' => $this->instanceid], '*', MUST_EXIST);
+        $this->assertSame('The Fair', $chapter->title);
+        $nodeid = $DB->get_field('block_playerhud_story_nodes', 'id', ['chapterid' => $chapter->id, 'is_start' => 1], MUST_EXIST);
+        $choice = $DB->get_record('block_playerhud_choices', ['nodeid' => $nodeid], '*', MUST_EXIST);
+        $this->assertSame($charged ? $items['own'] : 0, (int) $choice->cost_itemid);
+        if ($charged) {
+            $this->assertSame(2, (int) $choice->cost_item_qty);
+        }
+    }
 }

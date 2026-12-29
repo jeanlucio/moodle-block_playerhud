@@ -155,7 +155,7 @@ class execute_chat_action extends external_api {
      *
      * @param int $instanceid Block instance ID.
      * @param int $courseid Course ID.
-     * @param array $p Action parameters: theme, xp, create_drop.
+     * @param array $p Action parameters: name, theme, xp, create_drop.
      * @return array Result with success, message, redirect_url.
      */
     private static function action_create_item(int $instanceid, int $courseid, array $p): array {
@@ -174,7 +174,9 @@ class execute_chat_action extends external_api {
         }
 
         $generator = new \block_playerhud\ai\generator($instanceid);
-        $result = $generator->generate('item', $theme, $xp, $createdrop);
+        $result = $generator->generate('item', $theme, $xp, $createdrop, [
+            'name' => \block_playerhud\ai\chat::suggested_name($p, 'name'),
+        ]);
 
         $itemname = $result['item_name'] ?? '';
 
@@ -291,7 +293,7 @@ class execute_chat_action extends external_api {
      *
      * @param int $instanceid Block instance ID.
      * @param int $courseid Course ID.
-     * @param array $p Action parameters: theme, karma_gain, karma_loss, item_qty.
+     * @param array $p Action parameters: title, theme, karma_gain, karma_loss, item_id, item_qty.
      * @return array Result with success, message, redirect_url.
      */
     private static function action_create_chapter(int $instanceid, int $courseid, array $p): array {
@@ -307,10 +309,13 @@ class execute_chat_action extends external_api {
             ];
         }
 
+        $cost = \block_playerhud\ai\chat::chapter_cost($instanceid, $p);
         $options = [
+            'title'      => \block_playerhud\ai\chat::suggested_name($p, 'title'),
             'karma_gain' => max(0, self::int_param($p, 'karma_gain', 0)),
             'karma_loss' => max(0, self::int_param($p, 'karma_loss', 0)),
-            'item_qty'   => max(0, self::int_param($p, 'item_qty', 0)),
+            'item_id'    => $cost->id ?? 0,
+            'item_qty'   => $cost->qty ?? 0,
         ];
 
         $generator = new \block_playerhud\ai\generator($instanceid);

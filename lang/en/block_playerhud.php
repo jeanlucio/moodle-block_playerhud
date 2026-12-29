@@ -123,6 +123,7 @@ $string['assistant_error_unknown_action'] = 'Unknown action type.';
 $string['assistant_heading'] = 'Game Master Assistant';
 $string['assistant_intro'] = 'Ask me about your game or request actions like creating items and quests.';
 $string['assistant_label_create_chapter'] = 'Create chapter: {$a}';
+$string['assistant_label_create_chapter_cost'] = 'Create chapter: {$a->title} (choices cost about {$a->qty}x {$a->item} in total)';
 $string['assistant_label_create_item'] = 'Create item: {$a->name} ({$a->xp} XP)';
 $string['assistant_label_create_quest'] = 'Create quest: {$a}';
 $string['assistant_label_open_tab'] = 'Go to the {$a} tab';

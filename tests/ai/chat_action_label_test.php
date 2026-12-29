@@ -149,4 +149,96 @@ final class chat_action_label_test extends external_base_testcase {
         $this->assertStringContainsString('"params":{"name":"<name>","theme"', $prompt);
         $this->assertStringContainsString('"params":{"title":"<title>"', $prompt);
     }
+
+    /**
+     * The card says what the choices of the chapter will cost, by the name the item really has.
+     */
+    public function test_the_chapter_card_shows_what_the_choices_cost(): void {
+        $item = $this->create_item($this->instanceid, 'Ouro & "Prata"');
+
+        $chapter = $this->action_from_ai([
+            'type' => 'create_chapter',
+            'params' => ['title' => 'Capítulo 2: A Feira', 'theme' => 'feira', 'item_id' => $item->id, 'item_qty' => 4],
+        ]);
+
+        $expected = (object) ['title' => 'A Feira', 'qty' => 4, 'item' => 'Ouro & "Prata"'];
+        $this->assertSame(
+            get_string('assistant_label_create_chapter_cost', 'block_playerhud', $expected),
+            $chapter['label']
+        );
+    }
+
+    /**
+     * A cost the block cannot charge is not announced, and the action reads the same free chapter.
+     */
+    public function test_a_cost_that_cannot_be_charged_is_not_shown(): void {
+        $own = $this->create_item($this->instanceid, 'Moeda');
+        $disabled = $this->create_item($this->instanceid, 'Moeda velha', ['enabled' => 0]);
+        $foreign = $this->create_item($this->create_block_instance(), 'Moeda alheia');
+        $cases = [
+            'no item' => ['item_qty' => 3],
+            'unknown item' => ['item_id' => $foreign->id + 1000, 'item_qty' => 3],
+            'item of another block' => ['item_id' => $foreign->id, 'item_qty' => 3],
+            'disabled item' => ['item_id' => $disabled->id, 'item_qty' => 3],
+            'list as item' => ['item_id' => [$own->id], 'item_qty' => 3],
+            'no quantity' => ['item_id' => $own->id],
+            'negative quantity' => ['item_id' => $own->id, 'item_qty' => -3],
+        ];
+
+        foreach ($cases as $case => $params) {
+            $this->assertNull(chat::chapter_cost($this->instanceid, $params), $case);
+            $chapter = $this->action_from_ai([
+                'type' => 'create_chapter',
+                'params' => ['title' => 'A Feira', 'theme' => 'feira'] + $params,
+            ]);
+            $free = get_string('assistant_label_create_chapter', 'block_playerhud', 'A Feira');
+            $this->assertSame($free, $chapter['label'], $case);
+        }
+    }
+
+    /**
+     * The AI reads stored names as the teacher wrote them, with the id it needs to charge an item.
+     */
+    public function test_the_prompt_lists_plain_names_and_item_ids(): void {
+        global $DB;
+
+        $item = $this->create_item($this->instanceid, 'Ouro & "Prata"');
+        $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid,
+            'name' => 'Água & "Fogo"',
+            'description' => '',
+            'type' => \block_playerhud\quest::TYPE_LEVEL,
+            'requirement' => '2',
+            'reward_xp' => 10,
+            'reward_itemid' => 0,
+            'required_class_id' => '0',
+            'enabled' => 1,
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $prompt = (new context_builder($this->instanceid, (int) $this->course->id))->build();
+
+        $this->assertStringContainsString('Ouro & "Prata" (0 XP, item_id ' . $item->id . ')', $prompt);
+        $this->assertStringContainsString('Água & "Fogo" (', $prompt);
+        $this->assertStringNotContainsString('&amp;', $prompt);
+        $this->assertStringNotContainsString('&quot;', $prompt);
+        $this->assertStringContainsString('"item_id":<int>,"item_qty":<int>}}', $prompt);
+    }
+
+    /**
+     * Chapters are proposed only when the block uses the story, and a cost only when it uses items.
+     */
+    public function test_the_prompt_offers_only_what_the_block_uses(): void {
+        $build = function (array $config): string {
+            return (new context_builder($this->create_block_instance($config), (int) $this->course->id))->build();
+        };
+
+        $this->assertStringNotContainsString('"create_chapter"', $build(['enable_rpg' => 0]));
+        $this->assertStringContainsString('"create_chapter"', $build(['enable_rpg' => 1]));
+
+        $noitems = $build(['enable_items' => 0]);
+        $this->assertStringContainsString('"karma_loss":<int>}}', $noitems);
+        $this->assertStringNotContainsString('item_qty', $noitems);
+    }
 }
