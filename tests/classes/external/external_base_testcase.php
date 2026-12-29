@@ -280,4 +280,24 @@ abstract class external_base_testcase extends advanced_testcase {
         $choice->id = $DB->insert_record('block_playerhud_choices', $choice);
         return $choice;
     }
+
+    /**
+     * Makes the next AI request answer with the given text, without leaving the server.
+     *
+     * The address is an IP so that no name has to be resolved.
+     *
+     * @param string $content Text the AI answers with.
+     * @return void
+     */
+    protected function answer_next_ai_request(string $content): void {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
+        $this->accept_ai_policy();
+        set_config('apikey_openai', 'test-key', 'block_playerhud');
+        set_config('openai_baseurl', 'https://8.8.8.8/v1', 'block_playerhud');
+        \curl::mock_response(json_encode([
+            'choices' => [['message' => ['content' => $content], 'finish_reason' => 'stop']],
+        ]));
+    }
 }

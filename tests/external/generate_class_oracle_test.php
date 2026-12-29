@@ -90,4 +90,16 @@ final class generate_class_oracle_test extends external_base_testcase {
             $this->assertSame('accessdenied', $e->errorcode);
         }
     }
+
+    /**
+     * A theme typed with "<3" is not refused.
+     */
+    public function test_a_theme_that_looks_like_markup_is_not_refused(): void {
+        $this->answer_next_ai_request('{"name":"Mage","description":"d"}');
+
+        $result = generate_class_oracle::execute($this->instanceid, $this->course->id, 'I <3 magic');
+
+        $this->assertTrue($result['success'], $result['message']);
+        $this->assertSame('Mage', $result['class_name']);
+    }
 }

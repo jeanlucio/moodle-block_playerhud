@@ -47,7 +47,8 @@ class generate_story extends external_api {
         return new external_function_parameters([
             'instanceid' => new external_value(PARAM_INT, 'Block instance ID'),
             'courseid'   => new external_value(PARAM_INT, 'Course ID'),
-            'theme'      => new external_value(PARAM_TEXT, 'Theme or setting for the story'),
+            // Only the AI reads it. PARAM_TEXT would refuse the call for a "<3" typed in it.
+            'theme'      => new external_value(PARAM_RAW, 'Theme or setting for the story'),
             'karmagain' => new external_value(PARAM_INT, 'Max reputation gain to distribute', VALUE_DEFAULT, 0),
             'karmaloss' => new external_value(PARAM_INT, 'Max reputation loss to distribute', VALUE_DEFAULT, 0),
             'itemid'    => new external_value(PARAM_INT, 'Item ID for cost distribution', VALUE_DEFAULT, 0),

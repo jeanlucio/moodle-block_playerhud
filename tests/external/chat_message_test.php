@@ -97,4 +97,29 @@ final class chat_message_test extends external_base_testcase {
             $this->assertSame('accessdenied', $e->errorcode);
         }
     }
+
+    /**
+     * A history with text that looks like HTML is accepted, and only its clean form is logged.
+     *
+     * The history comes back whole with every message, so refusing one of them blocked all the next ones.
+     */
+    public function test_a_history_with_markup_is_accepted(): void {
+        global $DB;
+
+        $this->answer_next_ai_request('{"reply":"Write <em>word</em>."}');
+        $history = [
+            ['role' => 'user', 'content' => 'How do I use <strong>text</strong>?'],
+            ['role' => 'assistant', 'content' => 'Like <strong>this</strong>, if x<y.'],
+            ['role' => 'user', 'content' => 'And <em>italics</em>?'],
+        ];
+
+        $result = chat_message::execute($this->instanceid, $this->course->id, $history);
+        $cleaned = external_api::clean_returnvalue(chat_message::execute_returns(), $result);
+
+        $this->assertSame('Write <em>word</em>.', $cleaned['reply']);
+        $this->assertSame(
+            'And italics?',
+            $DB->get_field('block_playerhud_ai_logs', 'object_name', ['blockinstanceid' => $this->instanceid], MUST_EXIST)
+        );
+    }
 }

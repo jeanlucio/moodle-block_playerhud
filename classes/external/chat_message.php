@@ -39,6 +39,9 @@ use core_external\external_multiple_structure;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class chat_message extends external_api {
+    /** @var int Longest message, in characters, that is sent to the AI. */
+    private const MAX_MESSAGE_LENGTH = 8000;
+
     /**
      * Parameters for chat_message.
      *
@@ -51,7 +54,9 @@ class chat_message extends external_api {
             'history'    => new external_multiple_structure(
                 new external_single_structure([
                     'role'    => new external_value(PARAM_ALPHA, 'Message role: user or assistant'),
-                    'content' => new external_value(PARAM_TEXT, 'Message content'),
+                    // The AI may answer with an example of HTML, and the whole history comes back with each message:
+                    // PARAM_TEXT would refuse every message after it. Only the AI reads this text.
+                    'content' => new external_value(PARAM_RAW, 'Message content'),
                 ]),
                 'Conversation history',
                 VALUE_DEFAULT,
@@ -91,7 +96,10 @@ class chat_message extends external_api {
             if (!in_array($msg['role'], ['user', 'assistant'], true)) {
                 continue;
             }
-            $cleanhistory[] = ['role' => $msg['role'], 'content' => $msg['content']];
+            $cleanhistory[] = [
+                'role' => $msg['role'],
+                'content' => \core_text::substr($msg['content'], 0, self::MAX_MESSAGE_LENGTH),
+            ];
         }
 
         // Limit history depth to avoid very large prompts.

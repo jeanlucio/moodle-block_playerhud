@@ -90,4 +90,16 @@ final class generate_story_test extends external_base_testcase {
             $this->assertSame('accessdenied', $e->errorcode);
         }
     }
+
+    /**
+     * A theme typed with "<3" is not refused.
+     */
+    public function test_a_theme_that_looks_like_markup_is_not_refused(): void {
+        $this->answer_next_ai_request('{"title":"Fair","nodes":[{"index":0,"content":"Start","is_start":true}]}');
+
+        $result = generate_story::execute($this->instanceid, $this->course->id, 'I <3 history');
+
+        $this->assertTrue($result['success'], $result['message']);
+        $this->assertSame('Fair', $result['chapter_title']);
+    }
 }

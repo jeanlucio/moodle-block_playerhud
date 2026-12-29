@@ -255,6 +255,10 @@ define(['core/ajax', 'block_playerhud/ai_policy'], (Ajax, AiPolicy) => {
                 }
             } catch (e) {
                 removeThinking(thinkingEl);
+                // A message that was not answered must not be sent again with the next one.
+                if (history.length && history[history.length - 1].role === 'user') {
+                    history.pop();
+                }
                 const msg = (e && e.message) ? e.message : String(e);
                 appendMessage('error', msg);
             } finally {

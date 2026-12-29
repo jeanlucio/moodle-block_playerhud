@@ -1998,4 +1998,20 @@ final class wizard_run_step_test extends external_base_testcase {
             $this->assertEquals($row->timecreated, $row->timemodified);
         }
     }
+
+    /**
+     * Beats the AI wrote with markup go to the browser and come back without failing either validation.
+     */
+    public function test_story_outline_step_returns_beats_the_next_step_accepts(): void {
+        $count = \block_playerhud\local\xp_budget::compute_chapter_count('short') - 1;
+        $beats = array_fill(0, $count, 'The <strong>hero</strong> leaves.');
+        $this->answer_next_ai_request(json_encode(['beats' => $beats]));
+
+        $runid = $this->start_empty_run();
+        $result = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'story_outline', 'I <3 history');
+        $cleaned = external_api::clean_returnvalue(wizard_run_step::execute_returns(), $result);
+
+        $this->assertTrue($cleaned['success'], $cleaned['message'] ?? '');
+        $this->assertSame(array_fill(0, $count, 'The hero leaves.'), $cleaned['arc_beats']);
+    }
 }

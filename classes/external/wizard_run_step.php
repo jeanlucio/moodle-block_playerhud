@@ -55,7 +55,8 @@ class wizard_run_step extends external_api {
             'courseid' => new external_value(PARAM_INT, 'Course ID'),
             'runid' => new external_value(PARAM_INT, 'Wizard run ID, from wizard_start'),
             'steptype' => new external_value(PARAM_ALPHANUMEXT, 'Step type identifier, e.g. "items"'),
-            'theme' => new external_value(PARAM_TEXT, 'Subject theme'),
+            // Only the AI reads it. PARAM_TEXT would refuse the call for a "<3" typed in it.
+            'theme' => new external_value(PARAM_RAW, 'Subject theme'),
             'tone' => new external_value(PARAM_TEXT, 'Narrative tone', VALUE_DEFAULT, ''),
             'tone_key' => new external_value(PARAM_ALPHA, 'Narrative tone key', VALUE_DEFAULT, 'fantasy'),
             'size' => new external_value(PARAM_ALPHA, 'Journey size: short, medium or long', VALUE_DEFAULT, 'short'),

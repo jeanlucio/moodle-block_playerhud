@@ -47,7 +47,8 @@ class generate_class_oracle extends external_api {
         return new external_function_parameters([
             'instanceid' => new external_value(PARAM_INT, 'Block instance ID'),
             'courseid'   => new external_value(PARAM_INT, 'Course ID'),
-            'theme'      => new external_value(PARAM_TEXT, 'Theme or description for the class'),
+            // Only the AI reads it. PARAM_TEXT would refuse the call for a "<3" typed in it.
+            'theme'      => new external_value(PARAM_RAW, 'Theme or description for the class'),
         ]);
     }
 

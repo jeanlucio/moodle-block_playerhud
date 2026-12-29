@@ -48,12 +48,13 @@ class generate_ai_content extends external_api {
         return new external_function_parameters([
             'instanceid' => new external_value(PARAM_INT, 'Block instance ID'),
             'courseid' => new external_value(PARAM_INT, 'Course ID'),
-            'theme' => new external_value(PARAM_TEXT, 'Theme for generation'),
+            // Only the AI reads it. PARAM_TEXT would refuse the call for a "<3" typed in it.
+            'theme' => new external_value(PARAM_RAW, 'Theme for generation'),
             'tone' => new external_value(PARAM_TEXT, 'Narrative tone hint', VALUE_DEFAULT, ''),
             'xp' => new external_value(PARAM_INT, 'XP value', VALUE_DEFAULT, -1),
             'amount' => new external_value(PARAM_INT, 'Amount of items', VALUE_DEFAULT, 1),
             'create_drop' => new external_value(PARAM_BOOL, 'Create drop location?', VALUE_DEFAULT, false),
-            'drop_location' => new external_value(PARAM_TEXT, 'Drop location name', VALUE_DEFAULT, ''),
+            'drop_location' => new external_value(PARAM_RAW, 'Drop location name', VALUE_DEFAULT, ''),
             'drop_max' => new external_value(PARAM_INT, 'Max usage count', VALUE_DEFAULT, 0),
             'drop_value' => new external_value(PARAM_INT, 'Quantity granted per collection', VALUE_DEFAULT, 1),
             'drop_time' => new external_value(PARAM_INT, 'Respawn time in minutes', VALUE_DEFAULT, 0),
@@ -127,7 +128,8 @@ class generate_ai_content extends external_api {
 
         $extraoptions = [
             'tone' => $params['tone'],
-            'drop_location' => $params['drop_location'],
+            // Cleaned here, as the drop form does, instead of refusing the call.
+            'drop_location' => trim(clean_param($params['drop_location'], PARAM_TEXT)),
             'drop_max' => $params['drop_max'],
             'drop_value' => $params['drop_value'],
             'drop_time' => $params['drop_time'],

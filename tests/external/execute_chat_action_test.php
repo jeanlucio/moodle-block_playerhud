@@ -268,26 +268,6 @@ final class execute_chat_action_test extends external_base_testcase {
     }
 
     /**
-     * Makes the next AI request answer with the given text, without leaving the server.
-     *
-     * The address is an IP so that no name has to be resolved.
-     *
-     * @param string $content Text the AI answers with.
-     * @return void
-     */
-    private function answer_next_ai_request(string $content): void {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
-        $this->accept_ai_policy();
-        set_config('apikey_openai', 'test-key', 'block_playerhud');
-        set_config('openai_baseurl', 'https://8.8.8.8/v1', 'block_playerhud');
-        \curl::mock_response(json_encode([
-            'choices' => [['message' => ['content' => $content], 'finish_reason' => 'stop']],
-        ]));
-    }
-
-    /**
      * The item is saved with the name of the card the teacher confirmed.
      */
     public function test_create_item_saves_the_confirmed_name(): void {

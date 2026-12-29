@@ -262,4 +262,13 @@ final class wizard_start_test extends external_base_testcase {
         $this->expectException(\moodle_exception::class);
         wizard_start::execute($this->instanceid, $othercourse->id, '');
     }
+
+    /**
+     * A theme typed with "<3" is not refused when the run starts.
+     */
+    public function test_a_theme_that_looks_like_markup_is_not_refused(): void {
+        $result = wizard_start::execute($this->instanceid, $this->course->id, 'I <3 history', '', 'short', false, true);
+
+        $this->assertSame(['missions'], array_column($result['steps'], 'type'));
+    }
 }

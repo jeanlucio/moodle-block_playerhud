@@ -58,7 +58,8 @@ class wizard_start extends external_api {
         return new external_function_parameters([
             'instanceid' => new external_value(PARAM_INT, 'Block instance ID'),
             'courseid' => new external_value(PARAM_INT, 'Course ID'),
-            'theme' => new external_value(PARAM_TEXT, 'Subject theme'),
+            // Only the AI reads it. PARAM_TEXT would refuse the call for a "<3" typed in it.
+            'theme' => new external_value(PARAM_RAW, 'Subject theme'),
             'tone' => new external_value(PARAM_TEXT, 'Narrative tone', VALUE_DEFAULT, ''),
             'size' => new external_value(PARAM_ALPHA, 'Journey size: short, medium or long', VALUE_DEFAULT, 'short'),
             'include_items' => new external_value(PARAM_BOOL, 'Generate the Items & Trade module', VALUE_DEFAULT, true),

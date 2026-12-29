@@ -94,4 +94,30 @@ final class generate_ai_content_test extends external_base_testcase {
             $this->assertSame('accessdenied', $e->errorcode);
         }
     }
+
+    /**
+     * A theme and a place typed with "<3" are not refused, and the stored place has no markup.
+     */
+    public function test_text_that_looks_like_markup_is_not_refused(): void {
+        global $DB;
+
+        $this->answer_next_ai_request('{"name":"Heart","description":"d","location_name":"Other"}');
+        $result = generate_ai_content::execute(
+            $this->instanceid,
+            $this->course->id,
+            'I <3 history',
+            '',
+            10,
+            1,
+            true,
+            '<b>Library</b>'
+        );
+
+        $this->assertTrue($result['success'], $result['message'] ?? '');
+        external_api::clean_returnvalue(generate_ai_content::execute_returns(), $result);
+        $this->assertSame(
+            'Library',
+            $DB->get_field('block_playerhud_drops', 'name', ['blockinstanceid' => $this->instanceid], MUST_EXIST)
+        );
+    }
 }

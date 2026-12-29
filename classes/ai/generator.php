@@ -1239,9 +1239,10 @@ class generator {
             throw new \moodle_exception('ai_error_parsing', 'block_playerhud');
         }
 
-        // Every beat becomes prompt text later, so keep only plain strings.
+        // Every beat becomes prompt text later, so keep only plain strings. They also travel through the browser
+        // in PARAM_TEXT fields, which refuse the whole step when a tag is left in one of them.
         $beats = array_values(array_filter(
-            array_map(fn($beat) => trim($this->scalar_text($beat)), $aidata['beats']),
+            array_map(fn($beat) => trim(clean_param($this->scalar_text($beat), PARAM_TEXT)), $aidata['beats']),
             static fn(string $beat) => $beat !== ''
         ));
         if (count($beats) < $chaptercount) {
