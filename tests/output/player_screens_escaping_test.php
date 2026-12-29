@@ -115,6 +115,27 @@ final class player_screens_escaping_test extends escaping_testcase {
     }
 
     /**
+     * The button that equips an avatar tells its state with a value the ARIA attribute accepts.
+     */
+    public function test_equip_button_states_a_valid_pressed_value(): void {
+        global $DB, $PAGE;
+
+        $student = $this->create_student_with_item();
+        $this->setUser($student);
+        $itemid = (int) $DB->get_field('block_playerhud_inventory', 'itemid', ['userid' => $student->id], MUST_EXIST);
+        $DB->set_field('block_playerhud_items', 'action_type', 'avatar_profile', ['id' => $itemid]);
+        $output = $PAGE->get_renderer('core');
+
+        foreach ([0 => 'false', $itemid => 'true'] as $equipped => $expected) {
+            set_user_preference('block_playerhud_avatar_' . $this->blockid, $equipped);
+            $tab = new tab_collection(new \stdClass(), (object) ['userid' => $student->id, 'currentxp' => 10], $this->blockid);
+            $html = $output->render_from_template('block_playerhud/view_collection', $tab->export_for_template($output));
+            $this->assertSame(1, preg_match('/aria-pressed="([^"]*)"/', $html, $pressed));
+            $this->assertSame($expected, $pressed[1]);
+        }
+    }
+
+    /**
      * The profile section lists the collected item once-escaped.
      *
      * @dataProvider striptags_provider

@@ -278,7 +278,6 @@ class tab_ranking implements renderable, templatable {
             'str_tab_groups' => get_string('rank_groups', 'block_playerhud'),
             'str_col_rank' => '#',
             'str_col_player' => get_string('student', 'block_playerhud'),
-            'str_col_level' => get_string('level', 'block_playerhud'),
             'str_col_xp' => get_string('xp', 'block_playerhud'),
             'str_col_group' => get_string('group', 'group'),
             'str_col_members' => get_string('members', 'block_playerhud'),

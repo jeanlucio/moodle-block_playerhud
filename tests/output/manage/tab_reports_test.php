@@ -1049,4 +1049,35 @@ final class tab_reports_test extends advanced_testcase {
             $previous = (int) $row['total_items'];
         }
     }
+
+    /**
+     * A student who paused the game is shown as such where the level and the XP would be.
+     */
+    public function test_paused_student_is_labelled_in_the_students_table(): void {
+        global $DB, $PAGE;
+
+        $this->setAdminUser();
+        foreach (['Active' => 1, 'Paused' => 0] as $lastname => $enabled) {
+            $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student', ['lastname' => $lastname]);
+            $DB->insert_record('block_playerhud_user', (object) [
+                'blockinstanceid'     => $this->instanceid,
+                'userid'              => $student->id,
+                'currentxp'           => 150,
+                'enable_gamification' => $enabled,
+                'timecreated'         => time(),
+                'timemodified'        => time(),
+            ]);
+        }
+
+        $output = $PAGE->get_renderer('core');
+        $data = (new tab_reports($this->instanceid, $this->course->id))->export_for_template($output);
+        $html = $output->render_from_template('block_playerhud/tab_reports', $data);
+
+        $off = get_string('status_off', 'block_playerhud');
+        $this->assertSame(1, preg_match('~<tr[^>]*>(?:(?!</tr>).)*Paused(?:(?!</tr>).)*</tr>~s', $html, $paused));
+        $this->assertStringContainsString($off, strip_tags($paused[0]));
+        $this->assertSame(1, preg_match('~<tr[^>]*>(?:(?!</tr>).)*Active(?:(?!</tr>).)*</tr>~s', $html, $active));
+        $this->assertStringNotContainsString($off, strip_tags($active[0]));
+        $this->assertStringContainsString('150', strip_tags($active[0]));
+    }
 }

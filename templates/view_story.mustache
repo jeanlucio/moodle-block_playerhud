@@ -38,8 +38,6 @@
         "str_close": "Close",
         "str_empty": "No chapters available.",
         "str_loading": "Loading...",
-        "str_completed": "Chapter completed!",
-        "str_read_again": "Story Summary",
         "str_filter_by": "Filter by",
         "str_filter_all": "All",
         "str_filter_read": "Read",
@@ -48,8 +46,10 @@
             {
                 "id": 1,
                 "title": "Chapter One",
+                "intro_text": "An adventure begins.",
                 "status_icon": "fa-book text-primary",
                 "item_classes": "ph-chapter-item ph-chapter-item--available",
+                "status_text": "Click to read",
                 "is_available": true,
                 "is_completed": false,
                 "is_locked": false,
@@ -100,9 +100,18 @@
 
                 <div class="text-center w-100 ph-chapter-title-wrap">
                     <div class="fw-bold ph-card-title mb-0" title="{{title}}">{{title}}</div>
+                    {{#intro_text}}
+                    <div class="ph-chapter-intro small mt-1" title="{{intro_text}}">{{intro_text}}</div>
+                    {{/intro_text}}
                 </div>
 
                 <div class="mt-auto w-100 text-center">
+                    {{#is_locked}}
+                    <div class="ph-chapter-lock-reason small">{{status_text}}</div>
+                    {{/is_locked}}
+                    {{^is_locked}}
+                    <span class="visually-hidden">{{status_text}}</span>
+                    {{/is_locked}}
                     {{#is_completed}}
                     <div class="ph-chapter-recap-wrap">
                         <button class="btn btn-sm btn-outline-info w-100"

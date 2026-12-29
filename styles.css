@@ -2089,7 +2089,6 @@ div.modal-dialog .visually-hidden {
 .path-blocks-playerhud .ph-chapter-item {
     cursor: default;
     min-height: 280px;
-    max-height: 280px;
     overflow: hidden;
     background-color: var(--card-bg, #fff);
     border: 1px solid var(--gray-200, #e9ecef);
@@ -2142,6 +2141,7 @@ div.modal-dialog .visually-hidden {
 .block_playerhud .ph-chapter-title-wrap,
 .path-blocks-playerhud .ph-chapter-title-wrap {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     flex: 1 1 auto;
@@ -2160,6 +2160,20 @@ div.modal-dialog .visually-hidden {
     height: auto;
     line-height: 1.25;
     margin-bottom: 0;
+}
+.block_playerhud .ph-chapter-intro,
+.path-blocks-playerhud .ph-chapter-intro {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.block_playerhud .ph-chapter-lock-reason,
+.path-blocks-playerhud .ph-chapter-lock-reason {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--gray-100, #f1f1f1);
 }
 .block_playerhud .ph-chapter-recap-wrap,
 .path-blocks-playerhud .ph-chapter-recap-wrap {

@@ -195,4 +195,15 @@ final class tab_items_escaping_test extends escaping_testcase {
     public static function striptags_provider(): array {
         return ['strip tags on' => [1], 'strip tags off' => [0]];
     }
+
+    /**
+     * The checkbox that marks every row of the distribute table says so.
+     */
+    public function test_distribute_select_all_checkbox_is_named_after_what_it_does(): void {
+        $this->assertSame(
+            1,
+            preg_match('/<input[^>]*id="ph-dist-select-all"[^>]*>/', $this->render('render_distribute_view'), $checkbox)
+        );
+        $this->assertStringContainsString('aria-label="' . get_string('selectall') . '"', $checkbox[0]);
+    }
 }

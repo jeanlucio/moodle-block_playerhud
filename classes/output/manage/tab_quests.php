@@ -530,8 +530,6 @@ class tab_quests implements renderable {
             'suggest_tooltip'  => $suggesttooltip,
             'str_suggest'      => get_string('quest_sug_btn', 'block_playerhud'),
             'str_add_quest'  => get_string('quest_new', 'block_playerhud'),
-            'str_col_icon'   => get_string('quest_icon_todo', 'block_playerhud'),
-            'str_col_req'    => get_string('quest_target_value', 'block_playerhud'),
             'str_actions'    => get_string('actions'),
             'str_edit'       => get_string('edit'),
             'str_delete'     => get_string('delete'),

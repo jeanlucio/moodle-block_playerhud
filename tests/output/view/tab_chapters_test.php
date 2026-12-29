@@ -214,4 +214,36 @@ final class tab_chapters_test extends advanced_testcase {
         $this->assertStringContainsString('Elite Saga', $html);
         $this->assertStringContainsString('ph-chapter-item--locked', $html);
     }
+
+    /**
+     * A locked chapter says why it is locked, and every card shows the introduction its teacher wrote.
+     */
+    public function test_cards_show_the_lock_reason_and_the_introduction(): void {
+        global $DB;
+
+        $opens = time() + WEEKSECS;
+        $bydate = $this->create_chapter_with_start('Future Saga', $opens);
+        $bylevel = $this->create_chapter_with_start('Elite Saga', 0, 2);
+        $open = $this->create_chapter_with_start('The Awakening');
+        foreach ([$bydate, $bylevel, $open] as $chapterid) {
+            $DB->set_field('block_playerhud_chapters', 'intro_text', 'Intro of ' . $chapterid, ['id' => $chapterid]);
+        }
+        $player = (object) ['blockinstanceid' => $this->instanceid, 'userid' => $this->user->id, 'currentxp' => 0];
+
+        $html = (new tab_chapters(new \stdClass(), $player, $this->instanceid, $this->course->id))->display();
+
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<?xml encoding="utf-8">' . $html);
+        $cards = [];
+        foreach ((new \DOMXPath($dom))->query('//div[@data-status]') as $card) {
+            $cards[] = [$card->getAttribute('data-status'), $card->textContent];
+        }
+        $this->assertSame(['locked', 'locked', 'available'], array_column($cards, 0));
+        $this->assertStringContainsString(userdate($opens), $cards[0][1]);
+        $this->assertStringContainsString(get_string('story_locked_requires_level', 'block_playerhud', 2), $cards[1][1]);
+        $this->assertStringContainsString(get_string('click_to_read', 'block_playerhud'), $cards[2][1]);
+        foreach ([$bydate, $bylevel, $open] as $position => $chapterid) {
+            $this->assertStringContainsString('Intro of ' . $chapterid, $cards[$position][1]);
+        }
+    }
 }

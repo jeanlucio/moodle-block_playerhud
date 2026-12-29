@@ -147,7 +147,7 @@
                 <button type="button"
                         class="btn btn-sm w-100 ph-item-equip-btn {{#is_equipped}}btn-outline-danger{{/is_equipped}}{{^is_equipped}}btn-outline-success{{/is_equipped}}"
                         data-itemid="{{itemid}}"
-                        aria-pressed="{{is_equipped}}">
+                        aria-pressed="{{#is_equipped}}true{{/is_equipped}}{{^is_equipped}}false{{/is_equipped}}">
                     {{#is_equipped}}{{#str}} item_unequip, block_playerhud {{/str}}{{/is_equipped}}
                     {{^is_equipped}}{{#str}} item_equip, block_playerhud {{/str}}{{/is_equipped}}
                 </button>

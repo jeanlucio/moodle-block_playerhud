@@ -152,8 +152,6 @@ class tab_chapters implements renderable {
             'str_close'       => get_string('close', 'block_playerhud'),
             'str_empty'       => get_string('chapters_empty', 'block_playerhud'),
             'str_loading'     => get_string('story_loading', 'block_playerhud'),
-            'str_completed'   => get_string('story_chapter_completed', 'block_playerhud'),
-            'str_read_again'  => get_string('read_again', 'block_playerhud'),
             'str_filter_by'   => get_string('story_filter_by', 'block_playerhud'),
             'str_filter_all'  => get_string('story_filter_all', 'block_playerhud'),
             'str_filter_read' => get_string('story_filter_read', 'block_playerhud'),
