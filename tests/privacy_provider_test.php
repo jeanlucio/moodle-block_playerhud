@@ -1105,10 +1105,15 @@ final class privacy_provider_test extends advanced_testcase {
         $this->seed_user($user->id);
         $approved = new approved_userlist($this->context, 'block_playerhud', [$user->id]);
 
+        // MySQL and MariaDB count the statements that open and close a transaction as reads.
+        $before = $DB->perf_get_reads();
+        $DB->start_delegated_transaction()->allow_commit();
+        $transactionreads = $DB->perf_get_reads() - $before;
+
         $before = $DB->perf_get_reads();
         provider::delete_data_for_users($approved);
 
-        $this->assertSame($before, $DB->perf_get_reads());
+        $this->assertSame($transactionreads, $DB->perf_get_reads() - $before);
         $this->assertSame(0, $this->total_user_rows($user->id));
     }
 
