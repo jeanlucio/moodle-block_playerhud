@@ -64,22 +64,41 @@ define(['core/ajax', 'core/notification', 'jquery', 'block_playerhud/ws_error'],
     }
 
     /**
+     * Build the notice that the preview reached the end of the chapter.
+     *
+     * @param {string} message The text of the notice.
+     * @param {boolean} large True when it stands in for the scene, false when it goes below one.
+     * @return {HTMLDivElement} The notice.
+     */
+    const buildFinishedNotice = (message, large) => {
+        const icon = document.createElement('i');
+        icon.className = `fa fa-check-circle text-success ${large ? 'fa-3x' : 'me-1'}`;
+        icon.setAttribute('aria-hidden', 'true');
+        const text = document.createElement(large ? 'h4' : 'span');
+        text.className = large ? 'mt-3' : 'fw-bold text-success';
+        text.textContent = message;
+        const notice = document.createElement('div');
+        notice.className = large ? 'text-center py-5' : 'w-100 text-center mb-2';
+        notice.append(icon, text);
+        return notice;
+    };
+
+    /**
      * Render a preview node in the test modal.
      *
      * @param {Object} data Web service response data.
      */
     function renderTestNode(data) {
         if (data.finished) {
-            if (testContent) {
-                testContent.innerHTML =
-                    '<div class="text-center py-5">' +
-                    '<i class="fa fa-check-circle fa-3x text-success" aria-hidden="true"></i>' +
-                    `<h4 class="mt-3">${data.message || ''}</h4>` +
-                    '</div>';
+            const message = data.message || '';
+            // A chapter can end on a last scene, which still has to be read, or on a choice that leads nowhere.
+            if (testContent && data.node) {
+                testContent.innerHTML = data.node.content;
+            } else if (testContent) {
+                testContent.replaceChildren(buildFinishedNotice(message, true));
             }
             if (testChoices) {
-                testChoices.innerHTML = '';
-                testChoices.appendChild(buildCloseBtn());
+                testChoices.replaceChildren(...(data.node ? [buildFinishedNotice(message, false)] : []), buildCloseBtn());
             }
             return;
         }
