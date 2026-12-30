@@ -2014,4 +2014,25 @@ final class wizard_run_step_test extends external_base_testcase {
         $this->assertTrue($cleaned['success'], $cleaned['message'] ?? '');
         $this->assertSame(array_fill(0, $count, 'The hero leaves.'), $cleaned['arc_beats']);
     }
+
+    /**
+     * A run that was undone must not be resumed: what it created from there on would be out of the history, with no way
+     * to undo it.
+     */
+    public function test_wizard_run_step_rejects_a_run_that_was_undone(): void {
+        global $DB;
+
+        $runid = $this->start_empty_run();
+        \block_playerhud\local\wizard::rollback($runid, $this->instanceid, (int) $this->course->id);
+
+        try {
+            wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'playercoin', '');
+            $this->fail('The undone run was resumed.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('wizard_run_undone', $e->errorcode);
+        }
+
+        $this->assertSame(0, $DB->count_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid]));
+        $this->assertSame('rolledback', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
+    }
 }

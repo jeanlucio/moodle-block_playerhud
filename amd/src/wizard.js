@@ -289,16 +289,25 @@ define([
         const applyLevelsEl = document.getElementById('ph-wizard-apply-levels');
 
         /**
-         * Shows a message in one of the modal's alert boxes, hiding the other.
+         * Hides both alert boxes of the modal.
+         */
+        const hideAlerts = () => {
+            errorEl.classList.add('ph-display-none');
+            resultEl.classList.add('ph-display-none');
+        };
+
+        /**
+         * Shows a message in one of the modal's alert boxes, hiding the other. The boxes sit outside every view, so
+         * the message is visible whichever one is showing.
          *
          * @param {HTMLElement} el The alert element to show.
          * @param {string} text The message to display.
          */
         const showAlert = (el, text) => {
-            errorEl.classList.add('ph-display-none');
-            resultEl.classList.add('ph-display-none');
+            hideAlerts();
             el.textContent = text;
             el.classList.remove('ph-display-none');
+            el.scrollIntoView({block: 'nearest'});
         };
 
         // The form and its three footer-triggered alternates (history, external
@@ -314,6 +323,7 @@ define([
          */
         const setSideView = (viewEl) => {
             const showing = viewEl !== null;
+            hideAlerts();
             formEl.classList.toggle('ph-display-none', showing);
             sideViews.forEach((el) => el.classList.toggle('ph-display-none', el !== viewEl));
             sideTriggerBtns.forEach((btn) => btn.classList.toggle('ph-display-none', showing));
@@ -328,6 +338,7 @@ define([
          * @param {boolean} showProgress True to show the progress view, false for the form.
          */
         const setProgressView = (showProgress) => {
+            hideAlerts();
             formEl.classList.toggle('ph-display-none', showProgress);
             progressViewEl.classList.toggle('ph-display-none', !showProgress);
             sideTriggerBtns.forEach((btn) => btn.classList.toggle('ph-display-none', showProgress));
@@ -499,6 +510,7 @@ define([
          * @param {number} runid The run ID to undo.
          * @param {HTMLElement} [row] The history row element to remove on success.
          * @param {HTMLElement} [button] The button that triggered this, disabled while running.
+         * @return {Promise<boolean>} Whether the run was undone.
          */
         const rollbackRun = async(runid, row, button) => {
             if (button) {
@@ -521,8 +533,6 @@ define([
                     lastRunId = null;
                     undoBtn.classList.add('ph-display-none');
                 }
-                errorEl.classList.add('ph-display-none');
-                resultEl.classList.add('ph-display-none');
 
                 if (row) {
                     row.remove();
@@ -530,8 +540,11 @@ define([
                         historyEmptyEl.classList.remove('ph-display-none');
                     }
                 }
+                showAlert(resultEl, await Str.get_string('wizard_undone', 'block_playerhud'));
+                return true;
             } catch (e) {
                 showAlert(errorEl, (e && e.message) ? e.message : String(e));
+                return false;
             } finally {
                 if (button) {
                     button.disabled = false;
@@ -601,7 +614,7 @@ define([
 
         /**
          * Shows the step-by-step progress view's error state with a "try again" action that
-         * resumes from the failed step, plus the always-available undo.
+         * resumes from the failed step, plus the undo when the run got as far as existing on the server.
          *
          * @param {string} message The error message to display.
          * @param {Function} retry Called when the teacher clicks "Try again".
@@ -611,6 +624,7 @@ define([
             stopHuddyCarousel();
             progressCloseWarningEl.classList.add('ph-display-none');
             progressErrorTextEl.textContent = message;
+            progressUndoBtn.classList.toggle('ph-display-none', !lastRunId);
             progressErrorEl.classList.remove('ph-display-none');
             pendingRetry = retry;
         };
@@ -798,6 +812,8 @@ define([
          * @param {Object} runParams The generation params (theme, tone, size, include_*…).
          */
         const runWizard = async(runParams) => {
+            // Until the server answers this run has no ID, and the undo of its error panel must not reach the last one.
+            lastRunId = null;
             let started;
             try {
                 started = await Ajax.call([{methodname: 'block_playerhud_wizard_start', args: runParams}])[0];
@@ -933,6 +949,7 @@ define([
             }
             const retry = pendingRetry;
             pendingRetry = null;
+            hideAlerts();
             progressErrorEl.classList.add('ph-display-none');
             progressCloseWarningEl.classList.remove('ph-display-none');
             await whileGenerating(async() => {
@@ -941,11 +958,21 @@ define([
             });
         });
 
-        progressUndoBtn.addEventListener('click', () => {
+        progressUndoBtn.addEventListener('click', async() => {
             if (!lastRunId) {
                 return;
             }
-            rollbackRun(lastRunId, null, progressUndoBtn);
+            // Resuming a run while it is being undone would create content that nothing can undo.
+            progressRetryBtn.disabled = true;
+            const undone = await rollbackRun(lastRunId, null, progressUndoBtn);
+            progressRetryBtn.disabled = false;
+            if (!undone) {
+                return;
+            }
+            pendingRetry = null;
+            progressErrorEl.classList.add('ph-display-none');
+            setProgressView(false);
+            showAlert(resultEl, resultEl.textContent);
         });
 
         progressOkBtn.addEventListener('click', () => {

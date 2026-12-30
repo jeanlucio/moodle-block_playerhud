@@ -94,3 +94,29 @@ Feature: PlayerHUD gamification wizard
     And I wait for the PlayerHUD wizard to close and reload the page
     And I follow "Item Library"
     Then I should not see "PlayerCoin"
+
+  Scenario: Undoing a generation that failed goes back to the form
+    # With no AI key the items step fails, and the course has no activity to receive the drops.
+    Given the user "teacher1" has accepted the AI usage policy
+    When I click on "#ph-wizard-generate-btn" "css_element"
+    And I click on "#ph-wizard-confirm-continue-btn" "css_element"
+    And I wait until "#ph-wizard-progress-error:not(.ph-display-none)" "css_element" exists
+    And I click on "#ph-wizard-progress-undo-btn" "css_element"
+    Then I should see "Gamification undone" in the "#ph-wizard-result" "css_element"
+    And the "#ph-wizard-form" element is visible
+    And the "#ph-wizard-progress-retry-btn" element is not visible
+
+  Scenario: A generation that fails to start does not offer to undo the one before it
+    When I click on "#ph-wizard-module-items" "css_element"
+    And I click on "#ph-wizard-module-playercoin" "css_element"
+    And I click on "#ph-wizard-generate-btn" "css_element"
+    Then I should see the PlayerHUD wizard success report
+    When I click on "#ph-wizard-progress-back-btn" "css_element"
+    # The server refuses the second one.
+    And the following "permission overrides" exist:
+      | capability             | permission | role           | contextlevel | reference |
+      | block/playerhud:manage | Prohibit   | editingteacher | Course       | C1        |
+    And I click on "#ph-wizard-generate-btn" "css_element"
+    And I wait until "#ph-wizard-progress-error:not(.ph-display-none)" "css_element" exists
+    Then the "#ph-wizard-progress-retry-btn" element is visible
+    And the "#ph-wizard-progress-undo-btn" element is not visible

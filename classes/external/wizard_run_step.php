@@ -191,12 +191,17 @@ class wizard_run_step extends external_api {
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);
 
-        $DB->get_record(
+        $run = $DB->get_record(
             'block_playerhud_wizard_runs',
             ['id' => $params['runid'], 'blockinstanceid' => $params['instanceid']],
-            'id',
+            'id, status',
             MUST_EXIST
         );
+        // What an undone run created from here on would be left out of the history, with no way to undo it. A finished run
+        // is let through: a client that lost the answer of the last step asks for it again, and the manifest covers that.
+        if ($run->status === 'rolledback') {
+            throw new \moodle_exception('wizard_run_undone', 'block_playerhud');
+        }
 
         $bi = $DB->get_record('block_instances', ['id' => $params['instanceid']], '*', MUST_EXIST);
         $config = \block_playerhud\utils::get_block_config($bi);

@@ -448,10 +448,11 @@
                     </div>
                 </div>
             </div>
-
-            <div class="alert alert-danger mt-3 ph-display-none" id="ph-wizard-error" role="alert"></div>
-            <div class="alert alert-success mt-3 ph-display-none" id="ph-wizard-result" role="status"></div>
         </form>
+
+        {{! Outside every view: a failed undo has to be seen from the form, the progress view and the history alike. }}
+        <div class="alert alert-danger mt-3 ph-display-none" id="ph-wizard-error" role="alert"></div>
+        <div class="alert alert-success mt-3 ph-display-none" id="ph-wizard-result" role="status"></div>
 
         <div class="ph-display-none" id="ph-wizard-progress-view">
             <div class="alert alert-warning py-2 px-3 ph-text-xs ph-display-none" id="ph-wizard-progress-close-warning">

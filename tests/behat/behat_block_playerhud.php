@@ -1491,4 +1491,19 @@ class behat_block_playerhud extends behat_base {
             return (bool) $this->evaluate_script($script);
         });
     }
+
+    /**
+     * Records that a user has accepted the AI usage policy of the site, so the dialogue does not get in the way.
+     *
+     * @param string $username The username.
+     * @Given the user :username has accepted the AI usage policy
+     */
+    public function user_has_accepted_the_ai_usage_policy(string $username): void {
+        global $DB;
+
+        $userid = (int) $DB->get_field('user', 'id', ['username' => $username], MUST_EXIST);
+        if (!\block_playerhud\local\ai_policy::agreed($userid)) {
+            \core_ai\manager::user_policy_accepted($userid, \context_system::instance()->id);
+        }
+    }
 }
