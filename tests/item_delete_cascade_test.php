@@ -19,6 +19,7 @@ namespace block_playerhud;
 use advanced_testcase;
 use block_playerhud\controller\items;
 use block_playerhud\local\external_items;
+use block_playerhud\tests\racing_database;
 use context_block;
 
 /**
@@ -692,6 +693,45 @@ final class item_delete_cascade_test extends advanced_testcase {
             ]);
         }
         return $tradeid;
+    }
+
+    /**
+     * Provides the two ways of deleting items.
+     *
+     * @return array[] Whether the item is deleted through the bulk action.
+     */
+    public static function deletion_provider(): array {
+        return ['single' => [false], 'bulk' => [true]];
+    }
+
+    /**
+     * Two teachers deleting the same item at once take its XP back once.
+     *
+     * @dataProvider deletion_provider
+     * @param bool $bulk Whether the item is deleted through the bulk action.
+     */
+    public function test_simultaneous_deletions_take_the_xp_back_once(bool $bulk): void {
+        global $DB;
+
+        $item = $this->make_item_with_xp('Relic', 100);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $this->seed_player($userid, 500);
+        $this->grant_copy($userid, (int) $item->id, 100);
+
+        // The other request has taken the XP back (and the student lost another 10) and removed the item, but this one
+        // listed it before.
+        racing_database::run(
+            'block_playerhud_items',
+            static function (\moodle_database $db) use ($item, $userid): void {
+                $db->set_field('block_playerhud_user', 'currentxp', 390, ['userid' => $userid]);
+                $db->delete_records('block_playerhud_items', ['id' => $item->id]);
+            },
+            fn() => $bulk
+                ? items::bulk_delete_items([$item->id => $item], $this->instanceid, $this->context)
+                : items::delete_item($item, $this->instanceid, $this->context)
+        );
+
+        $this->assertSame(390, (int) $DB->get_field('block_playerhud_user', 'currentxp', ['userid' => $userid]));
     }
 
     /**

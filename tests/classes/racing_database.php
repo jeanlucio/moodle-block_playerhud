@@ -47,6 +47,9 @@ final class racing_database {
     /** @var string Table whose first write is raced. */
     private string $table;
 
+    /** @var string[] Methods that count as a write to the table. */
+    private array $writes;
+
     /** @var \Closure|null The change of the other request, null once applied. */
     private ?\Closure $change;
 
@@ -56,11 +59,13 @@ final class racing_database {
      * @param \moodle_database $db The real database.
      * @param string $table Table whose first write is raced.
      * @param \Closure $change The change of the other request; receives the real database.
+     * @param string[] $writes Methods that count as a write.
      */
-    private function __construct(\moodle_database $db, string $table, \Closure $change) {
+    private function __construct(\moodle_database $db, string $table, \Closure $change, array $writes) {
         $this->db = $db;
         $this->table = $table;
         $this->change = $change;
+        $this->writes = $writes;
     }
 
     /**
@@ -69,13 +74,15 @@ final class racing_database {
      * @param string $table Table whose first write is raced.
      * @param \Closure $change The change of the other request; receives the real database.
      * @param \Closure $work The code under test.
+     * @param string[] $writes Methods that count as a write; a change that throws on a deletion stands in for a
+     *     request that stops there.
      * @return mixed What the work returned.
      */
-    public static function run(string $table, \Closure $change, \Closure $work): mixed {
+    public static function run(string $table, \Closure $change, \Closure $work, array $writes = self::WRITES): mixed {
         global $DB;
 
         $real = $DB;
-        $DB = new self($real, $table, $change);
+        $DB = new self($real, $table, $change, $writes);
         try {
             return $work();
         } finally {
@@ -91,7 +98,7 @@ final class racing_database {
      * @return mixed
      */
     public function __call(string $method, array $arguments): mixed {
-        if ($this->change !== null && $arguments && $arguments[0] === $this->table && in_array($method, self::WRITES, true)) {
+        if ($this->change !== null && $arguments && $arguments[0] === $this->table && in_array($method, $this->writes, true)) {
             $change = $this->change;
             $this->change = null;
             $change($this->db);

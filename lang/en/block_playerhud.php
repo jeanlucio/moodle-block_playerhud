@@ -831,6 +831,7 @@ $string['progress_card_title'] = 'Course Progress';
 $string['qty'] = 'Quantity';
 $string['quest'] = 'Quest';
 $string['quest_activity'] = 'Course Activity (with completion)';
+$string['quest_activity_unavailable'] = '{$a} — hidden or without completion';
 $string['quest_claim'] = 'Claim Reward';
 $string['quest_claimed_success'] = 'Reward claimed! You earned: {$a}.';
 $string['quest_class_locked'] = 'Requires a specific character.';

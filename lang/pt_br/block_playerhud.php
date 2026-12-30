@@ -831,6 +831,7 @@ $string['progress_card_title'] = 'Progresso no Curso';
 $string['qty'] = 'Quantidade';
 $string['quest'] = 'Missão';
 $string['quest_activity'] = 'Atividade do Curso (com conclusão)';
+$string['quest_activity_unavailable'] = '{$a} — oculta ou sem conclusão';
 $string['quest_claim'] = 'Resgatar Recompensa';
 $string['quest_claimed_success'] = 'Recompensa resgatada! Você ganhou: {$a}.';
 $string['quest_class_locked'] = 'Requer um personagem específico.';

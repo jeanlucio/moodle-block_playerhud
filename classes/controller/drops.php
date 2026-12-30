@@ -332,6 +332,7 @@ class drops {
         require_login($courseid);
         $context = \block_playerhud\utils::get_block_context($instanceid);
         require_capability('block/playerhud:manage', $context);
+        \block_playerhud\local\wizard::require_course_matches_instance($context, $courseid);
 
         $url = new moodle_url('/blocks/playerhud/edit_drop.php', [
             'instanceid' => $instanceid,

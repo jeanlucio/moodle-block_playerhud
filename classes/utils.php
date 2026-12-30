@@ -53,6 +53,9 @@ class utils {
     /** @var int First filter_playerhud version that puts the code of a drop and the signature of a trade in its links. */
     public const FILTER_SENDS_CODES = 2026121801;
 
+    /** @var int Characters the name columns hold. */
+    private const NAME_MAXLENGTH = 255;
+
     /** @var string Inline formatting tags kept by the rich-text sanitizers, in strip_tags() format. */
     private const RICH_TEXT_TAGS = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
 
@@ -421,6 +424,24 @@ class utils {
         ];
 
         return isset($labels[$stored]) ? get_string($labels[$stored], 'block_playerhud') : $stored;
+    }
+
+    /**
+     * Fits a name into the 255 characters its column holds.
+     *
+     * For names built from another one: an activity's name can be longer than that by itself, and a sentence around any
+     * name adds to it. A name that fits is kept as it is; one that does not becomes plain text before being cut, so
+     * the cut never leaves half a multilang tag behind.
+     *
+     * @param string $name The name to store.
+     * @return string The name, 255 characters at most.
+     */
+    public static function fit_name(string $name): string {
+        if (\core_text::strlen($name) <= self::NAME_MAXLENGTH) {
+            return $name;
+        }
+
+        return \core_text::substr(self::plain_string($name), 0, self::NAME_MAXLENGTH);
     }
 
     /**

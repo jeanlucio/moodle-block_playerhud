@@ -99,31 +99,7 @@ class quests {
      * @return bool True when the quest was found and deleted, false otherwise.
      */
     public static function delete_quest(int $questid, int $instanceid): bool {
-        global $DB;
-
-        $quest = $DB->get_record('block_playerhud_quests', ['id' => $questid, 'blockinstanceid' => $instanceid]);
-        if (!$quest) {
-            return false;
-        }
-
-        $userscompleted = $DB->get_records_sql(
-            "SELECT userid, SUM(xpawarded) AS totalxp
-               FROM {block_playerhud_quest_log}
-              WHERE questid = :qid
-           GROUP BY userid",
-            ['qid' => $questid]
-        );
-
-        $deductions = [];
-        foreach ($userscompleted as $uc) {
-            $deductions[$uc->userid] = $uc->totalxp;
-        }
-        self::revert_xp($deductions, $instanceid);
-
-        $DB->delete_records('block_playerhud_quest_log', ['questid' => $questid]);
-        $DB->delete_records('block_playerhud_quests', ['id' => $questid]);
-
-        return true;
+        return self::bulk_delete_quests([$questid], $instanceid) === 1;
     }
 
     /**
@@ -162,7 +138,8 @@ class quests {
      * Bulk-deletes quests of the given instance, reverting their reward XP.
      *
      * Each candidate id is filtered by blockinstanceid, so foreign ids are
-     * skipped. Returns the number of quests actually deleted.
+     * skipped. Returns the number of quests actually deleted. Everything happens in one
+     * transaction: a deletion that stops halfway takes no XP back, so it can be repeated.
      *
      * @param int[] $questids Candidate quest IDs.
      * @param int $instanceid The owning block instance ID.
@@ -171,29 +148,45 @@ class quests {
     public static function bulk_delete_quests(array $questids, int $instanceid): int {
         global $DB;
 
-        $validids = self::filter_owned_ids($questids, $instanceid);
-        if (empty($validids)) {
+        $candidates = self::filter_owned_ids($questids, $instanceid);
+        if (empty($candidates)) {
             return 0;
         }
 
-        [$qinsql, $qinparams] = $DB->get_in_or_equal($validids);
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            // The write changes nothing, but it holds the quests until the commit: another request deleting the
+            // same ones waits here, and then finds them gone instead of taking the XP back a second time.
+            [$insql, $inparams] = $DB->get_in_or_equal($candidates);
+            $DB->set_field_select('block_playerhud_quests', 'blockinstanceid', $instanceid, "id $insql", $inparams);
 
-        $holders = $DB->get_records_sql(
-            "SELECT userid, SUM(xpawarded) AS totalxp
-               FROM {block_playerhud_quest_log}
-              WHERE questid $qinsql
-           GROUP BY userid",
-            $qinparams
-        );
+            $validids = self::filter_owned_ids($candidates, $instanceid);
+            if (!empty($validids)) {
+                [$qinsql, $qinparams] = $DB->get_in_or_equal($validids);
 
-        $deductions = [];
-        foreach ($holders as $holder) {
-            $deductions[$holder->userid] = $holder->totalxp;
+                $holders = $DB->get_records_sql(
+                    "SELECT userid, SUM(xpawarded) AS totalxp
+                       FROM {block_playerhud_quest_log}
+                      WHERE questid $qinsql
+                   GROUP BY userid",
+                    $qinparams
+                );
+
+                $deductions = [];
+                foreach ($holders as $holder) {
+                    $deductions[$holder->userid] = $holder->totalxp;
+                }
+                self::revert_xp($deductions, $instanceid);
+
+                $DB->delete_records_select('block_playerhud_quest_log', "questid $qinsql", $qinparams);
+                $DB->delete_records_select('block_playerhud_quests', "id $qinsql", $qinparams);
+            }
+
+            $transaction->allow_commit();
+        } catch (\Exception $e) {
+            $transaction->rollback($e);
+            throw $e;
         }
-        self::revert_xp($deductions, $instanceid);
-
-        $DB->delete_records_select('block_playerhud_quest_log', "questid $qinsql", $qinparams);
-        $DB->delete_records_select('block_playerhud_quests', "id $qinsql", $qinparams);
 
         return count($validids);
     }

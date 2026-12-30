@@ -203,4 +203,25 @@ final class suggestions_test extends advanced_testcase {
         $this->assertSame(0, $count);
         $this->assertSame(0, $DB->count_records('block_playerhud_trades', ['blockinstanceid' => $instanceid]));
     }
+
+    /**
+     * A suggestion whose name does not fit the column is saved with a shorter one, along with the others.
+     */
+    public function test_save_quest_suggestions_shortens_a_long_name(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $suggestions = [
+            $this->quest_suggestion('a', 'Complete: ' . str_repeat('x', 250)),
+            $this->quest_suggestion('b', 'Short'),
+        ];
+
+        $count = suggestions::save_quest_suggestions($instanceid, $suggestions, (object) ['sug_a' => 1, 'sug_b' => 1]);
+
+        $this->assertSame(2, $count);
+        $this->assertEqualsCanonicalizing(
+            ['Complete: ' . str_repeat('x', 245), 'Short'],
+            $DB->get_fieldset_select('block_playerhud_quests', 'name', 'blockinstanceid = ?', [$instanceid])
+        );
+    }
 }

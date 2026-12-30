@@ -26,6 +26,7 @@
 namespace block_playerhud\controller;
 
 use advanced_testcase;
+use block_playerhud\tests\racing_database;
 use stdClass;
 
 /**
@@ -397,5 +398,72 @@ final class quests_test extends advanced_testcase {
 
         $this->assertSame([], quests::filter_owned_ids([], $instancea));
         $this->assertSame([], quests::filter_owned_ids([$foreign, 999999], $instancea));
+    }
+
+    /**
+     * A deletion that stops halfway takes no XP back, so repeating it takes each student's XP once.
+     */
+    public function test_an_interrupted_deletion_takes_no_xp_back(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $instanceid = $this->make_instance();
+        $questid = $this->seed_quest($instanceid, 100);
+        foreach ([1, 2] as $ignored) {
+            $userid = (int) $this->getDataGenerator()->create_user()->id;
+            $this->seed_player($instanceid, $userid, 500);
+            $this->seed_log($questid, $userid, 100);
+        }
+
+        try {
+            racing_database::run(
+                'block_playerhud_quest_log',
+                static fn() => throw new \dml_write_exception('simulated failure'),
+                static fn(): bool => quests::delete_quest($questid, $instanceid),
+                ['delete_records', 'delete_records_select']
+            );
+            $this->fail('Expected the deletion to fail.');
+        } catch (\dml_write_exception $e) {
+            $this->assertStringContainsString('simulated failure', $e->getMessage());
+        }
+
+        $xp = static fn(): array => array_map('intval', array_values(
+            $DB->get_fieldset_select('block_playerhud_user', 'currentxp', 'blockinstanceid = ?', [$instanceid])
+        ));
+        $this->assertSame([500, 500], $xp());
+        $this->assertTrue($DB->record_exists('block_playerhud_quests', ['id' => $questid]));
+
+        $this->assertTrue(quests::delete_quest($questid, $instanceid));
+        $this->assertSame([400, 400], $xp());
+    }
+
+    /**
+     * Two teachers deleting the same quest at once take the XP back once; a quest only one of them picked is still
+     * deleted, with its own XP.
+     */
+    public function test_simultaneous_deletions_take_the_xp_back_once(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $instanceid = $this->make_instance();
+        $shared = $this->seed_quest($instanceid, 100);
+        $own = $this->seed_quest($instanceid, 30);
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $this->seed_player($instanceid, $userid, 500);
+        $this->seed_log($shared, $userid, 100);
+        $this->seed_log($own, $userid, 30);
+
+        $deleted = racing_database::run(
+            'block_playerhud_quests',
+            static function (\moodle_database $db) use ($shared, $userid): void {
+                $db->set_field('block_playerhud_user', 'currentxp', 400, ['userid' => $userid]);
+                $db->delete_records('block_playerhud_quest_log', ['questid' => $shared]);
+                $db->delete_records('block_playerhud_quests', ['id' => $shared]);
+            },
+            static fn(): int => quests::bulk_delete_quests([$shared, $own], $instanceid)
+        );
+
+        $this->assertSame(1, $deleted);
+        $this->assertSame(370, (int) $DB->get_field('block_playerhud_user', 'currentxp', ['userid' => $userid]));
+        $this->assertFalse($DB->record_exists('block_playerhud_quests', ['blockinstanceid' => $instanceid]));
     }
 }

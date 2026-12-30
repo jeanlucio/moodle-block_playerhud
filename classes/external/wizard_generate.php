@@ -1302,8 +1302,8 @@ class wizard_generate {
             $namestringkey = "wizard_mission_name_{$typekey}_fantasy";
         }
 
-        // The placeholder can be an activity name of up to 255 characters, so the sentence around it may not fit.
-        return \core_text::substr(get_string($namestringkey, 'block_playerhud', $placeholder), 0, 255);
+        // The placeholder can be a long activity name, so the sentence around it may not fit.
+        return \block_playerhud\utils::fit_name(get_string($namestringkey, 'block_playerhud', $placeholder));
     }
 
     /**

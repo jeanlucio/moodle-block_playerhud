@@ -39,7 +39,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `game_test.php` | 69 |
 | `gamemaster_test.php` | 6 |
 | `instance_delete_test.php` | 3 |
-| `item_delete_cascade_test.php` | 27 |
+| `item_delete_cascade_test.php` | 29 |
 | `karma_test.php` | 12 |
 | `lib_test.php` | 33 |
 | `privacy_provider_test.php` | 25 |
@@ -57,7 +57,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `template_strings_test.php` | 4 |
 | `trade_test.php` | 23 |
 | `uninstall_test.php` | 2 |
-| `utils_test.php` | 45 |
+| `utils_test.php` | 46 |
 | **Subtotal** | **664** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
@@ -122,10 +122,10 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
 | `items_test.php` | 33 |
-| `manage_entry_points_test.php` | 43 |
-| `quests_test.php` | 14 |
+| `manage_entry_points_test.php` | 44 |
+| `quests_test.php` | 16 |
 | `scenes_test.php` | 14 |
-| `suggestions_test.php` | 4 |
+| `suggestions_test.php` | 5 |
 | `trades_test.php` | 14 |
 | **Subtotal** | **209** |
 
@@ -145,9 +145,9 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `manage/tab_config_test.php` | 10 |
 | `manage/tab_items_escaping_test.php` | 10 |
 | `manage/tab_items_test.php` | 4 |
-| `manage/tab_quests_test.php` | 8 |
+| `manage/tab_quests_test.php` | 12 |
 | `manage/tab_reports_test.php` | 26 |
-| `player_screens_escaping_test.php` | 21 |
+| `player_screens_escaping_test.php` | 24 |
 | `profile_content_test.php` | 1 |
 | `quests_escaping_test.php` | 5 |
 | `reports_escaping_test.php` | 6 |

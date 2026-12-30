@@ -1146,6 +1146,49 @@ final class manage_entry_points_test extends advanced_testcase {
     }
 
     /**
+     * The drop editor rejects a "courseid" that is not the course of the block, both to open the form and to save it: a
+     * teacher suspended in the course of the block keeps the role there, and is only stopped by the login to that course.
+     */
+    public function test_drop_editor_rejects_a_mismatched_courseid(): void {
+        global $DB;
+
+        $teacher = $this->getDataGenerator()->create_and_enrol(
+            $this->course,
+            'editingteacher',
+            null,
+            'manual',
+            0,
+            0,
+            ENROL_USER_SUSPENDED
+        );
+        $othercourse = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($teacher->id, $othercourse->id, 'student');
+        $this->setUser($teacher);
+        $itemid = $this->make_item($this->instanceid);
+        $dropid = $this->make_drop($this->instanceid, $itemid, 'Untouched');
+        $ids = [
+            'instanceid' => $this->instanceid, 'courseid' => $othercourse->id, 'itemid' => $itemid, 'dropid' => $dropid,
+        ];
+        $formidentifier = str_replace('\\', '_', \block_playerhud\form\edit_drop_form::class);
+
+        foreach (['open', 'save'] as $step) {
+            $_GET = $ids;
+            $_POST = $step === 'open' ? [] : $ids + [
+                'id' => $dropid, 'name' => 'Changed', 'maxusage' => 5, 'value' => 9, 'respawntime' => ['number' => 0],
+                'sesskey' => sesskey(), '_qf__' . $formidentifier => 1,
+            ];
+            try {
+                (new drops())->handle_edit_form();
+                $this->fail("The drop editor accepted another course ($step).");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('accessdenied', $e->errorcode, $step);
+            }
+        }
+
+        $this->assertSame('Untouched', $DB->get_field('block_playerhud_drops', 'name', ['id' => $dropid]));
+    }
+
+    /**
      * The class editor rejects an "id" that does not belong to this block instance's own
      * course, even for an otherwise-authorised manager.
      */

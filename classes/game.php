@@ -1512,22 +1512,23 @@ class game {
             array_merge(['iid' => $instanceid, 'total' => count($avatarids)], $bparams)
         ));
 
+        $mediamap = utils::get_items_display_data($avatars, \context_block::instance($instanceid));
         $suggestions = [];
         foreach ($avatars as $avatar) {
             if (isset($individualcoveredids[$avatar->id])) {
                 continue;
             }
+            $media = $mediamap[$avatar->id];
             $costqty = in_array($avatar->image, ['🤖', '👾'], true) ? 1 : 5;
             $suggestions[] = [
                 'uid'          => 'ind_' . $avatar->id,
                 'cost_qty'     => $costqty,
                 'cost_itemid'  => $playercoin->id,
                 'cost_emoji'   => '🪙',
-                // Image can hold a raw teacher-typed emoji/URL, and this array ends up
-                // interpolated into unescaped HTML by suggest_trades_form's static element —
-                // never let it through unsanitised (see get_items_display_data(), which
-                // callers must strip_tags() themselves for the same reason).
-                'reward_emoji' => strip_tags($avatar->image),
+                // The image field holds an emoji or a URL, and an uploaded file goes before both. The emoji is typed
+                // by the teacher and is printed as HTML by suggest_trades_form, so its markup is removed here.
+                'reward_emoji' => $media['is_image'] ? '' : strip_tags($media['content']),
+                'reward_image' => $media['is_image'] ? $media['url'] : '',
                 'reward_label' => utils::plain_string($avatar->name),
                 'rewards'      => [['id' => $avatar->id, 'qty' => 1]],
                 'name'         => utils::plain_string($avatar->name),

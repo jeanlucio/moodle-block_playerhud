@@ -573,6 +573,11 @@ class items {
         $itemid = $item->id;
         $transaction = $DB->start_delegated_transaction();
 
+        if (!self::reserve_items([$itemid], $instanceid)) {
+            $transaction->allow_commit();
+            return;
+        }
+
         self::delete_orphaned_trades($tradeids, $instanceid);
         self::clear_quest_rewards($instanceid, [$itemid]);
         self::clear_story_choice_costs($instanceid, [$itemid]);
@@ -617,10 +622,14 @@ class items {
     ): void {
         global $DB;
 
-        $itemids = array_keys($items);
-        [$iteminsql, $iteminparams] = $DB->get_in_or_equal($itemids);
-
         $transaction = $DB->start_delegated_transaction();
+
+        $itemids = self::reserve_items(array_keys($items), $instanceid);
+        if (!$itemids) {
+            $transaction->allow_commit();
+            return;
+        }
+        [$iteminsql, $iteminparams] = $DB->get_in_or_equal($itemids);
 
         self::delete_orphaned_trades($tradeids, $instanceid);
         self::clear_quest_rewards($instanceid, $itemids);
@@ -645,6 +654,32 @@ class items {
         $DB->delete_records_select('block_playerhud_items', "id $iteminsql", $iteminparams);
 
         $transaction->allow_commit();
+    }
+
+    /**
+     * Reserves items for the current transaction and returns the IDs of those that still exist.
+     *
+     * The write changes nothing, but it holds the rows until the commit: another request deleting the same
+     * items waits here, and then finds them gone instead of taking their XP back a second time. Must be
+     * called inside a transaction, before the XP of the holders is read.
+     *
+     * @param int[] $itemids Item IDs.
+     * @param int $instanceid Owning block instance ID.
+     * @return int[] The IDs that still exist in the instance.
+     */
+    private static function reserve_items(array $itemids, int $instanceid): array {
+        global $DB;
+
+        if (empty($itemids)) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($itemids, SQL_PARAMS_NAMED);
+        $params['instanceid'] = $instanceid;
+        $select = "id $insql AND blockinstanceid = :instanceid";
+        $DB->set_field_select('block_playerhud_items', 'blockinstanceid', $instanceid, $select, $params);
+
+        return array_map('intval', $DB->get_fieldset_select('block_playerhud_items', 'id', $select, $params));
     }
 
     /**

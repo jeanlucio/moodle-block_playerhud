@@ -365,6 +365,56 @@ final class player_screens_escaping_test extends escaping_testcase {
     }
 
     /**
+     * A drop inserted into an activity whose name does not fit the drop's column gets a shorter one.
+     */
+    public function test_drop_renamed_after_an_activity_with_a_long_name(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id, 'content' => 'Body']);
+        $now = time();
+        $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
+            'blockinstanceid' => $this->blockid, 'itemid' => $this->create_item(), 'name' => 'Old', 'maxusage' => 1,
+            'value' => 0, 'respawntime' => 0, 'code' => 'XYZ789', 'timecreated' => $now, 'timemodified' => $now,
+        ]);
+        if ($DB->get_columns('page')['name']->max_length < 300) {
+            $this->markTestSkipped('Activity names have at most 255 characters on this Moodle version.');
+        }
+        $DB->set_field('page', 'name', str_repeat('x', 300), ['id' => $page->id]);
+        rebuild_course_cache($this->course->id, true);
+
+        insert_drop_shortcode::execute($this->blockid, (int) $this->course->id, $dropid, (int) $page->cmid, 'content', 'top');
+
+        $this->assertSame(str_repeat('x', 255), $DB->get_field('block_playerhud_drops', 'name', ['id' => $dropid]));
+    }
+
+    /**
+     * A suggested trade shows the picture of the avatar: the address typed in the item, or the file uploaded for it.
+     */
+    public function test_trade_suggestion_shows_the_picture_of_the_avatar(): void {
+        $this->create_item(['name' => 'PlayerCoin', 'action_type' => 'playercoin']);
+        $address = 'https://example.com/knight.png?a=1&b=2';
+        $this->create_item(['name' => 'Knight', 'action_type' => 'avatar_profile', 'image' => $address]);
+        $uploaded = $this->create_item(['name' => 'Mage', 'action_type' => 'avatar_profile', 'image' => '🎁']);
+        $this->create_item(['name' => 'Elf', 'action_type' => 'avatar_profile', 'image' => '🧝<b>']);
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_block::instance($this->blockid)->id, 'component' => 'block_playerhud',
+            'filearea' => 'item_image', 'itemid' => $uploaded, 'filepath' => '/', 'filename' => 'mage.png',
+        ], 'image');
+
+        $form = new suggest_trades_form(
+            new \moodle_url('/blocks/playerhud/manage.php'),
+            ['suggestions' => game::build_trade_suggestions($this->blockid)]
+        );
+        $html = $form->render();
+
+        $this->assertStringContainsString('src="' . s($address) . '"', $html);
+        $this->assertSame(1, substr_count($html, 'knight.png'));
+        $this->assertMatchesRegularExpression('~<img[^>]+src="[^"]+/mage\.png[^"]*"~', $html);
+        $this->assertStringNotContainsString('🎁', $html);
+        $this->assertStringContainsString('🧝</span>', $html);
+    }
+
+    /**
      * Provides both values of the site setting that changes what format_string() returns.
      *
      * @return array

@@ -89,6 +89,19 @@ class edit_quest_form extends \moodleform {
             }
         }
 
+        // The activity of this quest was hidden, or lost its completion, after the quest was saved. Without an option of
+        // its own the select would fall back to the empty one and the quest could not be saved for any other reason. An
+        // activity that is gone gets none on purpose: nobody could complete the quest, so another one must be picked.
+        $currentcmid = (int) ($this->_customdata['activity_cmid'] ?? 0);
+        $currentcm = $modinfo->cms[$currentcmid] ?? null;
+        if ($currentcm && !$currentcm->deletioninprogress && !isset($activityoptions[$currentcmid])) {
+            $activityoptions[$currentcmid] = get_string(
+                'quest_activity_unavailable',
+                'block_playerhud',
+                format_string($currentcm->name) . ' (' . $currentcm->modname . ')'
+            );
+        }
+
         // General header.
         $mform->addElement('header', 'general', get_string('general', 'core'));
 

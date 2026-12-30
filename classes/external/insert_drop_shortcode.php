@@ -418,10 +418,10 @@ class insert_drop_shortcode extends external_api {
         // shortcode renders the item's own name, not this. Applies here rather than in each
         // caller (the wizard's auto-distribute step and the manual "Distribute Drops" screen both
         // go through this same method) so neither can forget it. The name is stored as Moodle stores
-        // the activity's, and turned into plain text only where it is shown.
+        // the activity's, and turned into plain text only where it is shown (or here, when it is too long).
         $DB->update_record('block_playerhud_drops', (object) [
             'id' => $drop->id,
-            'name' => $cm->name,
+            'name' => \block_playerhud\utils::fit_name($cm->name),
             'timemodified' => time(),
         ]);
 

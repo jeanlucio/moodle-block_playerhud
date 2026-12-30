@@ -384,6 +384,92 @@ final class tab_quests_test extends advanced_testcase {
     }
 
     /**
+     * What can happen to the activity of a saved quest, and whether the quest can still be saved with it.
+     *
+     * @return array[] The change, and whether the form keeps the activity.
+     */
+    public static function activity_change_provider(): array {
+        return [
+            'hidden' => ['hide', true],
+            'completion turned off' => ['nocompletion', true],
+            'deleted' => ['delete', false],
+        ];
+    }
+
+    /**
+     * A quest whose activity is no longer offered opens with it selected and can be saved for another reason. Only an
+     * activity that is gone must be replaced, since nobody could complete the quest.
+     *
+     * @dataProvider activity_change_provider
+     * @param string $change What happened to the activity.
+     * @param bool $kept Whether the form keeps the activity.
+     */
+    public function test_editing_a_quest_keeps_an_activity_no_longer_offered(string $change, bool $kept): void {
+        global $CFG, $DB;
+
+        $CFG->enablecompletion = 1;
+        $DB->set_field('course', 'enablecompletion', 1, ['id' => $this->course->id]);
+        $cmid = (int) $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'name' => 'Week one', 'completion' => COMPLETION_TRACKING_MANUAL,
+        ])->cmid;
+        $questid = (int) $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Old name', 'description' => '', 'enabled' => 1,
+            'type' => quest::TYPE_ACTIVITY, 'requirement' => (string) $cmid, 'image_todo' => '', 'image_done' => '',
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+        if ($change === 'delete') {
+            // The global function is deprecated since Moodle 5.2, and its replacement does not exist before.
+            $actions = \core_courseformat\formatactions::cm($this->course->id);
+            method_exists($actions, 'delete') ? $actions->delete($cmid) : course_delete_module($cmid);
+        } else {
+            $DB->set_field('course_modules', $change === 'hide' ? 'visible' : 'completion', 0, ['id' => $cmid]);
+        }
+        rebuild_course_cache($this->course->id, true);
+
+        $_GET = ['action' => 'edit', 'questid' => $questid];
+        $tab = new tab_quests($this->instanceid, (int) $this->course->id);
+        $tab->process();
+        $html = $tab->display();
+
+        $option = get_string('quest_activity_unavailable', 'block_playerhud', 'Week one (page)');
+        $pattern = '~<option value="' . $cmid . '"\s+selected[^>]*>\s*' . preg_quote($option, '~') . '~';
+        $this->assertSame($kept ? 1 : 0, preg_match($pattern, $html));
+
+        $_POST = array_merge($this->quest_post(''), [
+            'name' => 'New name', 'type' => (string) quest::TYPE_ACTIVITY, 'activity_cmid' => $cmid, 'questid' => $questid,
+        ]);
+        if ($kept) {
+            $this->submit_and_expect_redirect();
+        } else {
+            (new tab_quests($this->instanceid, (int) $this->course->id))->process();
+        }
+
+        $saved = $DB->get_record('block_playerhud_quests', ['id' => $questid]);
+        $this->assertSame($kept ? 'New name' : 'Old name', $saved->name);
+        $this->assertSame((string) $cmid, $saved->requirement);
+    }
+
+    /**
+     * An activity that is no longer offered is not listed in the form of another quest.
+     */
+    public function test_a_new_quest_does_not_offer_a_hidden_activity(): void {
+        global $CFG, $DB;
+
+        $CFG->enablecompletion = 1;
+        $DB->set_field('course', 'enablecompletion', 1, ['id' => $this->course->id]);
+        $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'name' => 'Week one', 'visible' => 0,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+
+        $_GET = ['action' => 'add'];
+        $tab = new tab_quests($this->instanceid, (int) $this->course->id);
+        $tab->process();
+
+        $this->assertStringNotContainsString('Week one', $tab->display());
+    }
+
+    /**
      * A block created by a script or another plugin may have no configuration at all, not even an empty one.
      */
     public function test_display_accepts_a_block_with_null_configuration(): void {

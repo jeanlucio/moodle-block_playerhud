@@ -94,10 +94,18 @@ class tab_quests implements renderable {
             'questid' => $questid,
         ]);
 
+        // The activity the quest already points at, which the form keeps even when it is no longer offered.
+        $activitycmid = $questid > 0 ? (int) $DB->get_field('block_playerhud_quests', 'requirement', [
+            'id'              => $questid,
+            'blockinstanceid' => $this->instanceid,
+            'type'            => quest::TYPE_ACTIVITY,
+        ]) : 0;
+
         $this->mform = new edit_quest_form($actionurl->out(false), [
-            'instanceid' => $this->instanceid,
-            'courseid'   => $this->courseid,
-            'questid'    => $questid,
+            'instanceid'    => $this->instanceid,
+            'courseid'      => $this->courseid,
+            'questid'       => $questid,
+            'activity_cmid' => $activitycmid,
         ]);
 
         if ($this->mform->is_cancelled()) {

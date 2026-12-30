@@ -167,7 +167,7 @@ class quest {
         $now = time();
         $record = new \stdClass();
         $record->blockinstanceid   = $instanceid;
-        $record->name              = $sug['name'];
+        $record->name              = utils::fit_name($sug['name']);
         $record->description       = '';
         $record->type              = $sug['type'];
         $record->requirement       = (string)$sug['requirement'];

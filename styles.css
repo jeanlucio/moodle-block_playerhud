@@ -765,6 +765,11 @@
     border-radius: 0;
     display: block;
 }
+.path-blocks-playerhud .ph-sug-thumb {
+    width: 2rem;
+    height: 2rem;
+    object-fit: cover;
+}
 .block_playerhud .ph-emoji,
 .path-blocks-playerhud .ph-emoji,
 .filter_playerhud .ph-emoji {

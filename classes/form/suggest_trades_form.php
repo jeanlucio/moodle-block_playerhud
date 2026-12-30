@@ -58,10 +58,13 @@ class suggest_trades_form extends \moodleform {
             );
 
             foreach ($suggestions as $sug) {
+                $rewardicon = !empty($sug['reward_image'])
+                    ? \html_writer::img($sug['reward_image'], '', ['class' => 'ph-sug-thumb rounded align-middle me-1'])
+                    : '<span aria-hidden="true" class="fs-5 me-1">' . $sug['reward_emoji'] . '</span>';
                 $label = '<span aria-hidden="true" class="fs-5 me-2">' . $sug['cost_emoji'] . '</span>' .
                          '<span class="text-muted me-1">' . $sug['cost_qty'] . 'x PlayerCoin</span>' .
                          '<span class="mx-1">→</span>' .
-                         '<span aria-hidden="true" class="fs-5 me-1">' . $sug['reward_emoji'] . '</span>' .
+                         $rewardicon .
                          '<span class="fw-bold text-dark">' . s($sug['reward_label']) . '</span>';
 
                 $mform->addElement('advcheckbox', 'sug_' . $sug['uid'], '', $label, null, [0, 1]);

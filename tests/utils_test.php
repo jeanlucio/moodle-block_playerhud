@@ -626,4 +626,16 @@ final class utils_test extends advanced_testcase {
         $this->assertSame('Gemini', utils::provider_label('Gemini'));
         $this->assertSame('Groq', utils::provider_label('Groq'));
     }
+
+    /**
+     * A name that fits its column is kept as stored; a longer one is cut as plain text, never through a multilang tag.
+     */
+    public function test_fit_name_keeps_names_within_the_column(): void {
+        $fits = '<b>' . str_repeat('é', 248) . '</b>';
+        $this->assertSame(255, \core_text::strlen($fits));
+        $this->assertSame($fits, utils::fit_name($fits));
+
+        $this->assertSame(str_repeat('é', 255), utils::fit_name(str_repeat('é', 256)));
+        $this->assertSame(str_repeat('é', 250), utils::fit_name('<b>' . str_repeat('é', 250) . '</b>'));
+    }
 }
