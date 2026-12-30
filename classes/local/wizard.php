@@ -394,7 +394,7 @@ class wizard {
      * back off, since that could undo a choice the teacher made for reasons unrelated to this
      * run (the tab a flag gates can hold content from outside the wizard entirely). Writes
      * through the block's own `instance_config_save()` (merges into the existing config object
-     * rather than replacing it), same safe pattern as `wizard_apply_suggested_levels`.
+     * rather than replacing it), as apply_suggested_levels() does.
      *
      * @param int $blockinstanceid Block instance ID.
      * @param string $flag Config property name, e.g. 'enable_items'.
@@ -409,6 +409,23 @@ class wizard {
         }
 
         $config->$flag = 1;
+        $blockinstance->instance_config_save($config);
+    }
+
+    /**
+     * Sets the levels a journey size suggests, at 100 XP per level, keeping every other setting.
+     *
+     * It overwrites levels the teacher had customised: the "Adjust levels" checkbox of the wizard is the consent.
+     *
+     * @param int $blockinstanceid Block instance ID.
+     * @param string $size Journey size: short, medium or long.
+     * @return void
+     */
+    public static function apply_suggested_levels(int $blockinstanceid, string $size): void {
+        $blockinstance = \block_instance_by_id($blockinstanceid);
+        $config = $blockinstance->config ?: new \stdClass();
+        $config->xp_per_level = 100;
+        $config->max_levels = xp_budget::compute_suggested_max_levels($size);
         $blockinstance->instance_config_save($config);
     }
 

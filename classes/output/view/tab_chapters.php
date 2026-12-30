@@ -167,6 +167,7 @@ class tab_chapters implements renderable {
                 [
                     'close'      => get_string('close', 'block_playerhud'),
                     'completed'  => get_string('story_chapter_completed', 'block_playerhud'),
+                    'statusCompleted' => get_string('completed', 'block_playerhud'),
                     'readAgain'  => get_string('read_again', 'block_playerhud'),
                     'loading'    => get_string('story_loading', 'block_playerhud'),
                     'testFinish' => get_string('story_test_finished', 'block_playerhud'),

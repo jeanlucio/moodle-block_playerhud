@@ -257,10 +257,15 @@ final class use_item_test extends external_base_testcase {
         $item  = $this->create_deadline_item(2, 0);
         $invid = $this->give_item_to_user((int) $USER->id, $item->id);
 
+        \core\notification::fetch();
         \block_playerhud\tests\recording_lock_factory::start();
         $result = use_item::execute($this->instanceid, $this->course->id, $item->id, $assign->cmid);
 
         $this->assertTrue($result['success'], 'use_item failed: ' . $result['message']);
+        // The page reloads after the answer, so the message waits in the session.
+        $notifications = \core\notification::fetch();
+        $this->assertCount(1, $notifications);
+        $this->assertSame(get_string('item_use_success_deadline', 'block_playerhud', 2), $notifications[0]->get_message());
         $this->assertTrue(\block_playerhud\tests\recording_lock_factory::was_requested(
             'deadline_usr_' . $USER->id . '_cm_' . $assign->cmid
         ));

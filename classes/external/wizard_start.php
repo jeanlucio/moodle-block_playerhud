@@ -166,6 +166,12 @@ class wizard_start extends external_api {
                 VALUE_DEFAULT,
                 true
             ),
+            'apply_levels' => new external_value(
+                PARAM_BOOL,
+                'Set the levels the journey size suggests before sharing the XP',
+                VALUE_DEFAULT,
+                false
+            ),
         ]);
     }
 
@@ -195,6 +201,7 @@ class wizard_start extends external_api {
      * @param bool $distributeplayercoin Whether to auto-insert the PlayerCoin drop into the news forum.
      * @param bool $distributepill Whether to auto-spread the Knowledge Pill drops across activities.
      * @param bool $distributesecret Whether to auto-insert the Secret Item drop into the news forum.
+     * @param bool $applylevels Whether to set the levels the journey size suggests.
      * @return array Result structure.
      */
     public static function execute(
@@ -220,7 +227,8 @@ class wizard_start extends external_api {
         bool $distributeprogressitem = true,
         bool $distributeplayercoin = true,
         bool $distributepill = true,
-        bool $distributesecret = true
+        bool $distributesecret = true,
+        bool $applylevels = false
     ): array {
         global $DB, $USER;
 
@@ -248,6 +256,7 @@ class wizard_start extends external_api {
             'distribute_playercoin' => $distributeplayercoin,
             'distribute_pill' => $distributepill,
             'distribute_secret' => $distributesecret,
+            'apply_levels' => $applylevels,
         ]);
 
         $context = \block_playerhud\utils::get_block_context($params['instanceid']);
@@ -255,14 +264,19 @@ class wizard_start extends external_api {
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);
 
-        $bi = $DB->get_record('block_instances', ['id' => $params['instanceid']], '*', MUST_EXIST);
-        $config = \block_playerhud\utils::get_block_config($bi);
-
         $steptypes = wizard_generate::build_step_types($params);
         if ($steptypes === []) {
             // A run without steps would never finish on the screen and would leave an empty entry in the history.
             throw new \moodle_exception('error_wizard_no_module', 'block_playerhud');
         }
+
+        // Before the settings are read: the XP of this run is shared over the ceiling the levels define.
+        if ($params['apply_levels']) {
+            wizard::apply_suggested_levels($params['instanceid'], $params['size']);
+        }
+        $bi = $DB->get_record('block_instances', ['id' => $params['instanceid']], '*', MUST_EXIST);
+        $config = \block_playerhud\utils::get_block_config($bi);
+
         // The run's own manifest stores the logical module list (unexpanded) — a human reading
         // the run history should see "next_chapter", not 6 individual "story_chapter_N" entries.
         $runid = \block_playerhud\local\wizard::start_run($params['instanceid'], (int) $USER->id, $steptypes);

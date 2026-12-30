@@ -283,22 +283,10 @@ define([
             syncSelectAll();
         }
 
-        // Checked by default only when the instance is still at the edit form's defaults (100
-        // XP per level, 20 levels) — see levels_at_default in the template. While checked, every
-        // change to either the checkbox itself or the journey size re-applies the matching
-        // suggestion; unchecking it just stops future syncing, it never reverts a past one.
+        // Checked by default only when the instance is still at the edit form's defaults (100 XP per
+        // level, 20 levels) — see levels_at_default in the template. Read when the run starts:
+        // changing the form alone never touches the block's settings.
         const applyLevelsEl = document.getElementById('ph-wizard-apply-levels');
-        const applySuggestedLevels = async() => {
-            if (!applyLevelsEl.checked) {
-                return;
-            }
-            await Ajax.call([{
-                methodname: 'block_playerhud_wizard_apply_suggested_levels',
-                args: {instanceid, size: sizeEl.value},
-            }])[0];
-        };
-        applyLevelsEl.addEventListener('change', applySuggestedLevels);
-        sizeEl.addEventListener('change', applySuggestedLevels);
 
         /**
          * Shows a message in one of the modal's alert boxes, hiding the other.
@@ -879,6 +867,7 @@ define([
                 'distribute_playercoin': distributeChecked(distributePlayercoinEl),
                 'distribute_pill': distributeChecked(distributePillEl),
                 'distribute_secret': distributeChecked(distributeSecretEl),
+                'apply_levels': applyLevelsEl.checked,
             };
 
             // Only the items and the story chapters are written by the AI; a run without them sends nothing.

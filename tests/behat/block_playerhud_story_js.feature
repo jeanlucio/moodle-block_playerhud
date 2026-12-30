@@ -39,6 +39,22 @@ Feature: PlayerHUD story screens driven by JavaScript
     Then I should see "Chapter completed!" in the "#ph-story-choices" "css_element"
     And I should see "The courtyard is empty." in the "#ph-story-content" "css_element"
 
+  Scenario: A chapter just finished counts as read in the filter without reloading the page
+    When I log in as "student1"
+    And I am on "Course 1" course homepage
+    And I click on "a[aria-label='Story']" "css_element"
+    # The filter reads the state of the card once before the chapter is finished.
+    And I set the field "ph-story-filter" to "Unread"
+    And I click on "[data-action='open-chapter']" "css_element"
+    And I wait until "#ph-story-modal.show" "css_element" exists
+    And I click on "Open the gate" "button" in the "#ph-story-choices" "css_element"
+    And I click on "#ph-story-modal .ph-modal-close-btn" "css_element"
+    And I wait until "#ph-story-modal.show" "css_element" does not exist
+    And I set the field "ph-story-filter" to "Read"
+    Then the ".ph-chapter-item--completed" element is visible
+    When I set the field "ph-story-filter" to "Unread"
+    Then the ".ph-chapter-item--completed" element is not visible
+
   Scenario: Student opens the story summary after finishing a chapter
     When I log in as "student1"
     And I am on "Course 1" course homepage

@@ -483,7 +483,7 @@ class wizard_generate {
      * @return string[] Names of the created avatar items.
      */
     public static function generate_avatars(int $instanceid, int $courseid, int $runid): array {
-        $result = \block_playerhud\external\create_avatar_pack::execute($instanceid, $courseid);
+        $result = \block_playerhud\external\create_avatar_pack::create_missing_avatars($instanceid);
 
         if (!empty($result['created_item_ids'])) {
             \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', $result['created_item_ids']);

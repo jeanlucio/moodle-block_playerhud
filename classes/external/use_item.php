@@ -269,12 +269,15 @@ class use_item extends external_api {
             );
 
             $formatted = userdate($newdeadline, get_string('strftimedatetime', 'langconfig'));
+            $message = get_string('item_use_success_deadline', 'block_playerhud', $days);
+            // The page reloads as soon as it gets the answer, so the message waits in the session for the next page.
+            \core\notification::success($message);
             return [
                 'action'       => 'deadline_extension',
                 'equipped'     => false,
                 'avatar_html'  => '',
                 'success'      => true,
-                'message'      => get_string('item_use_success_deadline', 'block_playerhud', $days),
+                'message'      => $message,
                 'new_deadline' => $formatted,
             ];
         }

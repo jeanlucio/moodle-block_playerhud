@@ -204,6 +204,11 @@ define(['core/ajax', 'core/notification', 'jquery', 'block_playerhud/ws_error'],
 
         card.classList.remove('list-group-item-action', 'ph-chapter-item--available');
         card.classList.add('ph-chapter-item--completed');
+        card.dataset.status = 'completed';
+        const statusEl = card.querySelector('[data-region="chapter-status"]');
+        if (statusEl) {
+            statusEl.textContent = strings.statusCompleted;
+        }
         card.removeAttribute('data-action');
         card.removeAttribute('data-bs-toggle');
         card.removeAttribute('data-bs-target');

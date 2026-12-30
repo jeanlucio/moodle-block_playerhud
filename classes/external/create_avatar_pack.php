@@ -61,8 +61,6 @@ class create_avatar_pack extends external_api {
      * @return array
      */
     public static function execute(int $instanceid, int $courseid): array {
-        global $DB;
-
         $params = self::validate_parameters(self::execute_parameters(), [
             'instanceid' => $instanceid,
             'courseid'   => $courseid,
@@ -73,6 +71,28 @@ class create_avatar_pack extends external_api {
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);
+
+        $result = self::create_missing_avatars($instanceid);
+
+        // The page reloads as soon as it gets the answer, so the message waits in the session for the next page.
+        \core\notification::add(
+            get_string('avatar_pack_created', 'block_playerhud', $result['created']),
+            $result['created'] > 0 ? \core\notification::SUCCESS : \core\notification::INFO
+        );
+
+        return $result;
+    }
+
+    /**
+     * Creates the avatars of the pack that the block does not have yet.
+     *
+     * The caller has already checked the permission and the instance.
+     *
+     * @param int $instanceid Block instance ID.
+     * @return array Number, IDs and names of the created items, as execute() returns them.
+     */
+    public static function create_missing_avatars(int $instanceid): array {
+        global $DB;
 
         $avatars = [
             // Light skin tone.

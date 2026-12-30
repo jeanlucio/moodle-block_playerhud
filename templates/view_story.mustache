@@ -110,7 +110,7 @@
                     <div class="ph-chapter-lock-reason small">{{status_text}}</div>
                     {{/is_locked}}
                     {{^is_locked}}
-                    <span class="visually-hidden">{{status_text}}</span>
+                    <span class="visually-hidden" data-region="chapter-status">{{status_text}}</span>
                     {{/is_locked}}
                     {{#is_completed}}
                     <div class="ph-chapter-recap-wrap">

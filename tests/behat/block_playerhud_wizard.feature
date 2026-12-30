@@ -57,6 +57,19 @@ Feature: PlayerHUD gamification wizard
     And I follow "Item Library"
     Then I should see "PlayerCoin"
 
+  Scenario: The wizard sets the levels of the journey size only when it generates
+    # The levels box is ticked by default in a block that still has 20 levels.
+    When I set the field "ph-wizard-size" to "medium"
+    And I click on "#ph-wizard-cancel-btn" "css_element"
+    And I wait for the PlayerHUD wizard to close and reload the page
+    Then the PlayerHUD block in course "C1" has 20 levels
+    When I open the PlayerHUD wizard
+    And I click on "#ph-wizard-module-items" "css_element"
+    And I click on "#ph-wizard-module-playercoin" "css_element"
+    And I click on "#ph-wizard-generate-btn" "css_element"
+    And I should see the PlayerHUD wizard success report
+    Then the PlayerHUD block in course "C1" has 10 levels
+
   Scenario: PlayerCoin card locks after being generated
     When I click on "#ph-wizard-module-items" "css_element"
     And I click on "#ph-wizard-module-playercoin" "css_element"

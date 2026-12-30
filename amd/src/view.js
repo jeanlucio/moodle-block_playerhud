@@ -194,7 +194,8 @@ define([
             $(document).off('change.phstoryfilter').on('change.phstoryfilter', '.ph-story-filter-selector', function() {
                 const value = $(this).val();
                 $('#ph-story-grid .playerhud-item-card').each(function() {
-                    const status = $(this).data('status');
+                    // Read from the attribute: jQuery keeps the first value data() read, and finishing a chapter changes it.
+                    const status = this.dataset.status;
                     const show = value === 'all' ||
                         (value === 'read' && status === 'completed') ||
                         (value === 'unread' && status !== 'completed');
@@ -397,7 +398,7 @@ define([
                             }
                         }])[0].done((resp) => {
                             if (resp.success) {
-                                Notification.addNotification({message: resp.message, type: 'success'});
+                                // The server left the message for the reloaded page to show.
                                 window.location.reload();
                             } else {
                                 $btn.prop('disabled', false);

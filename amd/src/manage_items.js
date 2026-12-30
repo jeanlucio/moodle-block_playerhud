@@ -442,12 +442,8 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                 const $btn = $(this);
 
                 let confirmMsg;
-                let createdMsg;
                 try {
-                    [confirmMsg, createdMsg] = await Str.get_strings([
-                        {key: 'avatar_pack_confirm', component: 'block_playerhud'},
-                        {key: 'avatar_pack_created', component: 'block_playerhud'},
-                    ]);
+                    confirmMsg = await Str.get_string('avatar_pack_confirm', 'block_playerhud');
                 } catch (ex) {
                     Notification.exception(ex);
                     return;
@@ -461,17 +457,14 @@ define(['jquery', 'core/notification', 'core/ajax', 'core/str', 'core/copy_to_cl
                     async() => {
                         $btn.prop('disabled', true);
                         try {
-                            const resp = await Ajax.call([{
+                            await Ajax.call([{
                                 methodname: 'block_playerhud_create_avatar_pack',
                                 args: {
                                     instanceid: config.instanceid,
                                     courseid: config.courseid
                                 }
                             }])[0];
-                            Notification.addNotification({
-                                message: createdMsg.replace('{$a}', resp.created),
-                                type: 'success'
-                            });
+                            // The server left the message for the reloaded page to show.
                             window.location.reload();
                         } catch (ex) {
                             $btn.prop('disabled', false);

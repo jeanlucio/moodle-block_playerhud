@@ -104,7 +104,6 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `remove_drop_shortcode_test.php` | 10 |
 | `setup_playercoin_drop_test.php` | 11 |
 | `use_item_test.php` | 15 |
-| `wizard_apply_suggested_levels_test.php` | 3 |
 | `wizard_generate_helpers_test.php` | 16 |
 | `wizard_list_runs_test.php` | 4 |
 | `wizard_rollback_test.php` | 4 |

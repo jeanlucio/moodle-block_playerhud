@@ -646,6 +646,24 @@ class behat_block_playerhud extends behat_base {
     }
 
     /**
+     * Checks how many levels the PlayerHUD block of a course has.
+     *
+     * @param string $shortname Course shortname.
+     * @param int $levels Expected number of levels.
+     * @Then the PlayerHUD block in course :shortname has :levels levels
+     */
+    public function playerhud_block_has_levels(string $shortname, int $levels): void {
+        $config = \block_playerhud\utils::get_block_config($this->get_playerhud_instance($shortname));
+        $current = (int) ($config->max_levels ?? \block_playerhud\game::DEFAULT_MAX_LEVELS);
+        if ($current !== $levels) {
+            throw new \Behat\Mink\Exception\ExpectationException(
+                "The block has {$current} levels, not {$levels}.",
+                $this->getSession()
+            );
+        }
+    }
+
+    /**
      * Returns the PlayerHUD block instance placed in a course.
      *
      * @param string $shortname Course shortname.

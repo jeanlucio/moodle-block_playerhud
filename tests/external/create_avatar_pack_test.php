@@ -142,4 +142,28 @@ final class create_avatar_pack_test extends external_base_testcase {
             $this->assertSame('accessdenied', $e->errorcode);
         }
     }
+
+    /**
+     * The page reloads after the answer, so the message waits in the session; the wizard, which creates the same pack
+     * inside its own report, leaves none.
+     */
+    public function test_message_waits_for_the_reloaded_page(): void {
+        \core\notification::fetch();
+        create_avatar_pack::execute($this->instanceid, $this->course->id);
+        create_avatar_pack::execute($this->instanceid, $this->course->id);
+
+        $messages = array_map(
+            static fn(\core\output\notification $n): array => [$n->get_message(), $n->get_message_type()],
+            \core\notification::fetch()
+        );
+        $this->assertSame([
+            [get_string('avatar_pack_created', 'block_playerhud', 17), \core\notification::SUCCESS],
+            [get_string('avatar_pack_created', 'block_playerhud', 0), \core\notification::INFO],
+        ], $messages);
+
+        $other = $this->create_block_instance();
+        $runid = \block_playerhud\local\wizard::start_run($other, (int) get_admin()->id, ['avatars']);
+        $this->assertCount(17, wizard_generate::generate_avatars($other, (int) $this->course->id, $runid));
+        $this->assertSame([], \core\notification::fetch());
+    }
 }

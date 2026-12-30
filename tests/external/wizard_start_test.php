@@ -271,4 +271,71 @@ final class wizard_start_test extends external_base_testcase {
 
         $this->assertSame(['missions'], array_column($result['steps'], 'type'));
     }
+
+    /**
+     * With the levels box ticked the run sets the levels of the journey size, keeps the other settings and shares
+     * the XP over the new ceiling.
+     *
+     * @dataProvider levels_provider
+     * @param string $size Journey size.
+     * @param int $levels Levels it suggests.
+     */
+    public function test_apply_levels_sets_the_levels_before_sharing_the_xp(string $size, int $levels): void {
+        $instanceid = $this->create_block_instance(['xp_per_level' => 50, 'max_levels' => 30, 'enable_ranking' => 0]);
+        $reference = $this->create_block_instance(['xp_per_level' => 100, 'max_levels' => $levels]);
+
+        $result = $this->start_with_levels($instanceid, $size, true);
+        $expected = $this->start_with_levels($reference, $size, false);
+
+        $config = \block_instance_by_id($instanceid)->config;
+        $this->assertSame(100, (int) $config->xp_per_level);
+        $this->assertSame($levels, (int) $config->max_levels);
+        $this->assertSame(0, (int) $config->enable_ranking);
+        $this->assertNotEmpty($result['item_xp_shares']);
+        $this->assertSame(array_sum($expected['item_xp_shares']), array_sum($result['item_xp_shares']));
+    }
+
+    /**
+     * Journey sizes and the levels they suggest.
+     *
+     * @return array
+     */
+    public static function levels_provider(): array {
+        return ['short' => ['short', 10], 'medium' => ['medium', 15], 'long' => ['long', 20]];
+    }
+
+    /**
+     * With the box empty, or when the run is refused, the levels stay as they were.
+     */
+    public function test_levels_stay_without_the_box_or_when_the_run_is_refused(): void {
+        $instanceid = $this->create_block_instance(['xp_per_level' => 100, 'max_levels' => 30]);
+
+        $this->start_with_levels($instanceid, 'short', false);
+        $this->assertSame(30, (int) \block_instance_by_id($instanceid)->config->max_levels);
+
+        try {
+            $this->start_with_levels($instanceid, 'short', true, false);
+            $this->fail('A run without modules was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_wizard_no_module', $e->errorcode);
+        }
+        $this->assertSame(30, (int) \block_instance_by_id($instanceid)->config->max_levels);
+    }
+
+    /**
+     * Starts a run that has only the items module, or none.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param string $size Journey size.
+     * @param bool $applylevels Value of the levels box.
+     * @param bool $includeitems Whether the items module is selected.
+     * @return array The answer of the service.
+     */
+    private function start_with_levels(int $instanceid, string $size, bool $applylevels, bool $includeitems = true): array {
+        // By position, as the external API calls it: the levels box is the last parameter.
+        $args = [$instanceid, (int) $this->course->id, '', '', $size, $includeitems, false, false, false, false, 'fantasy',
+            true, false, false, false, false, false, false, false, true, true, true, true, $applylevels];
+
+        return wizard_start::execute(...$args);
+    }
 }

@@ -96,6 +96,7 @@ Feature: PlayerHUD item library and drops screens driven by JavaScript
     And I should see "Create a pack of 17 pre-defined avatar characters."
     And I click on "Yes" "button" in the ".modal.show" "css_element"
     Then ".ph-preview-trigger" "css_element" should exist
+    And I should see "17 avatar(s) added to the collection."
 
   # -----------------------------------------------------------------
   # Drops screen (manage_drops): shortcode generator and deletions.
