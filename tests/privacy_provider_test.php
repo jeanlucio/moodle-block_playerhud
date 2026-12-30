@@ -122,6 +122,26 @@ final class privacy_provider_test extends advanced_testcase {
     }
 
     /**
+     * Creates a course and moves the seeded data to a block instance with the same number as that course.
+     *
+     * Course and block instance IDs come from different tables and do meet on a real site. Without the coincidence a
+     * course context would find no data whether or not the provider checks the context level.
+     *
+     * @return \context_course The context of the course.
+     */
+    protected function course_context_sharing_the_instance_id(): \context_course {
+        global $DB;
+
+        $courseid = (int) $this->getDataGenerator()->create_course()->id;
+        $tables = ['user', 'rpg_progress', 'ai_logs', 'wizard_runs', 'items', 'quests', 'trades'];
+        foreach ($tables as $table) {
+            $DB->set_field('block_playerhud_' . $table, 'blockinstanceid', $courseid, ['blockinstanceid' => $this->instanceid]);
+        }
+
+        return \context_course::instance($courseid);
+    }
+
+    /**
      * Seed a complete set of personal data for a user across every stored table.
      *
      * @param int $userid The user ID to seed data for.
@@ -886,7 +906,7 @@ final class privacy_provider_test extends advanced_testcase {
         $this->assertContains((int) $withquestonly->id, array_map('intval', $userids));
 
         // A non-block context yields no users.
-        $coursecontext = \context_course::instance($this->getDataGenerator()->create_course()->id);
+        $coursecontext = $this->course_context_sharing_the_instance_id();
         $emptylist = new userlist($coursecontext, 'block_playerhud');
         provider::get_users_in_context($emptylist);
         $this->assertCount(0, $emptylist->get_userids());
@@ -1209,11 +1229,14 @@ final class privacy_provider_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->seed_user($user->id);
 
-        $coursecontext = \context_course::instance($this->getDataGenerator()->create_course()->id);
+        $coursecontext = $this->course_context_sharing_the_instance_id();
 
         // Export against a course context hits the early return and writes nothing.
         $exportlist = new approved_contextlist($user, 'block_playerhud', [$coursecontext->id]);
         provider::export_user_data($exportlist);
+        // The subcontext is needed: the test writer adds an empty root node that has_any_data() alone takes for data.
+        $pluginname = get_string('pluginname', 'block_playerhud');
+        $this->assertFalse(writer::with_context($coursecontext)->has_any_data([$pluginname]));
 
         // Context-wide and per-user deletions are no-ops on a non-block context.
         provider::delete_data_for_all_users_in_context($coursecontext);
@@ -1221,5 +1244,17 @@ final class privacy_provider_test extends advanced_testcase {
         provider::delete_data_for_users(new approved_userlist($coursecontext, 'block_playerhud', [$user->id]));
 
         $this->assertEquals(9, $this->total_user_rows($user->id), 'Non-block contexts must never delete data.');
+    }
+
+    /**
+     * A deletion request that names no user deletes nothing and does not fail.
+     */
+    public function test_delete_data_for_users_with_an_empty_list(): void {
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed_user($user->id);
+
+        provider::delete_data_for_users(new approved_userlist($this->context, 'block_playerhud', []));
+
+        $this->assertEquals(9, $this->total_user_rows($user->id));
     }
 }

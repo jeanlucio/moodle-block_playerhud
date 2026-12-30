@@ -41,6 +41,12 @@ use stdClass;
  * @covers ::block_playerhud_security_checks
  */
 final class lib_test extends advanced_testcase {
+    /**
+     * @var array Options that make send_stored_file() return. If a check under test stopped refusing, serving the file
+     * would end PHPUnit there with exit code 0: a green build with the rest of the tests never run.
+     */
+    private const KEEP_RUNNING = ['dontdie' => true];
+
     /** @var stdClass Shared course for all tests. */
     protected stdClass $course;
 
@@ -111,10 +117,12 @@ final class lib_test extends advanced_testcase {
     // Tests for block_playerhud_pluginfile().
 
     /**
-     * A non-block context (e.g. the course context) is rejected before touching the database.
+     * A non-block context (e.g. the course context) is rejected before anything else: a visitor who is not logged in
+     * gets the plain refusal, not the login request that comes next.
      */
     public function test_pluginfile_rejects_non_block_context(): void {
         $coursecontext = context_course::instance($this->course->id);
+        $this->setUser(0);
 
         $result = block_playerhud_pluginfile(
             $this->course,
@@ -122,17 +130,19 @@ final class lib_test extends advanced_testcase {
             $coursecontext,
             'item_image',
             ['1'],
-            false
+            false,
+            self::KEEP_RUNNING
         );
 
         $this->assertFalse($result);
     }
 
     /**
-     * A file area outside the known item/class-portrait set is rejected.
+     * A file area outside the known item/class-portrait set is rejected, even with a file stored in it.
      */
     public function test_pluginfile_rejects_unknown_filearea(): void {
         $blockcontext = context_block::instance($this->instanceid);
+        $this->store_file('not_a_real_area', 1, 'secret.png');
 
         $result = block_playerhud_pluginfile(
             $this->course,
@@ -140,10 +150,34 @@ final class lib_test extends advanced_testcase {
             $blockcontext,
             'not_a_real_area',
             ['1'],
-            false
+            false,
+            self::KEEP_RUNNING
         );
 
         $this->assertFalse($result);
+    }
+
+    /**
+     * A visitor who is not logged in is asked to log in before any image is looked up.
+     */
+    public function test_pluginfile_requires_login(): void {
+        $blockcontext = context_block::instance($this->instanceid);
+        $this->store_file('item_image', 1, 'sword.png');
+        $this->setUser(0);
+
+        // PHPUnit reports the redirect to the login page as this exception. The message matters: the exception of a
+        // missing capability is also a moodle_exception.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
+        block_playerhud_pluginfile(
+            $this->course,
+            new stdClass(),
+            $blockcontext,
+            'item_image',
+            ['1'],
+            false,
+            self::KEEP_RUNNING
+        );
     }
 
     /**
@@ -159,7 +193,8 @@ final class lib_test extends advanced_testcase {
             $blockcontext,
             'item_image',
             ['999'],
-            false
+            false,
+            self::KEEP_RUNNING
         );
 
         $this->assertFalse($result);
@@ -222,24 +257,26 @@ final class lib_test extends advanced_testcase {
             $blockcontext,
             'item_image',
             ['999'],
-            false
+            false,
+            self::KEEP_RUNNING
         );
 
         $this->assertFalse($result);
     }
 
     /**
-     * Stores an image in a scene's file area of the shared block instance.
+     * Stores an image in a file area of the shared block instance.
      *
-     * @param int $sceneid Scene ID used as the file item ID.
+     * @param string $filearea The file area.
+     * @param int $itemid The file item ID: a scene, item or class ID.
      * @param string $filename Image file name.
      */
-    private function store_scene_image(int $sceneid, string $filename): void {
+    private function store_file(string $filearea, int $itemid, string $filename): void {
         get_file_storage()->create_file_from_string([
             'contextid' => context_block::instance($this->instanceid)->id,
             'component' => 'block_playerhud',
-            'filearea'  => 'scene_content',
-            'itemid'    => $sceneid,
+            'filearea'  => $filearea,
+            'itemid'    => $itemid,
             'filepath'  => '/',
             'filename'  => $filename,
         ], 'image bytes');
@@ -251,16 +288,18 @@ final class lib_test extends advanced_testcase {
      * another scene ID is not found either.
      */
     public function test_pluginfile_serves_scene_images_by_name_only(): void {
-        $this->store_scene_image(5, 'gate.png');
+        $this->store_file('scene_content', 5, 'gate.png');
         $blockcontext = context_block::instance($this->instanceid);
 
+        $buffers = ob_get_level();
         $this->assertFalse(block_playerhud_pluginfile(
             $this->course,
             new stdClass(),
             $blockcontext,
             'scene_content',
             ['5', 'other.png'],
-            false
+            false,
+            self::KEEP_RUNNING
         ));
         $this->assertFalse(block_playerhud_pluginfile(
             $this->course,
@@ -268,8 +307,11 @@ final class lib_test extends advanced_testcase {
             $blockcontext,
             'scene_content',
             ['6', 'gate.png'],
-            false
+            false,
+            self::KEEP_RUNNING
         ));
+        // The callback also answers false here after sending a file, and sending one closes the output buffers.
+        $this->assertSame($buffers, ob_get_level(), 'No file may be sent for a name the scene does not have.');
     }
 
     /**
@@ -278,7 +320,7 @@ final class lib_test extends advanced_testcase {
     public function test_pluginfile_rejects_scene_images_when_view_capability_denied(): void {
         global $DB;
 
-        $this->store_scene_image(5, 'gate.png');
+        $this->store_file('scene_content', 5, 'gate.png');
         $viewer = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($viewer->id, $this->course->id, 'student');
         $blockcontext = context_block::instance($this->instanceid);
@@ -288,7 +330,15 @@ final class lib_test extends advanced_testcase {
         $this->setUser($viewer);
 
         $this->expectException(\required_capability_exception::class);
-        block_playerhud_pluginfile($this->course, new stdClass(), $blockcontext, 'scene_content', ['5', 'gate.png'], false);
+        block_playerhud_pluginfile(
+            $this->course,
+            new stdClass(),
+            $blockcontext,
+            'scene_content',
+            ['5', 'gate.png'],
+            false,
+            self::KEEP_RUNNING
+        );
     }
 
     // Tests for block_playerhud_myprofile_navigation().
@@ -464,12 +514,15 @@ final class lib_test extends advanced_testcase {
     public function test_myprofile_navigation_noop_when_view_capability_denied(): void {
         global $DB;
 
+        // Everything else that hides the section is out of the way, so only the capability can.
+        $this->resolve_real_renderer();
         $DB->insert_record('block_playerhud_user', (object) [
             'blockinstanceid'     => $this->instanceid,
             'userid'              => 2,
             'currentxp'           => 30,
             'enable_gamification' => 1,
             'ranking_visibility'  => 1,
+            'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);
@@ -497,12 +550,15 @@ final class lib_test extends advanced_testcase {
     public function test_myprofile_navigation_noop_when_block_view_capability_denied(): void {
         global $DB;
 
+        // Everything else that hides the section is out of the way, so only the capability can.
+        $this->resolve_real_renderer();
         $DB->insert_record('block_playerhud_user', (object) [
             'blockinstanceid'     => $this->instanceid,
             'userid'              => 2,
             'currentxp'           => 30,
             'enable_gamification' => 1,
             'ranking_visibility'  => 1,
+            'milestones'          => \block_playerhud\game::MILESTONE_RANKING,
             'timecreated'         => time(),
             'timemodified'        => time(),
         ]);
