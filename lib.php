@@ -35,6 +35,8 @@
  * @return bool|void False if file not found, otherwise serves file.
  */
 function block_playerhud_pluginfile($course, $birecord, $context, $filearea, $args, $forcedownload, array $options = []) {
+    global $USER;
+
     // 1. Context Check: Ensure we are in a block context.
     if ($context->contextlevel != CONTEXT_BLOCK) {
         return false;
@@ -49,55 +51,18 @@ function block_playerhud_pluginfile($course, $birecord, $context, $filearea, $ar
     require_capability('block/playerhud:view', $context);
     require_capability('moodle/block:view', $context);
 
-    // 3. Scene images are served by name, since one scene can hold several of them; the other
-    // areas keep a single image per item ID.
+    // 3. Find the file, if this user may have it: see the class for the rules of each area.
+    $file = \block_playerhud\local\media::find_file($context, $filearea, $args, (int)$USER->id);
+    if (!$file) {
+        return false;
+    }
+
+    // 4. Serve the file.
     if ($filearea === \block_playerhud\controller\scenes::FILEAREA) {
-        $itemid = (int) array_shift($args);
-        $filename = array_pop($args);
-        $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
-        $file = get_file_storage()->get_file($context->id, 'block_playerhud', $filearea, $itemid, $filepath, $filename);
-        if (!$file || $file->is_directory()) {
-            return false;
-        }
         send_stored_file($file, null, 0, $forcedownload, $options);
+    } else {
+        send_stored_file($file, 0, 0, true, $options);
     }
-
-    // 4. Validate File Areas.
-    $validareas = ['item_image'];
-    for ($i = 1; $i <= 5; $i++) {
-        $validareas[] = 'class_image_' . $i;
-    }
-
-    if (!in_array($filearea, $validareas)) {
-        return false;
-    }
-
-    // 5. Retrieve File.
-    $itemid = (int)array_shift($args);
-
-    $fs = get_file_storage();
-
-    $files = $fs->get_area_files(
-        $context->id,
-        'block_playerhud',
-        $filearea,
-        $itemid,
-        'sortorder DESC, id DESC',
-        false // Exclude directories.
-    );
-
-    $filetoserve = null;
-    foreach ($files as $f) {
-        $filetoserve = $f;
-        break;
-    }
-
-    if (!$filetoserve) {
-        return false;
-    }
-
-    // 6. Serve the file.
-    send_stored_file($filetoserve, 0, 0, true, $options);
 }
 
 /**

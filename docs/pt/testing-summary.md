@@ -41,7 +41,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `instance_delete_test.php` | 3 |
 | `item_delete_cascade_test.php` | 27 |
 | `karma_test.php` | 12 |
-| `lib_test.php` | 32 |
+| `lib_test.php` | 33 |
 | `privacy_provider_test.php` | 25 |
 | `quest_closed_activity_test.php` | 8 |
 | `quest_test.php` | 54 |
@@ -75,6 +75,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `key_store_test.php` | 16 |
 | `latepenalty_bridge_test.php` | 2 |
 | `legacy_ai_keys_test.php` | 1 |
+| `media_test.php` | 8 |
 | `personal_keys_test.php` | 9 |
 | `secret_test.php` | 9 |
 | `wizard_test.php` | 24 |

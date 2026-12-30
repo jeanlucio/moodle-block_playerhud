@@ -101,28 +101,69 @@ class story_manager {
      * @return void
      */
     protected static function require_chapter_available(int $instanceid, int $userid, \stdClass $chapter): void {
+        if (!self::is_chapter_available($instanceid, $userid, $chapter)) {
+            throw new \moodle_exception('story_error_chapter_locked', 'block_playerhud');
+        }
+    }
+
+    /**
+     * Whether the unlock date and the required level of a chapter let the player in.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $userid User ID.
+     * @param \stdClass $chapter Chapter record (needs unlock_date and required_level).
+     * @return bool
+     */
+    private static function is_chapter_available(int $instanceid, int $userid, \stdClass $chapter): bool {
         global $DB;
 
-        if ((int) $chapter->unlock_date > 0 && (int) $chapter->unlock_date > time()) {
-            throw new \moodle_exception('story_error_chapter_locked', 'block_playerhud');
+        if ((int) $chapter->unlock_date > time()) {
+            return false;
         }
 
         if ((int) $chapter->required_level > 0) {
             $player = game::get_player($instanceid, $userid);
-
-            $blockinstance = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
-            $rawconfig = base64_decode($blockinstance->configdata ?? '', true);
-            $config = ($rawconfig !== false && $rawconfig !== '') ? unserialize_object($rawconfig) : null;
-            if (!$config || !is_object($config)) {
-                $config = new \stdClass();
-            }
-
+            $config = utils::get_block_config($DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST));
             $stats = game::get_game_stats($config, $instanceid, $player->currentxp);
-
-            if ((int) $stats['level'] < (int) $chapter->required_level) {
-                throw new \moodle_exception('story_error_chapter_locked', 'block_playerhud');
-            }
+            return (int) $stats['level'] >= (int) $chapter->required_level;
         }
+        return true;
+    }
+
+    /**
+     * Whether a player may read the chapter a scene belongs to, by the rules of load_scene() and load_recap().
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $userid User ID.
+     * @param int $nodeid Scene ID.
+     * @return bool False also when the scene is not of this block or the story is turned off.
+     */
+    public static function is_scene_open(int $instanceid, int $userid, int $nodeid): bool {
+        global $DB;
+
+        if (!utils::is_feature_enabled($instanceid, 'rpg')) {
+            return false;
+        }
+        $chapter = $DB->get_record_sql(
+            "SELECT c.*
+               FROM {block_playerhud_chapters} c
+               JOIN {block_playerhud_story_nodes} n ON n.chapterid = c.id
+              WHERE n.id = :nodeid AND c.blockinstanceid = :instanceid",
+            ['nodeid' => $nodeid, 'instanceid' => $instanceid]
+        );
+        if (!$chapter) {
+            return false;
+        }
+
+        // A finished chapter never locks again, see load_recap().
+        $completed = $DB->get_field(
+            'block_playerhud_rpg_progress',
+            'completed_chapters',
+            ['blockinstanceid' => $instanceid, 'userid' => $userid],
+            IGNORE_MULTIPLE
+        );
+        $completedids = array_map('intval', json_decode((string) $completed, true) ?: []);
+        return in_array((int) $chapter->id, $completedids, true) || self::is_chapter_available($instanceid, $userid, $chapter);
     }
 
     /**

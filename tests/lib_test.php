@@ -181,10 +181,10 @@ final class lib_test extends advanced_testcase {
     }
 
     /**
-     * A valid file area with no stored file for the given item id returns false instead of
-     * calling send_stored_file() on nothing.
+     * The image of an item is not served to a request that has its id and file name but not the signature.
      */
-    public function test_pluginfile_returns_false_when_no_file_exists(): void {
+    public function test_pluginfile_refuses_an_item_image_without_its_signature(): void {
+        $this->store_file('item_image', 999, 'sword.png');
         $blockcontext = context_block::instance($this->instanceid);
 
         $result = block_playerhud_pluginfile(
@@ -192,7 +192,7 @@ final class lib_test extends advanced_testcase {
             new stdClass(),
             $blockcontext,
             'item_image',
-            ['999'],
+            ['999', 'sword.png'],
             false,
             self::KEEP_RUNNING
         );

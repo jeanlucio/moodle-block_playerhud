@@ -96,15 +96,7 @@ class tab_classes implements renderable {
             $portrait = null;
             $portraitemoji = null;
             if (isset($portraitbyclass[$class->id])) {
-                $f = $portraitbyclass[$class->id];
-                $portrait = \moodle_url::make_pluginfile_url(
-                    $context->id,
-                    'block_playerhud',
-                    'class_image_1',
-                    $class->id,
-                    $f->get_filepath(),
-                    $f->get_filename()
-                )->out();
+                $portrait = \block_playerhud\local\media::get_url($portraitbyclass[$class->id]);
             }
 
             if (empty($portrait)) {

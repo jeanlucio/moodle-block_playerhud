@@ -98,14 +98,7 @@ class utils {
             $image = $item->image ?? '';
             if (isset($filesbyitem[$itemid])) {
                 $f = $filesbyitem[$itemid];
-                $url = \moodle_url::make_pluginfile_url(
-                    $context->id,
-                    'block_playerhud',
-                    'item_image',
-                    $itemid,
-                    $f->get_filepath(),
-                    $f->get_filename()
-                )->out();
+                $url = local\media::get_url($f);
 
                 $results[$itemid] = [
                     'url' => $url,
@@ -177,14 +170,7 @@ class utils {
 
             foreach ($files as $f) {
                 if (!$f->is_directory() && $f->get_filesize() > 0) {
-                    return \moodle_url::make_pluginfile_url(
-                        $context->id,
-                        'block_playerhud',
-                        'class_image_' . $chosentier,
-                        $class->id,
-                        $f->get_filepath(),
-                        $f->get_filename()
-                    )->out();
+                    return local\media::get_url($f);
                 }
             }
 
@@ -519,18 +505,28 @@ class utils {
      * The code of a trade only says which trade a shortcode shows: older trades keep the one derived from their id and
      * creation time, so from the link of one trade a student could work out the code of a neighbouring one. The link
      * carries this signature instead, made with a secret of the site that no page shows, so it cannot be worked out for
-     * another trade. The secret is created the first time a link is signed.
+     * another trade.
      *
      * @param int $tradeid Trade ID.
      * @return string 16-character uppercase signature.
      */
     public static function trade_link_token(int $tradeid): string {
+        return self::sign('trade:' . $tradeid);
+    }
+
+    /**
+     * Signs a text with a secret of the site that no page shows, created the first time something is signed.
+     *
+     * @param string $subject What is signed, starting with its kind so that a signature is never good for another one.
+     * @return string 16-character uppercase signature.
+     */
+    public static function sign(string $subject): string {
         $secret = (string) get_config('block_playerhud', 'tradelinksecret');
         if ($secret === '') {
             $secret = random_string(32);
             set_config('tradelinksecret', $secret, 'block_playerhud');
         }
-        return strtoupper(substr(hash_hmac('sha256', 'trade:' . $tradeid, $secret), 0, 16));
+        return strtoupper(substr(hash_hmac('sha256', $subject, $secret), 0, 16));
     }
 
     /**
