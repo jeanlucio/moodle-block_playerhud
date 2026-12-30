@@ -120,7 +120,7 @@ function block_playerhud_myprofile_navigation(
 ): void {
     global $DB, $OUTPUT, $PAGE;
 
-    if (empty($course) || (int)$course->id === SITEID) {
+    if (empty($course) || (int)$course->id === (int)SITEID) {
         return;
     }
 

@@ -355,9 +355,27 @@ final class lib_test extends advanced_testcase {
     }
 
     /**
-     * The site course (SITEID) never carries a PlayerHUD block instance of its own; a no-op.
+     * The site course (SITEID) is a no-op, even with a block instance and an active player in it.
      */
     public function test_myprofile_navigation_noop_on_site_course(): void {
+        global $DB;
+
+        $this->resolve_real_renderer();
+        $DB->set_field(
+            'block_instances',
+            'parentcontextid',
+            context_course::instance(SITEID)->id,
+            ['id' => $this->instanceid]
+        );
+        $DB->insert_record('block_playerhud_user', (object) [
+            'blockinstanceid'     => $this->instanceid,
+            'userid'              => 2,
+            'currentxp'           => 30,
+            'enable_gamification' => 1,
+            'ranking_visibility'  => 1,
+            'timecreated'         => time(),
+            'timemodified'        => time(),
+        ]);
         $tree = new tree();
 
         block_playerhud_myprofile_navigation($tree, (object) ['id' => 2], true, (object) ['id' => SITEID]);
