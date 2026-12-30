@@ -522,8 +522,8 @@ final class drops_test extends advanced_testcase {
 
         $html = (new drops())->handle_edit_form();
 
-        $this->assertIsString($html);
-        $this->assertNotSame('', $html);
+        $this->assertStringContainsString(get_string('drop_config_header', 'block_playerhud', 'Item'), $html);
+        $this->assertMatchesRegularExpression('/name="itemid"[^>]*value="' . $itemid . '"/', $html);
     }
 
     /**

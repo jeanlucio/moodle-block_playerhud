@@ -117,7 +117,7 @@ final class tab_chapters_test extends advanced_testcase {
 
         $html = $tab->display();
 
-        $this->assertIsString($html);
+        $this->assertStringContainsString(get_string('chapters_empty', 'block_playerhud'), $html);
     }
 
     /**

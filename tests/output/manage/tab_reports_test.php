@@ -223,14 +223,26 @@ final class tab_reports_test extends advanced_testcase {
     }
 
     /**
-     * display() renders real HTML end to end, going through the global $OUTPUT.
+     * display() renders real HTML end to end, going through the global $OUTPUT, with the players
+     * of the course in the student selector.
      */
     public function test_display_renders_html(): void {
+        global $DB;
+
+        $student = $this->getDataGenerator()->create_user(['firstname' => 'Alice', 'lastname' => 'Espada']);
+        $this->getDataGenerator()->enrol_user($student->id, $this->course->id, 'student');
+        $DB->insert_record('block_playerhud_user', (object) [
+            'blockinstanceid' => $this->instanceid,
+            'userid'          => $student->id,
+            'currentxp'       => 10,
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+
         $tab = new tab_reports($this->instanceid, $this->course->id);
         $html = $tab->display();
 
-        $this->assertIsString($html);
-        $this->assertNotSame('', $html);
+        $this->assertMatchesRegularExpression('/<option value="' . $student->id . '"[^>]*>\s*Alice Espada/', $html);
     }
 
     /**

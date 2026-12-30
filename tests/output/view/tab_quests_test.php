@@ -126,7 +126,7 @@ final class tab_quests_test extends advanced_testcase {
 
         $html = $tab->display();
 
-        $this->assertIsString($html);
+        $this->assertStringContainsString(get_string('quests_none', 'block_playerhud'), $html);
     }
 
     /**
