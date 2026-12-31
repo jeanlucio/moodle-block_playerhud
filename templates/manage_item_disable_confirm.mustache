@@ -17,7 +17,7 @@
 {{!
     @template block_playerhud/manage_item_disable_confirm
 
-    Confirmation screen shown before disabling an item that quests or trades depend on.
+    Confirmation screen shown before disabling an item that quests, trades or story choices depend on.
 
     Context variables required for this template:
     * heading - Pre-formatted, safe heading text (the item name).
@@ -30,6 +30,9 @@
     * has_trades - Whether any trade uses the item.
     * trades_warning - Impact message for those trades.
     * trades_list - Array of those trades, each with a name.
+    * has_choices - Whether any story choice charges the item.
+    * choices_warning - Impact message for those choices.
+    * choices_list - Array of those choices, each with a name (the choice text).
     * form_action - URL the confirmation form posts to.
     * sesskey - Session key.
     * action - Form action value (toggle).
@@ -52,6 +55,9 @@
         "has_trades": true,
         "trades_warning": "These trades use this item. While it is disabled they are hidden from the shop.",
         "trades_list": [{"name": "Keys for Scroll"}],
+        "has_choices": true,
+        "choices_warning": "These story choices charge this item.",
+        "choices_list": [{"name": "Open the gate"}],
         "form_action": "https://example.com/manage.php",
         "sesskey": "abc123",
         "action": "toggle",
@@ -89,6 +95,14 @@
             {{/trades_list}}
         </ul>
     {{/has_trades}}
+    {{#has_choices}}
+        <div class="alert alert-warning" role="alert">{{choices_warning}}</div>
+        <ul class="mb-3">
+            {{#choices_list}}
+                <li>{{name}}</li>
+            {{/choices_list}}
+        </ul>
+    {{/has_choices}}
     <form method="post" action="{{form_action}}">
         <input type="hidden" name="sesskey" value="{{sesskey}}">
         <input type="hidden" name="action" value="{{action}}">

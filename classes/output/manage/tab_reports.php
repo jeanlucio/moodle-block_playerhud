@@ -130,7 +130,7 @@ class tab_reports implements renderable, templatable {
             if (!empty($filtertype)) {
                 $auditbaseurl->param('f_type', $filtertype);
             }
-            if (!empty($filtertext)) {
+            if ($filtertext !== '') {
                 $auditbaseurl->param('f_text', $filtertext);
             }
             if ($showall) {

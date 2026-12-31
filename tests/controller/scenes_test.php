@@ -216,7 +216,7 @@ final class scenes_test extends advanced_testcase {
     }
 
     /**
-     * Choices with empty text are skipped.
+     * Choices with empty text are skipped; "0" is a text like any other.
      */
     public function test_save_choices_skips_empty_text(): void {
         global $DB;
@@ -225,10 +225,13 @@ final class scenes_test extends advanced_testcase {
 
         (new scenes())->save_choices($nodeid, $chapterid, $instanceid, [
             ['text' => ''],
+            ['text' => '  '],
+            ['text' => '0'],
             ['text' => 'Kept'],
         ]);
 
-        $this->assertSame(1, $DB->count_records('block_playerhud_choices', ['nodeid' => $nodeid]));
+        $texts = $DB->get_fieldset_select('block_playerhud_choices', 'text', 'nodeid = ? ORDER BY id', [$nodeid]);
+        $this->assertSame(['0', 'Kept'], $texts);
     }
 
     /**

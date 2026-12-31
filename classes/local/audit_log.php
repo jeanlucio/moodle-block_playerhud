@@ -192,7 +192,7 @@ class audit_log {
         // The Type and Details columns store keys and show translated labels: the text filter and the sort work on
         // the labels, the ones the student or teacher reads.
         $detaillabels = [];
-        if (!empty($filtertext) || $sort === 'details') {
+        if ($filtertext !== '' || $sort === 'details') {
             foreach ($DB->get_fieldset_sql("SELECT DISTINCT details FROM ($innersql) combined_log", $params) as $details) {
                 $detaillabels[(string) $details] = self::detail_label((string) $details);
             }
@@ -204,7 +204,7 @@ class audit_log {
             $where .= " AND event_type = :ftype";
             $params['ftype'] = $filtertype;
         }
-        if (!empty($filtertext)) {
+        if ($filtertext !== '') {
             $needle = \core_text::strtolower($filtertext);
             $contains = fn(string $label): bool => \core_text::strpos(\core_text::strtolower($label), $needle) !== false;
             $conditions = [$DB->sql_like('object_name', ':ftext', false, false)];

@@ -114,7 +114,7 @@ class tab_history implements renderable, templatable {
         if (!empty($filtertype)) {
             $baseurl->param('f_type', $filtertype);
         }
-        if (!empty($filtertext)) {
+        if ($filtertext !== '') {
             $baseurl->param('f_text', $filtertext);
         }
         if ($showall) {

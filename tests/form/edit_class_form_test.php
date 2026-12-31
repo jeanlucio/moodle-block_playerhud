@@ -60,4 +60,24 @@ final class edit_class_form_test extends advanced_testcase {
         $this->assertTrue($this->accepts(str_repeat('ê', 100)));
         $this->assertFalse($this->accepts(str_repeat('ê', 101)));
     }
+
+    /**
+     * The picture of every level accepts an emoji or a valid address, and refuses a malformed address.
+     */
+    public function test_a_malformed_picture_address_is_refused(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $form = new edit_class_form(null, ['classid' => 0]);
+
+        $this->assertSame([], $form->validation(
+            ['name' => 'Mage', 'emoji_tier1' => '🧙', 'emoji_tier2' => 'https://example.com/mage.png', 'emoji_tier3' => ''],
+            []
+        ));
+        for ($tier = 1; $tier <= 5; $tier++) {
+            $this->assertSame(
+                ['emoji_tier' . $tier => get_string('itemimage_invalidurl', 'block_playerhud')],
+                $form->validation(['name' => 'Mage', 'emoji_tier' . $tier => 'https://https://example.com/mage.png'], [])
+            );
+        }
+    }
 }

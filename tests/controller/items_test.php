@@ -934,4 +934,34 @@ final class items_test extends advanced_testcase {
         $this->assertGreaterThan(1000, (int) $choice->timemodified);
         $this->assertEquals(1000, $DB->get_field('block_playerhud_choices', 'timemodified', ['id' => $other]));
     }
+
+    /**
+     * Disabling an item affects the story choices that charge it and the trades that use it; nothing is listed for an
+     * item nobody uses.
+     */
+    public function test_find_disable_impact_lists_choices_and_trades(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $instanceid = $this->make_instance();
+        $key = $this->make_item($instanceid);
+        $unused = $this->make_item($instanceid);
+        $tradeid = $this->seed_trade_with($instanceid, [$key], [$key]);
+        $chapterid = $DB->insert_record('block_playerhud_chapters', (object) [
+            'blockinstanceid' => $instanceid, 'title' => 'Chapter', 'intro_text' => '', 'unlock_date' => 0,
+            'required_level' => 0, 'sortorder' => 1,
+        ]);
+        $nodeid = $DB->insert_record('block_playerhud_story_nodes', (object) [
+            'chapterid' => $chapterid, 'content' => 'Gate', 'is_start' => 1,
+        ]);
+        $choiceid = $DB->insert_record('block_playerhud_choices', (object) [
+            'nodeid' => $nodeid, 'text' => 'Open the gate', 'next_nodeid' => 0, 'cost_itemid' => $key, 'cost_item_qty' => 1,
+        ]);
+
+        $impact = items::find_disable_impact($instanceid, $key);
+
+        $this->assertSame([(int) $choiceid], array_map('intval', array_keys($impact['choices'])));
+        $this->assertSame([$tradeid], array_map('intval', array_keys($impact['trades'])));
+        $this->assertSame([], array_filter(items::find_disable_impact($instanceid, $unused)));
+    }
 }

@@ -102,4 +102,24 @@ class edit_class_form extends \moodleform {
 
         $this->add_action_buttons();
     }
+
+    /**
+     * Server-side validation: a level whose picture is an address needs a valid one, as in the item form.
+     *
+     * @param array $data Form data.
+     * @param array $files Uploaded files.
+     * @return array Validation errors keyed by element name.
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+
+        for ($tier = 1; $tier <= 5; $tier++) {
+            $image = (string) ($data['emoji_tier' . $tier] ?? '');
+            if (strpos($image, 'http') === 0 && clean_param($image, PARAM_URL) === '') {
+                $errors['emoji_tier' . $tier] = get_string('itemimage_invalidurl', 'block_playerhud');
+            }
+        }
+
+        return $errors;
+    }
 }

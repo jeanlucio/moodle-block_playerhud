@@ -159,4 +159,77 @@ final class edit_trade_form_test extends advanced_testcase {
         $this->assertSame(3, preg_match_all('/<select[^>]*name="req_itemid_\d+"/s', $html));
         $this->assertSame(4, preg_match_all('/<select[^>]*name="give_itemid_\d+"/s', $html));
     }
+
+    /**
+     * Submits the trade form with one item on each side.
+     *
+     * @param array $values Values that replace the valid ones.
+     * @return array Validation errors of the form, by element.
+     */
+    private function errors_for(array $values): array {
+        $data = $values + [
+            'name' => 'Swap', 'tradeid' => 0, 'onetime' => 0, 'repeats_req' => 2, 'repeats_give' => 2,
+            'req_itemid_0' => $this->enabled, 'req_qty_0' => '2', 'req_itemid_1' => 0, 'req_qty_1' => '',
+            'give_itemid_0' => 0, 'give_qty_0' => '0', 'give_itemid_1' => $this->enabled, 'give_qty_1' => '1',
+        ];
+        $form = new edit_trade_form(null, ['instanceid' => $this->instanceid, 'courseid' => $this->course->id]);
+
+        return $form->validation($data, []);
+    }
+
+    /**
+     * A quantity that is not a whole number from 1 up is refused on the row of an item, and ignored on an empty row.
+     */
+    public function test_an_invalid_quantity_is_refused(): void {
+        $this->assertSame([], $this->errors_for([]));
+        $this->assertSame([], $this->errors_for(['req_qty_0' => '999999']));
+
+        $message = get_string('trade_validate_qty', 'block_playerhud');
+        foreach (['', '0', '-1', '1.000', '2,5', 'two', '1000000'] as $qty) {
+            $this->assertSame(['req_group_0' => $message], $this->errors_for(['req_qty_0' => $qty]), "pays {$qty}");
+            $this->assertSame(['give_group_1' => $message], $this->errors_for(['give_qty_1' => $qty]), "receives {$qty}");
+        }
+    }
+
+    /**
+     * What the teacher typed reaches the validation as it is, instead of being turned into a number on the way.
+     */
+    public function test_the_submitted_quantity_is_not_rewritten(): void {
+        $submit = function (string $qty): ?\stdClass {
+            edit_trade_form::mock_submit([
+                'name' => 'Swap', 'tradeid' => 0, 'courseid' => $this->course->id, 'instanceid' => $this->instanceid,
+                'repeats_req' => 1, 'repeats_give' => 1,
+                'req_itemid_0' => $this->enabled, 'req_qty_0' => $qty,
+                'give_itemid_0' => $this->enabled, 'give_qty_0' => 1,
+            ]);
+            $form = new edit_trade_form(null, ['instanceid' => $this->instanceid, 'courseid' => $this->course->id]);
+            return $form->get_data();
+        };
+
+        $this->assertNull($submit('1.000'));
+        $this->assertSame(12, (int) $submit(' 12 ')->req_qty_0);
+    }
+
+    /**
+     * A trade cannot become one-time while a quest asks for it more than once.
+     */
+    public function test_one_time_is_refused_when_a_quest_asks_for_more(): void {
+        global $DB;
+
+        $quest = (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Two & more', 'type' => \block_playerhud\quest::TYPE_SPECIFIC_TRADE,
+            'req_itemid' => 77, 'requirement' => '2', 'timecreated' => time(), 'timemodified' => time(),
+        ];
+        $quest->id = $DB->insert_record('block_playerhud_quests', $quest);
+
+        $this->assertSame(
+            ['onetime' => get_string('trade_onetime_quest', 'block_playerhud', 'Two &amp; more')],
+            $this->errors_for(['tradeid' => 77, 'onetime' => 1])
+        );
+        $this->assertSame([], $this->errors_for(['tradeid' => 77, 'onetime' => 0]));
+        $this->assertSame([], $this->errors_for(['tradeid' => 78, 'onetime' => 1]));
+
+        $DB->set_field('block_playerhud_quests', 'requirement', '1', ['id' => $quest->id]);
+        $this->assertSame([], $this->errors_for(['tradeid' => 77, 'onetime' => 1]));
+    }
 }

@@ -235,10 +235,12 @@ class edit_quest_form extends \moodleform {
      * @return array Errors array.
      */
     public function validation($data, $files) {
+        global $DB;
+
         $errors = parent::validation($data, $files);
         $type   = (int)$data['type'];
 
-        if (empty(trim($data['name']))) {
+        if (trim((string) $data['name']) === '') {
             $errors['name'] = get_string('required');
         }
 
@@ -266,6 +268,16 @@ class edit_quest_form extends \moodleform {
 
         if ($type === \block_playerhud\quest::TYPE_SPECIFIC_TRADE && empty($data['req_tradeid'])) {
             $errors['req_tradeid'] = get_string('required');
+        } else if ($type === \block_playerhud\quest::TYPE_SPECIFIC_TRADE && (int) ($data['target_value'] ?? 0) > 1) {
+            // A one-time trade is counted once per student at most, so a higher target could never be reached.
+            $onetime = $DB->record_exists('block_playerhud_trades', [
+                'id' => (int) $data['req_tradeid'],
+                'blockinstanceid' => (int) ($this->_customdata['instanceid'] ?? 0),
+                'onetime' => 1,
+            ]);
+            if ($onetime) {
+                $errors['target_value'] = get_string('quest_validate_target_onetime', 'block_playerhud');
+            }
         }
 
         if ($type === \block_playerhud\quest::TYPE_ACTIVITY && empty($data['activity_cmid'])) {

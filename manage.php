@@ -102,21 +102,18 @@ if ($activetab === 'quests' && !$questsenabled) {
 
 // Action: Toggle Item Status.
 if ($action == 'toggle' && $itemid && confirm_sesskey()) {
-    // Disabling an item that quests or trades depend on hides them from students: ask first.
+    // Disabling an item that quests, trades or story choices depend on closes them to students: ask first.
     $toggleitem = $DB->get_record('block_playerhud_items', ['id' => $itemid, 'blockinstanceid' => $instanceid]);
     if ($toggleitem && $toggleitem->enabled && !optional_param('confirmed', 0, PARAM_BOOL)) {
-        $questimpact = \block_playerhud\controller\items::find_affected_quests($instanceid, [$itemid]);
-        $usedtrades = \block_playerhud\controller\items::find_orphaned_trades($instanceid, [$itemid])
-            + \block_playerhud\controller\items::find_affected_surviving_trades($instanceid, [$itemid]);
+        $impact = \block_playerhud\controller\items::find_disable_impact($instanceid, $itemid);
 
-        if (!empty($questimpact['requirement']) || !empty($questimpact['reward']) || !empty($usedtrades)) {
+        if (array_filter($impact)) {
             $itemsurl = new moodle_url($baseurl, ['tab' => 'items', 'sort' => $sort, 'dir' => $dir]);
             $PAGE->set_url($itemsurl);
 
             $confirmctx = \block_playerhud\output\manage\item_disable_confirm::build_context(
                 format_string($toggleitem->name),
-                $questimpact,
-                $usedtrades,
+                $impact,
                 $itemid,
                 ['form' => $baseurl->out(false), 'cancel' => $itemsurl->out(false)],
                 $sort,

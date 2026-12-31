@@ -171,4 +171,45 @@ final class edit_quest_form_test extends advanced_testcase {
         $this->assertStringContainsString('Kept page', $html);
         $this->assertStringNotContainsString('Deleted page', $html);
     }
+
+    /**
+     * A quest about a one-time trade cannot ask for it more than once; one about a trade that repeats can.
+     */
+    public function test_target_of_a_one_time_trade_is_limited_to_one(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $form = $this->make_form(null);
+        $instanceid = (int) $DB->get_field('block_instances', 'MAX(id)', ['blockname' => 'playerhud']);
+        $trades = [];
+        foreach ([0, 1] as $onetime) {
+            $trades[$onetime] = (int) $DB->insert_record('block_playerhud_trades', (object) [
+                'blockinstanceid' => $instanceid, 'name' => 'Trade', 'onetime' => $onetime, 'timecreated' => time(),
+            ]);
+        }
+
+        foreach ([[1, 2, true], [1, 1, false], [0, 2, false]] as [$onetime, $target, $refused]) {
+            $data = $this->data(quest::TYPE_SPECIFIC_TRADE, $target) + ['req_tradeid' => $trades[$onetime]];
+            $errors = $form->validation($data, []);
+            $this->assertSame(
+                $refused ? get_string('quest_validate_target_onetime', 'block_playerhud') : null,
+                $errors['target_value'] ?? null,
+                "one-time {$onetime}, target {$target}"
+            );
+        }
+    }
+
+    /**
+     * A quest can be named "0"; a name of spaces is still refused.
+     */
+    public function test_a_quest_named_zero_is_accepted(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $form = $this->make_form(null);
+        $data = $this->data(quest::TYPE_XP_TOTAL, 5);
+
+        $this->assertArrayNotHasKey('name', $form->validation(['name' => '0'] + $data, []));
+        $this->assertArrayHasKey('name', $form->validation(['name' => '  '] + $data, []));
+    }
 }

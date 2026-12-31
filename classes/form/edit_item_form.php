@@ -231,7 +231,7 @@ class edit_item_form extends \moodleform {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        if (empty($data['name'])) {
+        if (trim((string) $data['name']) === '') {
             $errors['name'] = get_string('required');
         }
         if (!is_numeric($data['xp'])) {

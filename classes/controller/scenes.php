@@ -611,7 +611,7 @@ class scenes {
             // Cut to the column: the form limits the field too, but a request can bypass it, and
             // an oversized value would fail the insert after the old choices were deleted.
             $textval = \core_text::substr((string) ($submitted['text'] ?? ''), 0, self::CHOICE_TEXT_MAX);
-            if (empty($textval)) {
+            if (trim($textval) === '') {
                 continue;
             }
 

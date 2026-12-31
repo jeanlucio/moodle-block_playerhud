@@ -143,9 +143,10 @@ class edit_trade_form extends \moodleform {
                 'text',
                 "req_qty_$i",
                 get_string('trade_req_qty_n', 'block_playerhud', $i + 1),
-                ['type' => 'number', 'min' => 1, 'class' => 'ph-input-qty']
+                ['inputmode' => 'numeric', 'class' => 'ph-input-qty']
             );
-            $mform->setType("req_qty_$i", PARAM_INT);
+            // Kept as typed, so that validation() can refuse what is not a quantity.
+            $mform->setType("req_qty_$i", PARAM_RAW_TRIMMED);
 
             $label = get_string('item_n', 'block_playerhud', $i + 1);
 
@@ -195,9 +196,10 @@ class edit_trade_form extends \moodleform {
                 'text',
                 "give_qty_$i",
                 get_string('trade_give_qty_n', 'block_playerhud', $i + 1),
-                ['type' => 'number', 'min' => 1, 'class' => 'ph-input-qty']
+                ['inputmode' => 'numeric', 'class' => 'ph-input-qty']
             );
-            $mform->setType("give_qty_$i", PARAM_INT);
+            // Kept as typed, so that validation() can refuse what is not a quantity.
+            $mform->setType("give_qty_$i", PARAM_RAW_TRIMMED);
 
             $label = get_string('item_n', 'block_playerhud', $i + 1);
             $mform->addGroup($group, "give_group_$i", $label, [' ', '<span class="mx-2 text-muted fw-bold">x</span>'], false);
@@ -237,7 +239,7 @@ class edit_trade_form extends \moodleform {
     }
 
     /**
-     * Server-side validation: at least one requirement and one reward must be selected.
+     * Server-side validation: an item on each side, valid quantities, and no quest left impossible by a one-time trade.
      *
      * @param array $data Form data.
      * @param array $files Uploaded files.
@@ -246,32 +248,58 @@ class edit_trade_form extends \moodleform {
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
 
-        $repeatsreq  = (int) ($data['repeats_req'] ?? 0);
-        $repeatsgive = (int) ($data['repeats_give'] ?? 0);
-
-        $hasreq = false;
-        for ($i = 0; $i < $repeatsreq; $i++) {
-            if (!empty($data["req_itemid_$i"])) {
-                $hasreq = true;
-                break;
+        $missing = [
+            'req' => get_string('trade_req_missing', 'block_playerhud'),
+            'give' => get_string('trade_give_missing', 'block_playerhud'),
+        ];
+        foreach ($missing as $side => $message) {
+            $hasitem = false;
+            for ($i = 0; $i < (int) ($data["repeats_$side"] ?? 0); $i++) {
+                if (empty($data["{$side}_itemid_$i"])) {
+                    continue;
+                }
+                $hasitem = true;
+                // Saving would turn anything else into 1 without a word, and the trade would not cost or give what was typed.
+                if (!preg_match('/^0*[1-9]\d{0,5}$/', trim((string) ($data["{$side}_qty_$i"] ?? '')))) {
+                    $errors["{$side}_group_$i"] = get_string('trade_validate_qty', 'block_playerhud');
+                }
+            }
+            if (!$hasitem) {
+                $errors["{$side}_group_0"] = $message;
             }
         }
 
-        $hasgive = false;
-        for ($i = 0; $i < $repeatsgive; $i++) {
-            if (!empty($data["give_itemid_$i"])) {
-                $hasgive = true;
-                break;
-            }
-        }
-
-        if (!$hasreq) {
-            $errors['req_group_0'] = get_string('trade_req_missing', 'block_playerhud');
-        }
-        if (!$hasgive) {
-            $errors['give_group_0'] = get_string('trade_give_missing', 'block_playerhud');
+        $quest = !empty($data['onetime']) ? $this->find_quest_asking_for_more((int) ($data['tradeid'] ?? 0)) : null;
+        if ($quest) {
+            $name = s(\block_playerhud\utils::plain_string($quest->name));
+            $errors['onetime'] = get_string('trade_onetime_quest', 'block_playerhud', $name);
         }
 
         return $errors;
+    }
+
+    /**
+     * Finds a quest that asks for this trade more than once, which nobody could complete if the trade became one-time.
+     *
+     * @param int $tradeid The trade, or 0 for a new one.
+     * @return \stdClass|null The quest, or null when there is none.
+     */
+    private function find_quest_asking_for_more(int $tradeid): ?\stdClass {
+        global $DB;
+
+        if ($tradeid <= 0) {
+            return null;
+        }
+        $quests = $DB->get_records('block_playerhud_quests', [
+            'blockinstanceid' => (int) $this->_customdata['instanceid'],
+            'type' => \block_playerhud\quest::TYPE_SPECIFIC_TRADE,
+            'req_itemid' => $tradeid,
+        ], 'id ASC', 'id, name, requirement');
+        foreach ($quests as $quest) {
+            if ((int) $quest->requirement > 1) {
+                return $quest;
+            }
+        }
+        return null;
     }
 }

@@ -203,4 +203,31 @@ final class tab_items_test extends advanced_testcase {
             $this->assertSame($expected, substr_count($html, $warning), $name);
         }
     }
+
+    /**
+     * Disabling an item in its form tells what depended on it; saving it enabled, or already disabled, does not.
+     */
+    public function test_disable_notice_appears_only_when_the_item_was_disabled_now(): void {
+        global $DB;
+
+        $context = \context_course::instance($this->course->id);
+        $blockid = (int) $this->getDataGenerator()->create_block('playerhud', ['parentcontextid' => $context->id])->id;
+        $item = (object) ['blockinstanceid' => $blockid, 'name' => 'Key', 'timecreated' => 1, 'timemodified' => 1];
+        $item->id = $DB->insert_record('block_playerhud_items', $item);
+        $DB->insert_record('block_playerhud_quests', (object) [
+            'blockinstanceid' => $blockid, 'name' => 'Big prize', 'type' => \block_playerhud\quest::TYPE_LEVEL,
+            'requirement' => '1', 'reward_itemid' => $item->id, 'timecreated' => 1, 'timemodified' => 1,
+        ]);
+        $tab = new tab_items($blockid, (int) $this->course->id);
+        $notice = fn(int $before, bool $now): string => $this->call(
+            $tab,
+            'get_disable_notice',
+            [(object) ['id' => $item->id, 'enabled' => $before], $now]
+        );
+
+        $this->assertStringContainsString('Big prize', $notice(1, false));
+        $this->assertSame('', $notice(1, true));
+        $this->assertSame('', $notice(0, false));
+        $this->assertSame('', $this->call($tab, 'get_disable_notice', [null, false]));
+    }
 }

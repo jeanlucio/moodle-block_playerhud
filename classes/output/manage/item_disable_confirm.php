@@ -40,8 +40,7 @@ class item_disable_confirm {
      * Builds the template context for the confirmation screen.
      *
      * @param string $heading Pre-formatted heading (the item name).
-     * @param array $questimpact 'requirement' and 'reward' quest lists (each entry with ->name).
-     * @param \stdClass[] $trades Trades that use the item (each with ->name).
+     * @param array $impact Lists of items::find_disable_impact() (each entry with ->name).
      * @param int $itemid The item being disabled.
      * @param array $urls URL strings keyed 'form' and 'cancel'.
      * @param string $sort Current sort column, carried through the form.
@@ -50,21 +49,16 @@ class item_disable_confirm {
      */
     public static function build_context(
         string $heading,
-        array $questimpact,
-        array $trades,
+        array $impact,
         int $itemid,
         array $urls,
         string $sort,
         string $dir
     ): array {
-        // Names are plain text with the string filters applied: the template escapes them once.
-        $names = static fn(array $records): array => array_values(array_map(
-            static fn($record) => ['name' => \block_playerhud\utils::plain_string($record->name)],
-            $records
-        ));
-        $requirement = $names($questimpact['requirement'] ?? []);
-        $reward = $names($questimpact['reward'] ?? []);
-        $tradelist = $names($trades);
+        $requirement = self::names($impact['requirement'] ?? []);
+        $reward = self::names($impact['reward'] ?? []);
+        $tradelist = self::names($impact['trades'] ?? []);
+        $choices = self::names($impact['choices'] ?? []);
 
         return [
             'heading'                   => $heading,
@@ -77,6 +71,9 @@ class item_disable_confirm {
             'has_trades'                => !empty($tradelist),
             'trades_warning'            => get_string('item_disable_trades', 'block_playerhud'),
             'trades_list'               => $tradelist,
+            'has_choices'               => !empty($choices),
+            'choices_warning'           => get_string('item_disable_choices', 'block_playerhud'),
+            'choices_list'              => $choices,
             'form_action'               => $urls['form'],
             'sesskey'                   => sesskey(),
             'action'                    => 'toggle',
@@ -87,5 +84,42 @@ class item_disable_confirm {
             'str_cancel'                => get_string('cancel'),
             'confirm_label'             => get_string('item_disable_confirm', 'block_playerhud'),
         ];
+    }
+
+    /**
+     * Describes the impact in one text, for the notification shown when the item is disabled in its own form.
+     *
+     * @param array $impact Lists of items::find_disable_impact() (each entry with ->name).
+     * @return string HTML with the names escaped, empty when nothing depends on the item.
+     */
+    public static function describe(array $impact): string {
+        $strings = [
+            'requirement' => 'item_disable_quest_requirement',
+            'reward'      => 'item_disable_quest_reward',
+            'trades'      => 'item_disable_trades',
+            'choices'     => 'item_disable_choices',
+        ];
+        $lines = [];
+        foreach ($strings as $key => $string) {
+            $names = array_column(self::names($impact[$key] ?? []), 'name');
+            if ($names) {
+                $lines[] = get_string($string, 'block_playerhud') . ' (' . s(implode(', ', $names)) . ')';
+            }
+        }
+
+        return implode('<br>', $lines);
+    }
+
+    /**
+     * Prepares the names for the template: plain text with the string filters applied, which it escapes once.
+     *
+     * @param \stdClass[] $records Records with ->name.
+     * @return array[] One ['name' => string] for each record.
+     */
+    private static function names(array $records): array {
+        return array_values(array_map(
+            static fn($record) => ['name' => \block_playerhud\utils::plain_string($record->name)],
+            $records
+        ));
     }
 }

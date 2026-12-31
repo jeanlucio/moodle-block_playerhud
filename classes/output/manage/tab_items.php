@@ -120,7 +120,7 @@ class tab_items implements renderable {
                     $current = $DB->get_record(
                         'block_playerhud_items',
                         ['id' => $itemid, 'blockinstanceid' => $this->instanceid],
-                        'id, action_type, action_value',
+                        'id, action_type, action_value, enabled',
                         MUST_EXIST
                     );
                     $record->id = $itemid;
@@ -175,6 +175,11 @@ class tab_items implements renderable {
                     ['subdirs' => 0]
                 );
 
+                $notice = $this->get_disable_notice($current, (bool) $record->enabled);
+                if ($notice !== '') {
+                    $message = get_string('changessaved') . '<br>' . $notice;
+                    redirect($baseurl, $message, null, \core\output\notification::NOTIFY_WARNING);
+                }
                 redirect($baseurl, get_string('changessaved'), null, \core\output\notification::NOTIFY_SUCCESS);
             }
 
@@ -209,6 +214,23 @@ class tab_items implements renderable {
                 $this->mform->set_data(['image_file' => $draftitemid, 'itemid' => 0]);
             }
         }
+    }
+
+    /**
+     * Tells what depends on an item that the form has just disabled. The list button asks before it does the same.
+     *
+     * @param \stdClass|null $before The item as it was, with its id and enabled flag, or null for a new one.
+     * @param bool $enabled Whether the item is enabled now.
+     * @return string HTML, empty when the item was not disabled now or nothing depends on it.
+     */
+    protected function get_disable_notice(?\stdClass $before, bool $enabled): string {
+        if (!$before || !$before->enabled || $enabled) {
+            return '';
+        }
+
+        return item_disable_confirm::describe(
+            \block_playerhud\controller\items::find_disable_impact($this->instanceid, (int) $before->id)
+        );
     }
 
     /**

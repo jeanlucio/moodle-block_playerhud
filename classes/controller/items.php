@@ -383,6 +383,22 @@ class items {
     }
 
     /**
+     * Lists what stops working for students while an item is disabled.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $itemid Item ID.
+     * @return array The lists of find_affected_quests() plus 'trades', the trades that use the item; all of them empty
+     *         when nothing depends on it.
+     */
+    public static function find_disable_impact(int $instanceid, int $itemid): array {
+        $impact = self::find_affected_quests($instanceid, [$itemid]);
+        $impact['trades'] = self::find_orphaned_trades($instanceid, [$itemid])
+            + self::find_affected_surviving_trades($instanceid, [$itemid]);
+
+        return $impact;
+    }
+
+    /**
      * Stops the story choices of the instance from charging items that are being deleted.
      *
      * A choice that still charged a deleted item could never be afforded (the balance of a

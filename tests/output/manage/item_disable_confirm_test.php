@@ -44,8 +44,12 @@ final class item_disable_confirm_test extends advanced_testcase {
 
         $ctx = item_disable_confirm::build_context(
             'Gem',
-            ['requirement' => [(object) ['name' => 'Collect gems']], 'reward' => [(object) ['name' => 'Big prize']]],
-            [(object) ['name' => 'Gem shop']],
+            [
+                'requirement' => [(object) ['name' => 'Collect gems']],
+                'reward' => [(object) ['name' => 'Big prize']],
+                'choices' => [(object) ['name' => 'Open the gate']],
+                'trades' => [(object) ['name' => 'Gem shop']],
+            ],
             5,
             ['form' => 'https://example.com/manage.php', 'cancel' => 'https://example.com/manage.php?tab=items'],
             'name',
@@ -66,6 +70,9 @@ final class item_disable_confirm_test extends advanced_testcase {
         $this->assertTrue($ctx['has_trades']);
         $this->assertSame([['name' => 'Gem shop']], $ctx['trades_list']);
         $this->assertSame(get_string('item_disable_trades', 'block_playerhud'), $ctx['trades_warning']);
+        $this->assertTrue($ctx['has_choices']);
+        $this->assertSame([['name' => 'Open the gate']], $ctx['choices_list']);
+        $this->assertSame(get_string('item_disable_choices', 'block_playerhud'), $ctx['choices_warning']);
         $this->assertSame(get_string('item_disable_confirm', 'block_playerhud'), $ctx['confirm_label']);
     }
 
@@ -77,8 +84,7 @@ final class item_disable_confirm_test extends advanced_testcase {
 
         $ctx = item_disable_confirm::build_context(
             'Gem',
-            ['requirement' => [(object) ['name' => 'Collect gems']], 'reward' => []],
-            [],
+            ['requirement' => [(object) ['name' => 'Collect gems']], 'reward' => [], 'choices' => [], 'trades' => []],
             5,
             ['form' => 'f', 'cancel' => 'c'],
             'id',
@@ -88,6 +94,7 @@ final class item_disable_confirm_test extends advanced_testcase {
         $this->assertTrue($ctx['has_quest_requirement']);
         $this->assertFalse($ctx['has_quest_reward']);
         $this->assertFalse($ctx['has_trades']);
+        $this->assertFalse($ctx['has_choices']);
     }
 
     /**
@@ -109,8 +116,11 @@ final class item_disable_confirm_test extends advanced_testcase {
 
             $ctx = item_disable_confirm::build_context(
                 'Gem',
-                ['requirement' => [(object) ['name' => 'Tom & Jerry']], 'reward' => [(object) ['name' => $multilang]]],
-                [(object) ['name' => 'Poção & Elixir']],
+                [
+                    'requirement' => [(object) ['name' => 'Tom & Jerry']],
+                    'reward' => [(object) ['name' => $multilang]],
+                    'trades' => [(object) ['name' => 'Poção & Elixir']],
+                ],
                 5,
                 ['form' => 'f', 'cancel' => 'c'],
                 'id',
@@ -121,5 +131,25 @@ final class item_disable_confirm_test extends advanced_testcase {
             $this->assertSame([['name' => 'Key swap']], $ctx['quest_reward_list']);
             $this->assertSame([['name' => 'Poção & Elixir']], $ctx['trades_list']);
         }
+    }
+
+    /**
+     * The text for the notification names what depends on the item, escaped once, and is empty when nothing does.
+     */
+    public function test_describe_names_what_depends_on_the_item(): void {
+        $this->resetAfterTest();
+
+        $text = item_disable_confirm::describe([
+            'requirement' => [],
+            'choices' => [(object) ['name' => 'Open & enter'], (object) ['name' => 'Leave']],
+            'trades' => [(object) ['name' => 'Shop']],
+        ]);
+
+        $this->assertSame(
+            get_string('item_disable_trades', 'block_playerhud') . ' (Shop)<br>'
+                . get_string('item_disable_choices', 'block_playerhud') . ' (Open &amp; enter, Leave)',
+            $text
+        );
+        $this->assertSame('', item_disable_confirm::describe(['requirement' => [], 'choices' => [], 'trades' => []]));
     }
 }

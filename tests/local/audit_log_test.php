@@ -510,4 +510,21 @@ final class audit_log_test extends advanced_testcase {
         $this->assertSame('Consumed', audit_log::type_label('item_consumed'));
         $this->assertSame('Other', audit_log::type_label('unknown'));
     }
+
+    /**
+     * The text filter "0" filters, like any other text.
+     */
+    public function test_the_text_filter_zero_is_applied(): void {
+        global $DB;
+
+        $itemid = $this->create_item(10);
+        $this->grant_copy($itemid, 'map', 10);
+        $DB->set_field('block_playerhud_items', 'name', 'Sword', ['id' => $itemid]);
+        $this->assertCount(1, $this->get_logs()['logs']);
+
+        $this->assertCount(0, $this->get_logs('timecreated', 'DESC', '0')['logs']);
+
+        $DB->set_field('block_playerhud_items', 'name', 'Room 101', ['id' => $itemid]);
+        $this->assertCount(1, $this->get_logs('timecreated', 'DESC', '0')['logs']);
+    }
 }
