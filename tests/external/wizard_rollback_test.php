@@ -98,6 +98,29 @@ final class wizard_rollback_test extends external_base_testcase {
     }
 
     /**
+     * A course that is not the one of the block is refused before anything is deleted: the shortcodes of the run could
+     * not be taken out of the activities, and the record of where they are would be lost with it.
+     */
+    public function test_wizard_rollback_rejects_a_mismatched_courseid(): void {
+        global $DB, $USER;
+
+        $itemid = $this->create_item($this->instanceid, 'Wizard Item')->id;
+        $runid  = wizard::start_run($this->instanceid, (int) $USER->id, ['items']);
+        wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
+        wizard::finish_run($runid, 'done');
+        $othercourse = $this->getDataGenerator()->create_course();
+
+        try {
+            wizard_rollback::execute($this->instanceid, (int) $othercourse->id, $runid);
+            $this->fail('Expected an access error for a course that is not the one of the block.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('accessdenied', $e->errorcode);
+        }
+        $this->assertTrue($DB->record_exists('block_playerhud_items', ['id' => $itemid]));
+        $this->assertSame('done', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
+    }
+
+    /**
      * A student without block/playerhud:manage must be rejected.
      */
     public function test_wizard_rollback_requires_manage_capability(): void {

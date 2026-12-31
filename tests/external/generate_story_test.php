@@ -102,4 +102,18 @@ final class generate_story_test extends external_base_testcase {
         $this->assertTrue($result['success'], $result['message']);
         $this->assertSame('Fair', $result['chapter_title']);
     }
+
+    /**
+     * An AI error that carries an HTML page reaches the teacher as text, instead of being refused by the return.
+     */
+    public function test_an_html_page_in_the_ai_error_is_shown_as_text(): void {
+        $this->fail_core_ai_with_an_html_page();
+
+        $result = generate_story::execute($this->instanceid, $this->course->id, 'History');
+        $result = external_api::clean_returnvalue(generate_story::execute_returns(), $result);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('502 Bad Gateway', $result['message']);
+        $this->assertStringNotContainsString('<', $result['message']);
+    }
 }

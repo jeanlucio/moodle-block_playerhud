@@ -25,7 +25,6 @@
 namespace block_playerhud\output\manage;
 
 use renderable;
-use html_writer;
 use moodle_url;
 use block_playerhud\form\edit_item_form;
 use block_playerhud\utils;
@@ -896,7 +895,9 @@ class tab_items implements renderable {
 
         $activities = [];
         foreach (\block_playerhud\local\latepenalty_bridge::get_enabled_rules(array_keys($cms)) as $rule) {
-            $activities[$rule->cmid] = format_string($cms[$rule->cmid]->name);
+            if (!$cms[$rule->cmid]->deletioninprogress) {
+                $activities[$rule->cmid] = format_string($cms[$rule->cmid]->name);
+            }
         }
         return $activities;
     }
@@ -930,6 +931,6 @@ class tab_items implements renderable {
         $cmid = (int) ($action['cmid'] ?? 0);
         $cm = $modinfo->cms[$cmid] ?? null;
 
-        return $cm !== null && (!$cm->visible || !in_array($cmid, $rulecmids, true));
+        return $cm !== null && (!$cm->visible || $cm->deletioninprogress || !in_array($cmid, $rulecmids, true));
     }
 }

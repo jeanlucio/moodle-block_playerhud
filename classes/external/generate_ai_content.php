@@ -183,7 +183,8 @@ class generate_ai_content extends external_api {
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage(),
+                // An AI service can answer an error with an HTML page, which the PARAM_TEXT of the return would refuse.
+                'message' => clean_param($e->getMessage(), PARAM_TEXT),
                 'created_items' => [],
                 'item_name' => '',
                 'drop_code' => null,

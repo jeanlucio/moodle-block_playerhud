@@ -175,8 +175,15 @@ class edit_scene_form extends \moodleform {
             $mform->setType("choice_cost_qty_$i", PARAM_INT);
         }
 
-        $mform->addElement('submit', 'add_choice_btn', get_string('add_choice', 'block_playerhud'));
+        // Registered before the element is created: that is when the core lets the button skip the checks made in the
+        // browser, so a choice can be added while the text of the scene is still empty.
         $mform->registerNoSubmitButton('add_choice_btn');
+        $mform->addElement(
+            'submit',
+            'add_choice_btn',
+            get_string('add_choice', 'block_playerhud'),
+            ['formnovalidate' => 'formnovalidate']
+        );
 
         // Hidden fields.
         $mform->addElement('hidden', 'courseid');

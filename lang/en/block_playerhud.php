@@ -375,6 +375,7 @@ $string['distribute_col_field'] = 'Field';
 $string['distribute_col_position'] = 'Position';
 $string['distribute_col_status'] = 'Status';
 $string['distribute_desc'] = 'Select which activity each drop should be inserted into. The system suggests the best match based on names. Click "Insert" to add the shortcode to the activity description.';
+$string['distribute_err_activity_gone'] = 'This activity no longer exists. It may have been deleted in another tab or by another teacher.';
 $string['distribute_err_field'] = 'The selected field does not exist in this module type.';
 $string['distribute_err_no_modules'] = 'No activities or resources with editable text fields were found in this course.';
 $string['distribute_field_content'] = 'Page content';

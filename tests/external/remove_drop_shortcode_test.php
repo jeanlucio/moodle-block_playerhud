@@ -315,4 +315,28 @@ final class remove_drop_shortcode_test extends external_base_testcase {
         $this->assertTrue($result['success']);
         $this->assertSame($plain, $DB->get_field('event', 'description', $conditions, MUST_EXIST));
     }
+
+    /**
+     * A drop or an activity deleted in the meantime is named in the message, with no unfilled placeholder in it.
+     */
+    public function test_remove_tells_what_was_deleted(): void {
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        [$dropid] = $this->create_drop($this->create_item($this->instanceid, 'Gem')->id);
+        $remove = fn(int $drop, int $cmid): array => remove_drop_shortcode::execute(
+            $this->instanceid,
+            $this->course->id,
+            $drop,
+            $cmid,
+            'content'
+        );
+
+        $this->assertSame(
+            get_string('drop_not_found', 'block_playerhud'),
+            $remove($dropid + 1000, (int) $page->cmid)['message']
+        );
+        $this->assertSame(
+            get_string('distribute_err_activity_gone', 'block_playerhud'),
+            $remove($dropid, $page->cmid + 1000)['message']
+        );
+    }
 }

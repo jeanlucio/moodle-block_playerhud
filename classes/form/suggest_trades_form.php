@@ -16,6 +16,8 @@
 
 namespace block_playerhud\form;
 
+use core\output\html_writer;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -59,7 +61,7 @@ class suggest_trades_form extends \moodleform {
 
             foreach ($suggestions as $sug) {
                 $rewardicon = !empty($sug['reward_image'])
-                    ? \html_writer::img($sug['reward_image'], '', ['class' => 'ph-sug-thumb rounded align-middle me-1'])
+                    ? html_writer::img($sug['reward_image'], '', ['class' => 'ph-sug-thumb rounded align-middle me-1'])
                     : '<span aria-hidden="true" class="fs-5 me-1">' . s($sug['reward_emoji']) . '</span>';
                 $label = '<span aria-hidden="true" class="fs-5 me-2">' . s($sug['cost_emoji']) . '</span>' .
                          '<span class="text-muted me-1">' . $sug['cost_qty'] . 'x PlayerCoin</span>' .

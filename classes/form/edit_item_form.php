@@ -24,7 +24,7 @@
 
 namespace block_playerhud\form;
 
-use html_writer;
+use core\output\html_writer;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -73,7 +73,7 @@ class edit_item_form extends \moodleform {
                 ['itemid1' => $itemid, 'itemid2' => $itemid]
             );
             if ($holdercount > 0) {
-                $xpeditwarning = \html_writer::tag(
+                $xpeditwarning = html_writer::tag(
                     'div',
                     get_string('item_xp_edit_warning', 'block_playerhud', $holdercount),
                     ['class' => 'alert alert-info mb-0 mt-2']

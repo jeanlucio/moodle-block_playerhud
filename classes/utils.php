@@ -24,6 +24,8 @@
 
 namespace block_playerhud;
 
+use core\output\html_writer;
+
 /**
  * Class utils
  *
@@ -671,18 +673,34 @@ class utils {
      * @return int|null The forum's cmid, or null when the course has no news forum.
      */
     public static function find_news_forum_cmid(int $courseid): ?int {
+        $forum = self::find_news_forum($courseid);
+
+        return $forum ? (int) $forum->cmid : null;
+    }
+
+    /**
+     * Finds the course's own news/announcements forum, if one exists.
+     *
+     * A forum the teacher has deleted stays in the database until the cron removes it, and is not returned.
+     *
+     * @param int $courseid Course ID.
+     * @return \stdClass|null The forum's id, intro and cmid, or null when the course has no news forum.
+     */
+    public static function find_news_forum(int $courseid): ?\stdClass {
         global $DB;
 
-        $sql = "SELECT cm.id AS cmid
+        $sql = "SELECT f.id, f.intro, cm.id AS cmid
                   FROM {forum} f
                   JOIN {course_modules} cm ON cm.instance = f.id
                   JOIN {modules} m ON m.id = cm.module
                  WHERE m.name = 'forum'
                    AND f.course = :courseid
-                   AND f.type = 'news'";
-        $cmid = $DB->get_field_sql($sql, ['courseid' => $courseid]);
+                   AND f.type = 'news'
+                   AND cm.deletioninprogress = 0
+              ORDER BY cm.id ASC";
+        $forums = $DB->get_records_sql($sql, ['courseid' => $courseid], 0, 1);
 
-        return $cmid !== false ? (int) $cmid : null;
+        return $forums ? reset($forums) : null;
     }
 
     /**
@@ -704,7 +722,7 @@ class utils {
         $media ??= self::get_item_display_data($item, $context);
 
         if ($media['is_image']) {
-            return \html_writer::img(
+            return html_writer::img(
                 $media['url'],
                 '',
                 ['class' => 'ph-avatar-img rounded-circle shadow-sm', 'aria-hidden' => 'true']
@@ -713,9 +731,9 @@ class utils {
 
         // The html_writer tag() call does not escape its content, and strip_tags() leaves a lone "<" or "&" behind.
         $emoji = s(strip_tags($media['content']));
-        return \html_writer::tag(
+        return html_writer::tag(
             'div',
-            \html_writer::tag('span', $emoji, ['aria-hidden' => 'true']),
+            html_writer::tag('span', $emoji, ['aria-hidden' => 'true']),
             ['class' => 'ph-avatar-emoji rounded-circle shadow-sm']
         );
     }

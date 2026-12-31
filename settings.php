@@ -128,28 +128,28 @@ if ($ADMIN->fulltree) {
         ],
     ];
 
-    $companionhtml = \html_writer::start_tag('ul', ['class' => 'list-unstyled mt-2']);
+    $companionhtml = \core\output\html_writer::start_tag('ul', ['class' => 'list-unstyled mt-2']);
     foreach ($companionplugins as $pluginname => $info) {
         $installed = $pluginmanager->get_plugin_info($pluginname) !== null;
         if ($installed) {
-            $statusbadge = \html_writer::tag(
+            $statusbadge = \core\output\html_writer::tag(
                 'span',
                 '&#10003; ' . get_string('companion_present', 'block_playerhud'),
                 ['class' => 'badge bg-success']
             );
         } else {
-            $statusbadge = \html_writer::tag(
+            $statusbadge = \core\output\html_writer::tag(
                 'span',
                 '&#10007; ' . get_string('companion_absent', 'block_playerhud'),
                 ['class' => 'badge bg-danger']
             );
         }
-        $namehtml = \html_writer::tag('strong', $info['name']);
-        $deschtml = \html_writer::tag('span', ' &mdash; ' . $info['desc'], ['class' => 'text-muted']);
-        $itemcontent = $namehtml . $deschtml . \html_writer::tag('div', $statusbadge, ['class' => 'mt-1']);
-        $companionhtml .= \html_writer::tag('li', $itemcontent, ['class' => 'mb-3']);
+        $namehtml = \core\output\html_writer::tag('strong', $info['name']);
+        $deschtml = \core\output\html_writer::tag('span', ' &mdash; ' . $info['desc'], ['class' => 'text-muted']);
+        $itemcontent = $namehtml . $deschtml . \core\output\html_writer::tag('div', $statusbadge, ['class' => 'mt-1']);
+        $companionhtml .= \core\output\html_writer::tag('li', $itemcontent, ['class' => 'mb-3']);
     }
-    $companionhtml .= \html_writer::end_tag('ul');
+    $companionhtml .= \core\output\html_writer::end_tag('ul');
 
     $settings->add(new admin_setting_heading(
         'block_playerhud/companionplugins',

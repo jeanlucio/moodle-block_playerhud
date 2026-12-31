@@ -16,6 +16,8 @@
 
 namespace block_playerhud\form;
 
+use core\output\html_writer;
+
 defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/formslib.php');
 
@@ -116,7 +118,7 @@ class edit_trade_form extends \moodleform {
             'static',
             'req_desc',
             '',
-            \html_writer::tag('small', get_string('trade_req_desc', 'block_playerhud'), ['class' => 'text-muted'])
+            html_writer::tag('small', get_string('trade_req_desc', 'block_playerhud'), ['class' => 'text-muted'])
         );
 
         for ($i = 0; $i < $repeatsreq; $i++) {
@@ -152,18 +154,16 @@ class edit_trade_form extends \moodleform {
             $mform->setDefault("req_qty_$i", 1);
         }
 
-        $btnreqhtml = \html_writer::tag(
-            'button',
-            get_string('add_cost_item', 'block_playerhud'),
-            [
-                'type' => 'submit',
-                'name' => 'add_req_btn',
-                'value' => '1',
-                'class' => 'btn btn-secondary btn-sm w-auto mb-3',
-            ]
-        );
-        $mform->addElement('html', $btnreqhtml);
+        // Registered before the element is created: that is when the core lets the button skip the checks made in the
+        // browser, so a row can be added while another field is still incomplete.
         $mform->registerNoSubmitButton('add_req_btn');
+        $mform->addElement(
+            'submit',
+            'add_req_btn',
+            get_string('add_cost_item', 'block_playerhud'),
+            ['formnovalidate' => 'formnovalidate'],
+            false
+        );
 
         // Section: Student receives.
         $mform->addElement('header', 'give_header', get_string('trade_give_hdr', 'block_playerhud'));
@@ -172,7 +172,7 @@ class edit_trade_form extends \moodleform {
             'static',
             'give_desc',
             '',
-            \html_writer::tag('small', get_string('trade_give_desc', 'block_playerhud'), ['class' => 'text-muted'])
+            html_writer::tag('small', get_string('trade_give_desc', 'block_playerhud'), ['class' => 'text-muted'])
         );
 
         for ($i = 0; $i < $repeatsgive; $i++) {
@@ -204,18 +204,16 @@ class edit_trade_form extends \moodleform {
             $mform->setDefault("give_qty_$i", 1);
         }
 
-        $btngivehtml = \html_writer::tag(
-            'button',
-            get_string('add_reward_item', 'block_playerhud'),
-            [
-                'type' => 'submit',
-                'name' => 'add_give_btn',
-                'value' => '1',
-                'class' => 'btn btn-secondary btn-sm w-auto mb-3',
-            ]
-        );
-        $mform->addElement('html', $btngivehtml);
+        // Registered before the element is created: that is when the core lets the button skip the checks made in the
+        // browser, so a row can be added while another field is still incomplete.
         $mform->registerNoSubmitButton('add_give_btn');
+        $mform->addElement(
+            'submit',
+            'add_give_btn',
+            get_string('add_reward_item', 'block_playerhud'),
+            ['formnovalidate' => 'formnovalidate'],
+            false
+        );
 
         // Rules.
         $mform->addElement('header', 'rules_header', get_string('visualrules', 'block_playerhud'));

@@ -136,7 +136,8 @@ class generate_story extends external_api {
                 'success'       => false,
                 'chapter_title' => '',
                 'provider'      => '',
-                'message'       => $e->getMessage(),
+                // An AI service can answer an error with an HTML page, which the PARAM_TEXT of the return would refuse.
+                'message'       => clean_param($e->getMessage(), PARAM_TEXT),
             ];
         }
     }

@@ -954,7 +954,7 @@ class quest {
         // 1. Activity Mapping (Fast Modinfo uses Moodle's internal fast cache).
         $modinfo = get_fast_modinfo($courseid);
         foreach ($modinfo->get_cms() as $cm) {
-            if ($cm->visible && $cm->completion > 0) {
+            if ($cm->visible && !$cm->deletioninprogress && $cm->completion > 0) {
                 if (!$hasquest(self::TYPE_ACTIVITY, $cm->id)) {
                     $suggestions[] = [
                         'type' => self::TYPE_ACTIVITY,

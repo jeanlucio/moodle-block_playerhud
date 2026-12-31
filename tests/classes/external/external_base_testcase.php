@@ -300,4 +300,36 @@ abstract class external_base_testcase extends advanced_testcase {
             'choices' => [['message' => ['content' => $content], 'finish_reason' => 'stop']],
         ]));
     }
+
+    /**
+     * Makes the AI of the site fail with an error that carries the HTML page of a gateway, with no key configured.
+     */
+    protected function fail_core_ai_with_an_html_page(): void {
+        $this->accept_ai_policy();
+        foreach (['apikey_gemini', 'apikey_groq', 'apikey_openai'] as $name) {
+            set_config($name, '', 'block_playerhud');
+        }
+        $methods = ['process_action'];
+        // Moodle 4.5 finds the providers in a static method, out of reach of a mock: a configured one is given to it.
+        $static = (new \ReflectionMethod(\core_ai\manager::class, 'get_providers_for_actions'))->isStatic();
+        if ($static) {
+            set_config('enabled', 1, 'aiprovider_openai');
+            set_config('apikey', 'test-key', 'aiprovider_openai');
+        } else {
+            $methods[] = 'get_providers_for_actions';
+        }
+        $manager = $this->getMockBuilder(\core_ai\manager::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods($methods)
+            ->getMock();
+        if (!$static) {
+            $manager->method('get_providers_for_actions')->willReturnCallback(
+                static fn(array $actions): array => array_fill_keys($actions, ['provider'])
+            );
+        }
+        $manager->method('process_action')->willThrowException(
+            new \RuntimeException('<html><h1>502 Bad Gateway</h1></html>')
+        );
+        \core\di::set(\core_ai\manager::class, $manager);
+    }
 }

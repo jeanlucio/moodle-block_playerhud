@@ -16,6 +16,8 @@
 
 namespace block_playerhud\form;
 
+use core\output\html_writer;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -63,7 +65,7 @@ class edit_drop_form extends \moodleform {
         );
 
         // Info Warning.
-        $warningmsg = \html_writer::tag('div', get_string('drop_unlimited_xp_warning', 'block_playerhud'), [
+        $warningmsg = html_writer::tag('div', get_string('drop_unlimited_xp_warning', 'block_playerhud'), [
             'class' => 'alert alert-info mb-0 mt-2', // Changed to 'info' as it is expected behavior.
         ]);
 

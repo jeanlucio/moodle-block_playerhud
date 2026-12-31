@@ -375,6 +375,7 @@ $string['distribute_col_field'] = 'Campo';
 $string['distribute_col_position'] = 'Posição';
 $string['distribute_col_status'] = 'Status';
 $string['distribute_desc'] = 'Selecione em qual atividade cada drop deve ser inserido. O sistema sugere a melhor correspondência pelo nome. Clique em "Inserir" para adicionar o shortcode na descrição da atividade.';
+$string['distribute_err_activity_gone'] = 'Esta atividade não existe mais. Ela pode ter sido excluída em outra aba ou por outro professor.';
 $string['distribute_err_field'] = 'O campo selecionado não existe neste tipo de módulo.';
 $string['distribute_err_no_modules'] = 'Nenhuma atividade ou recurso com campo de texto editável foi encontrado neste curso.';
 $string['distribute_field_content'] = 'Conteúdo da página';

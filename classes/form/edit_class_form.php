@@ -16,6 +16,8 @@
 
 namespace block_playerhud\form;
 
+use core\output\html_writer;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -59,7 +61,7 @@ class edit_class_form extends \moodleform {
         $mform->addElement('header', 'images_hdr', get_string('class_images_hdr', 'block_playerhud'));
         $mform->setExpanded('images_hdr');
 
-        $imghelp = \html_writer::tag(
+        $imghelp = html_writer::tag(
             'p',
             get_string('class_img_help', 'block_playerhud'),
             ['class' => 'text-muted small']

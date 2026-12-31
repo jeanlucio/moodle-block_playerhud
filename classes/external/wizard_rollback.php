@@ -68,6 +68,8 @@ class wizard_rollback extends external_api {
         $context = \block_playerhud\utils::get_block_context($params['instanceid']);
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
+        // With another course the shortcodes could not be removed, and the record of where they are would be lost.
+        \block_playerhud\local\wizard::require_course_matches_instance($context, $params['courseid']);
 
         // A step may still be running on the server: what it creates after the undo would be left behind.
         $deleted = \block_playerhud\local\wizard::with_run_lock(

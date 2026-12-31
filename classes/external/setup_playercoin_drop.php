@@ -164,17 +164,7 @@ class setup_playercoin_drop extends external_api {
      * @return \stdClass|null The forum's id, intro and cmid.
      */
     private static function find_editable_news_forum(int $courseid, ?array &$failure = null): ?\stdClass {
-        global $DB;
-
-        $sql = "SELECT f.id, f.intro, cm.id AS cmid
-                  FROM {forum} f
-                  JOIN {course_modules} cm ON cm.instance = f.id
-                  JOIN {modules} m ON m.id = cm.module
-                 WHERE m.name = 'forum'
-                   AND f.course = :courseid
-                   AND f.type = 'news'";
-        $forums = $DB->get_records_sql($sql, ['courseid' => $courseid], 0, 1);
-        $forum = $forums ? reset($forums) : null;
+        $forum = \block_playerhud\utils::find_news_forum($courseid);
 
         if (!$forum) {
             $failure = [

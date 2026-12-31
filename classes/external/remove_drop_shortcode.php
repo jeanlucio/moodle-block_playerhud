@@ -216,7 +216,7 @@ class remove_drop_shortcode extends external_api {
         }
 
         if (!$drop) {
-            return ['success' => false, 'message' => get_string('invalidrecord', 'error')];
+            return ['success' => false, 'message' => get_string('drop_not_found', 'block_playerhud')];
         }
 
         // Load the course module.
@@ -224,7 +224,7 @@ class remove_drop_shortcode extends external_api {
         try {
             $cm = $modinfo->get_cm($cmid);
         } catch (\moodle_exception $e) {
-            return ['success' => false, 'message' => get_string('invalidrecord', 'error')];
+            return ['success' => false, 'message' => get_string('distribute_err_activity_gone', 'block_playerhud')];
         }
 
         // The course-level capability was checked once for the call; the activity being rewritten

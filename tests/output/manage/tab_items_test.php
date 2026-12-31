@@ -117,6 +117,18 @@ final class tab_items_test extends advanced_testcase {
     }
 
     /**
+     * An activity being deleted is not offered for a deadline item.
+     */
+    public function test_lp_activities_leave_out_an_activity_being_deleted(): void {
+        global $DB;
+
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $this->page->cmid]);
+        rebuild_course_cache($this->course->id, true);
+
+        $this->assertSame([], $this->call($this->make_tab(), 'get_lp_activities'));
+    }
+
+    /**
      * The rules are looked up by the course's activity ids, not read for the whole site.
      */
     public function test_lp_rules_query_is_restricted_to_the_course_activities(): void {
@@ -149,7 +161,7 @@ final class tab_items_test extends advanced_testcase {
 
     /**
      * The list tells the teacher which deadline item students cannot use because the activity it is pinned to is
-     * hidden or has no active rule, even though another activity of the course has one.
+     * hidden, being deleted or has no active rule, even though another activity of the course has one.
      */
     public function test_the_list_warns_about_an_item_pinned_to_a_closed_activity(): void {
         global $DB, $PAGE;
@@ -160,6 +172,11 @@ final class tab_items_test extends advanced_testcase {
         $hidden = $generator->create_module('page', ['course' => $this->course->id, 'visible' => 0]);
         $DB->set_field('local_latepenalty_rules', 'enabled', 1, ['cmid' => $hidden->cmid]);
 
+        $deleted = $generator->create_module('page', ['course' => $this->course->id]);
+        $DB->set_field('local_latepenalty_rules', 'enabled', 1, ['cmid' => $deleted->cmid]);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleted->cmid]);
+        rebuild_course_cache($this->course->id, true);
+
         $context = \context_course::instance($this->course->id);
         $blockid = (int) $generator->create_block('playerhud', ['parentcontextid' => $context->id])->id;
         $PAGE->set_url('/blocks/playerhud/manage.php', ['id' => $this->course->id, 'instanceid' => $blockid]);
@@ -169,6 +186,7 @@ final class tab_items_test extends advanced_testcase {
         $cases = [
             'norule' => [$norule->cmid, 1],
             'hidden' => [$hidden->cmid, 1],
+            'being deleted' => [$deleted->cmid, 1],
             'open' => [$this->page->cmid, 0],
             'any' => [0, 0],
         ];

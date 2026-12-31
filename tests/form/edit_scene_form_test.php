@@ -243,4 +243,18 @@ final class edit_scene_form_test extends advanced_testcase {
     public static function striptags_provider(): array {
         return ['strip tags on' => [1], 'strip tags off' => [0]];
     }
+
+    /**
+     * The button that adds a choice skips the checks of the browser, which would refuse it while the scene has no text.
+     */
+    public function test_the_add_choice_button_skips_the_browser_validation(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $html = $this->render_form_for([]);
+
+        $this->assertSame(1, preg_match('/<input[^>]*name="add_choice_btn"[^>]*>/s', $html, $button));
+        $this->assertStringContainsString('skipClientValidation = true;', $button[0]);
+        $this->assertStringContainsString('formnovalidate', $button[0]);
+    }
 }

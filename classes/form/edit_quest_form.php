@@ -24,6 +24,8 @@
 
 namespace block_playerhud\form;
 
+use core\output\html_writer;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -84,7 +86,7 @@ class edit_quest_form extends \moodleform {
         $activityoptions = [0 => '— ' . get_string('select') . ' —'];
         $modinfo = get_fast_modinfo($courseid);
         foreach ($modinfo->get_cms() as $cm) {
-            if ($cm->visible && $cm->completion > 0) {
+            if ($cm->visible && !$cm->deletioninprogress && $cm->completion > 0) {
                 $activityoptions[$cm->id] = format_string($cm->name) . ' (' . $cm->modfullname . ')';
             }
         }
@@ -167,7 +169,7 @@ class edit_quest_form extends \moodleform {
                 [$questid]
             );
             if ($claimantcount > 0) {
-                $xpeditwarning = \html_writer::tag(
+                $xpeditwarning = html_writer::tag(
                     'div',
                     get_string('quest_xp_edit_warning', 'block_playerhud', $claimantcount),
                     ['class' => 'alert alert-info mb-0 mt-2']

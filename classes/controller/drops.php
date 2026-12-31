@@ -17,7 +17,6 @@
 namespace block_playerhud\controller;
 
 use moodle_url;
-use html_writer;
 use html_table;
 
 /**

@@ -1294,6 +1294,26 @@ final class quest_test extends advanced_testcase {
     }
 
     /**
+     * An activity being deleted is not suggested as a quest.
+     */
+    public function test_get_heuristic_suggestions_leaves_out_an_activity_being_deleted(): void {
+        global $DB;
+
+        $DB->set_field('course', 'enablecompletion', 1, ['id' => $this->course->id]);
+        $tracked = ['course' => $this->course->id, 'completion' => COMPLETION_TRACKING_MANUAL];
+        $kept = $this->getDataGenerator()->create_module('page', $tracked);
+        $deleted = $this->getDataGenerator()->create_module('page', $tracked);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleted->cmid]);
+        rebuild_course_cache($this->course->id, true);
+
+        $config = (object) ['max_levels' => 20, 'xp_per_level' => 100];
+        $uids = array_column(quest::get_heuristic_suggestions($this->instanceid, $this->course->id, $config), 'uid');
+
+        $this->assertContains('act_' . $kept->cmid, $uids);
+        $this->assertNotContains('act_' . $deleted->cmid, $uids);
+    }
+
+    /**
      * get_heuristic_suggestions proposes level, collection and economy milestones
      * and skips milestones that already exist as quests.
      */

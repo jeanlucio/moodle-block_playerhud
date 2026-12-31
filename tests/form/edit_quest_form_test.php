@@ -148,4 +148,27 @@ final class edit_quest_form_test extends advanced_testcase {
         $this->assertStringContainsString('Notes (' . get_string('modulename', 'mod_resource') . ')', $html);
         $this->assertStringNotContainsString('(resource)', $html);
     }
+
+    /**
+     * An activity being deleted is not offered for a new quest.
+     */
+    public function test_the_activity_list_leaves_out_an_activity_being_deleted(): void {
+        global $DB, $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['enablecompletion' => 1]);
+        $tracked = ['course' => $course->id, 'completion' => COMPLETION_TRACKING_MANUAL];
+        $generator->create_module('page', $tracked + ['name' => 'Kept page']);
+        $deleted = $generator->create_module('page', $tracked + ['name' => 'Deleted page']);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleted->cmid]);
+        rebuild_course_cache($course->id, true);
+
+        $html = (new edit_quest_form(null, ['instanceid' => 0, 'courseid' => (int) $course->id]))->render();
+
+        $this->assertStringContainsString('Kept page', $html);
+        $this->assertStringNotContainsString('Deleted page', $html);
+    }
 }

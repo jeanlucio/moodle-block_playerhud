@@ -303,4 +303,29 @@ final class setup_playercoin_drop_test extends external_base_testcase {
 
         $this->assertStringContainsString('PLAYERHUD_DROP', $DB->get_field('event', 'description', $conditions, MUST_EXIST));
     }
+
+    /**
+     * A news forum the teacher has deleted, still waiting for the cron, is passed over: the other one gets the drop, and
+     * without another one there is no place for it.
+     */
+    public function test_setup_playercoin_drop_ignores_a_forum_being_deleted(): void {
+        global $DB;
+
+        $item = $this->create_item($this->instanceid, 'PlayerCoin');
+        $generator = $this->getDataGenerator();
+        $deleted = $generator->create_module('forum', ['course' => $this->course->id, 'type' => 'news', 'intro' => 'Old']);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleted->cmid]);
+
+        $this->assertNull(\block_playerhud\utils::find_news_forum_cmid((int) $this->course->id));
+        $result = setup_playercoin_drop::execute($this->instanceid, $this->course->id, $item->id);
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('playercoin_drop_noforum', 'block_playerhud'), $result['message']);
+
+        $forum = $generator->create_module('forum', ['course' => $this->course->id, 'type' => 'news', 'intro' => 'New']);
+        $this->assertSame((int) $forum->cmid, \block_playerhud\utils::find_news_forum_cmid((int) $this->course->id));
+        $result = setup_playercoin_drop::execute($this->instanceid, $this->course->id, $item->id);
+        $this->assertTrue($result['success'], $result['message']);
+        $this->assertSame('Old', $DB->get_field('forum', 'intro', ['id' => $deleted->id]));
+        $this->assertStringContainsString('[PLAYERHUD_DROP', $DB->get_field('forum', 'intro', ['id' => $forum->id]));
+    }
 }

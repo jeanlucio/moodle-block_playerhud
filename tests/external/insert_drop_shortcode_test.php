@@ -309,7 +309,7 @@ final class insert_drop_shortcode_test extends external_base_testcase {
         );
 
         $this->assertFalse($result['success']);
-        $this->assertSame(get_string('invalidrecord', 'error'), $result['message']);
+        $this->assertSame(get_string('drop_not_found', 'block_playerhud'), $result['message']);
         $this->assertSame('', $DB->get_field('page', 'content', ['id' => $page->id]));
     }
 
@@ -739,5 +739,31 @@ final class insert_drop_shortcode_test extends external_base_testcase {
             'text on top' => ['top', 'text'],
             'text at the bottom' => ['bottom', 'text'],
         ];
+    }
+
+    /**
+     * An activity that is gone, or that waits for the cron to remove it, is refused with a message the teacher can act on.
+     */
+    public function test_insert_refuses_an_activity_that_was_deleted(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id, 'content' => 'Text']);
+        [$dropid] = $this->create_drop($this->create_item($this->instanceid, 'Gem')->id);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $page->cmid]);
+        rebuild_course_cache($this->course->id, true);
+
+        foreach ([$page->cmid, $page->cmid + 1000] as $cmid) {
+            $result = insert_drop_shortcode::execute(
+                $this->instanceid,
+                $this->course->id,
+                $dropid,
+                $cmid,
+                'content',
+                'top'
+            );
+            $this->assertFalse($result['success']);
+            $this->assertSame(get_string('distribute_err_activity_gone', 'block_playerhud'), $result['message']);
+        }
+        $this->assertSame('Text', $DB->get_field('page', 'content', ['id' => $page->id]));
     }
 }

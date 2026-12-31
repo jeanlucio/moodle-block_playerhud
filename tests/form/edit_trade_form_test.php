@@ -125,4 +125,38 @@ final class edit_trade_form_test extends advanced_testcase {
             $html
         );
     }
+
+    /**
+     * The buttons that add a row skip the checks of the browser, which would refuse it while the name is still empty.
+     */
+    public function test_the_add_row_buttons_skip_the_browser_validation(): void {
+        global $PAGE;
+
+        $PAGE->set_url('/');
+        $form = new edit_trade_form(null, ['instanceid' => $this->instanceid, 'courseid' => $this->course->id]);
+        $html = $form->render();
+
+        foreach (['add_req_btn', 'add_give_btn'] as $name) {
+            $this->assertSame(1, preg_match('/<input[^>]*name="' . $name . '"[^>]*>/s', $html, $button), $name);
+            $this->assertStringContainsString('skipClientValidation = true;', $button[0]);
+            $this->assertStringContainsString('formnovalidate', $button[0]);
+        }
+    }
+
+    /**
+     * Each button adds one row to its own side only.
+     */
+    public function test_the_add_row_buttons_add_one_row_to_their_side(): void {
+        global $PAGE;
+
+        $PAGE->set_url('/');
+        $_POST = ['repeats_req' => 3, 'repeats_give' => 3];
+        $_POST['add_give_btn'] = get_string('add_reward_item', 'block_playerhud');
+        $form = new edit_trade_form(null, ['instanceid' => $this->instanceid, 'courseid' => $this->course->id]);
+        $html = $form->render();
+        $_POST = [];
+
+        $this->assertSame(3, preg_match_all('/<select[^>]*name="req_itemid_\d+"/s', $html));
+        $this->assertSame(4, preg_match_all('/<select[^>]*name="give_itemid_\d+"/s', $html));
+    }
 }

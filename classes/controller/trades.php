@@ -17,6 +17,7 @@
 namespace block_playerhud\controller;
 
 use block_playerhud\local\wizard;
+use core\output\html_writer;
 use moodle_url;
 
 /**
@@ -161,7 +162,7 @@ class trades {
 
         $output  = $OUTPUT->header();
         $output .= $OUTPUT->heading(get_string('trade_config_hdr', 'block_playerhud'));
-        $output .= \html_writer::tag(
+        $output .= html_writer::tag(
             'script',
             json_encode($jsitemsmap, JSON_HEX_TAG | JSON_HEX_AMP),
             ['type' => 'application/json', 'id' => 'block-playerhud-items-data']
