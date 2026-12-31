@@ -184,17 +184,6 @@ function block_playerhud_get_drop_details_by_code($code, $blockinstanceid) {
 }
 
 /**
- * Checks if content (item or quest) is visible for the user's class.
- *
- * @param string $requiredclassids IDs of allowed classes (e.g. "1,2" or "0").
- * @param int $userclassid Current user class ID.
- * @return bool True if visible.
- */
-function block_playerhud_is_visible_for_class($requiredclassids, $userclassid) {
-    return \block_playerhud\utils::is_visible_for_class((string) $requiredclassids, (int) $userclassid);
-}
-
-/**
  * Adds the PlayerHUD's checks to Site administration > Reports > Security checks.
  *
  * @return \core\check\check[]

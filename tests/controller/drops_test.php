@@ -341,7 +341,7 @@ final class drops_test extends advanced_testcase {
      * manage capability, going through the real global $OUTPUT/$PAGE.
      */
     public function test_view_manage_page_renders_html(): void {
-        global $DB;
+        global $DB, $PAGE;
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
@@ -370,6 +370,7 @@ final class drops_test extends advanced_testcase {
 
         $this->assertIsString($html);
         $this->assertStringContainsString('Old spot', $html);
+        $this->assertStringContainsString(get_string('manage_drops_title', 'block_playerhud', 'Item'), $PAGE->title);
     }
 
     /**
@@ -496,7 +497,7 @@ final class drops_test extends advanced_testcase {
      * handle_edit_form() renders the (empty, unsubmitted) new-drop form end to end.
      */
     public function test_handle_edit_form_renders_new_form(): void {
-        global $DB;
+        global $DB, $PAGE;
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
@@ -524,6 +525,7 @@ final class drops_test extends advanced_testcase {
 
         $this->assertStringContainsString(get_string('drop_config_header', 'block_playerhud', 'Item'), $html);
         $this->assertMatchesRegularExpression('/name="itemid"[^>]*value="' . $itemid . '"/', $html);
+        $this->assertStringContainsString(get_string('drop_config_header', 'block_playerhud', 'Item'), $PAGE->title);
     }
 
     /**

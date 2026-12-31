@@ -157,9 +157,10 @@ class setup_playercoin_drop extends external_api {
         $DB->set_field('forum', 'intro', $newintro, ['id' => $forum->id]);
         $DB->set_field('forum', 'timemodified', time(), ['id' => $forum->id]);
 
-        // The description is shown on the course page from the course cache: rebuild it, and tell
-        // Moodle the activity changed, as editing it through the form would.
+        // The description is shown on the course page from the course cache and copied into the calendar event
+        // of the due date: update both, and tell Moodle the activity changed, as editing it through the form would.
         rebuild_course_cache($courseid, true);
+        \block_playerhud\utils::refresh_activity_events('forum', (int) $forum->cmid, $courseid);
         \core\event\course_module_updated::create_from_cm(get_fast_modinfo($courseid)->get_cm($forum->cmid))->trigger();
 
         return [

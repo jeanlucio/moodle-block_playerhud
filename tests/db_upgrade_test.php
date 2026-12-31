@@ -662,4 +662,25 @@ final class db_upgrade_test extends advanced_testcase {
         $this->assertSame('site-gemini', get_config('block_playerhud', 'apikey_gemini'));
         $this->assertSame('user-gemini', $this->stored_preference((int) $user->id, 'block_playerhud_gemini_key'));
     }
+
+    /**
+     * A site from before the 2026123100 step gets the column with the results of the wizard steps, and its runs
+     * stay as they were. Running the step again does not fail.
+     */
+    public function test_upgrade_adds_the_step_results_of_the_wizard_runs(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('block_playerhud_wizard_runs');
+        $dbman->drop_field($table, new \xmldb_field('stepresults'));
+        $runid = \block_playerhud\local\wizard::start_run(1, 2, ['items']);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->set_current_version(2026123003);
+            xmldb_block_playerhud_upgrade(2026123003);
+            $this->assertTrue($dbman->field_exists($table, new \xmldb_field('stepresults')));
+        }
+        $this->assertNull(\block_playerhud\local\wizard::get_step_result($runid, 'items'));
+        $this->assertSame('running', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
+    }
 }

@@ -83,4 +83,23 @@ final class load_recap_test extends external_base_testcase {
         $this->expectException(\required_capability_exception::class);
         load_recap::execute($this->instanceid, $this->course->id, (int) $chapter->id);
     }
+
+    /**
+     * Asking for the summary only reads: a user who never opened the story gets no progress row out of it.
+     */
+    public function test_load_recap_without_history_writes_nothing(): void {
+        global $DB;
+
+        $chapter = $this->create_chapter('Chapter 1');
+        $this->create_node($chapter->id, 'Start', true);
+
+        try {
+            load_recap::execute($this->instanceid, $this->course->id, (int) $chapter->id);
+            $this->fail('There is no history to summarise.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('story_error_no_history', $e->errorcode);
+        }
+
+        $this->assertSame(0, $DB->count_records('block_playerhud_rpg_progress', ['blockinstanceid' => $this->instanceid]));
+    }
 }

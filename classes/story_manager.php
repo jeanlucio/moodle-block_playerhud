@@ -220,6 +220,22 @@ class story_manager {
     }
 
     /**
+     * Return the RPG progress record without creating one: an empty stand-in when the player has none.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $userid User ID.
+     * @return \stdClass Progress record; its id is 0 when nothing is stored.
+     */
+    private static function read_progress(int $instanceid, int $userid): \stdClass {
+        global $DB;
+
+        return $DB->get_record(
+            'block_playerhud_rpg_progress',
+            ['blockinstanceid' => $instanceid, 'userid' => $userid]
+        ) ?: (object) ['id' => 0, 'current_nodes' => '[]', 'completed_chapters' => '[]'];
+    }
+
+    /**
      * Load the current (or starting) scene for a chapter.
      *
      * Resumes from the last saved node, or begins at the start node. A scene without choices ends the
@@ -270,14 +286,9 @@ class story_manager {
     private static function open_scene(int $instanceid, int $userid, int $chapterid, bool $persist): array {
         global $DB;
 
-        if ($persist) {
-            $progress = self::get_or_create_progress($instanceid, $userid);
-        } else {
-            $progress = $DB->get_record(
-                'block_playerhud_rpg_progress',
-                ['blockinstanceid' => $instanceid, 'userid' => $userid]
-            ) ?: (object) ['id' => 0, 'current_nodes' => '[]', 'completed_chapters' => '[]'];
-        }
+        $progress = $persist
+            ? self::get_or_create_progress($instanceid, $userid)
+            : self::read_progress($instanceid, $userid);
         $savednodesmap = json_decode($progress->current_nodes, true) ?: [];
 
         $nodeidtoload = 0;
@@ -604,7 +615,8 @@ class story_manager {
 
         utils::require_feature($instanceid, 'rpg');
 
-        $progress = self::get_or_create_progress($instanceid, $userid);
+        // Only a reading: a user who may view but not interact must not get a progress row out of it.
+        $progress = self::read_progress($instanceid, $userid);
 
         // Verify the chapter belongs to this block instance to prevent cross-instance data leakage.
         $chapter = $DB->get_record(

@@ -570,6 +570,16 @@ function xmldb_block_playerhud_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121700, 'playerhud');
     }
 
+    if ($oldversion < 2026123100) {
+        // The result of each finished wizard step, so asking for the same step again does not run it twice.
+        $table = new \xmldb_table('block_playerhud_wizard_runs');
+        $field = new \xmldb_field('stepresults', XMLDB_TYPE_TEXT, null, null, null, null, null, 'status');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_block_savepoint(true, 2026123100, 'playerhud');
+    }
+
     return true;
 }
 

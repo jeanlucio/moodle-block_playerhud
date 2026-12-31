@@ -139,6 +139,7 @@ class provider implements
             'userid' => 'privacy:metadata:wizard_runs:userid',
             'modules' => 'privacy:metadata:wizard_runs:modules',
             'status' => 'privacy:metadata:wizard_runs:status',
+            'stepresults' => 'privacy:metadata:wizard_runs:stepresults',
             'timecreated' => 'privacy:metadata:timecreated',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:wizard_runs');
@@ -447,7 +448,7 @@ class provider implements
         }
 
         // 7b. Bulk fetch Wizard Runs.
-        $sqlwizard = "SELECT id, blockinstanceid, modules, status, timecreated, timemodified
+        $sqlwizard = "SELECT id, blockinstanceid, modules, status, stepresults, timecreated, timemodified
                         FROM {block_playerhud_wizard_runs}
                        WHERE userid = :userid AND blockinstanceid $insql
                     ORDER BY timecreated DESC";
@@ -459,6 +460,7 @@ class provider implements
                 $wizardrunsbyinstance[$run->blockinstanceid][] = [
                     'modules' => $run->modules,
                     'status' => $run->status,
+                    'stepresults' => $run->stepresults,
                     'created' => transform::datetime($run->timecreated),
                     'modified' => transform::datetime($run->timemodified),
                 ];

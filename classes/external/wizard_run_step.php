@@ -164,8 +164,6 @@ class wizard_run_step extends external_api {
         int $latepenaltybonusxp = 0,
         bool $distribute = true
     ): array {
-        global $DB, $USER;
-
         $params = self::validate_parameters(self::execute_parameters(), [
             'instanceid' => $instanceid,
             'courseid' => $courseid,
@@ -191,6 +189,22 @@ class wizard_run_step extends external_api {
         require_capability('block/playerhud:manage', $context);
         wizard::require_course_matches_instance($context, $params['courseid']);
 
+        return wizard::with_run_lock(
+            $params['instanceid'],
+            $params['runid'],
+            static fn(): array => self::run_step($params)
+        );
+    }
+
+    /**
+     * Runs one step, or answers with the result it had when this run already finished it.
+     *
+     * @param array $params Validated wizard_run_step params.
+     * @return array Result structure.
+     */
+    private static function run_step(array $params): array {
+        global $DB, $USER;
+
         $run = $DB->get_record(
             'block_playerhud_wizard_runs',
             ['id' => $params['runid'], 'blockinstanceid' => $params['instanceid']],
@@ -198,7 +212,7 @@ class wizard_run_step extends external_api {
             MUST_EXIST
         );
         // What an undone run created from here on would be left out of the history, with no way to undo it. A finished run
-        // is let through: a client that lost the answer of the last step asks for it again, and the manifest covers that.
+        // is let through: a client that lost the answer of the last step asks for it again and gets the saved result.
         if ($run->status === 'rolledback') {
             throw new \moodle_exception('wizard_run_undone', 'block_playerhud');
         }
@@ -210,6 +224,13 @@ class wizard_run_step extends external_api {
         $newdropids = [];
         $message = '';
         $newarcbeats = [];
+
+        // The answer of a finished step was lost on the way (a proxy that gave up on a slow AI, for example) and the
+        // teacher asked for it again: running it once more would create a second chapter, or lose the ids of its drops.
+        $saved = wizard::get_step_result($params['runid'], $params['steptype']);
+        if ($saved !== null) {
+            return self::build_answer($params, $config, $saved);
+        }
 
         // Step types like "story_chapter_3" (one per AI chapter in the arc) are normalized to a
         // single 'story_chapter' switch case here — the index is the only per-call variable, so
@@ -388,6 +409,14 @@ class wizard_run_step extends external_api {
                 default:
                     throw new \coding_exception('Unknown wizard step type: ' . $params['steptype']);
             }
+
+            $result = [
+                'counts' => $counts,
+                'drop_ids' => $newdropids,
+                'message' => $message,
+                'arc_beats' => $newarcbeats,
+            ];
+            wizard::save_step_result($params['runid'], $params['steptype'], $result);
         } catch (\Exception $e) {
             return [
                 'success' => false,
@@ -399,6 +428,19 @@ class wizard_run_step extends external_api {
             ];
         }
 
+        return self::build_answer($params, $config, $result);
+    }
+
+    /**
+     * Builds the response of a finished step, closing the run when it was the last one.
+     *
+     * @param array $params Validated wizard_run_step params.
+     * @param \stdClass $config The block configuration.
+     * @param array $result The counts, drop_ids, message and arc_beats of the step.
+     * @return array Result structure.
+     */
+    private static function build_answer(array $params, \stdClass $config, array $result): array {
+        $message = $result['message'];
         $economymessage = '';
         if ($params['is_last_step']) {
             \block_playerhud\local\wizard::finish_run($params['runid'], 'done');
@@ -418,10 +460,10 @@ class wizard_run_step extends external_api {
         return [
             'success' => true,
             'message' => $message,
-            'counts' => $counts,
-            'drop_ids' => $newdropids,
+            'counts' => $result['counts'],
+            'drop_ids' => $result['drop_ids'],
             'economy_message' => $economymessage,
-            'arc_beats' => $newarcbeats,
+            'arc_beats' => $result['arc_beats'],
         ];
     }
 

@@ -698,4 +698,46 @@ final class insert_drop_shortcode_test extends external_base_testcase {
             'bottom, paragraph' => ['bottom', '<p>Body</p>'],
         ];
     }
+
+    /**
+     * An activity created by a script may keep NULL in its text: the drop goes in as in an empty text, at either
+     * end and in every mode, and comes out again.
+     *
+     * @param string $position Where the drop goes.
+     * @param string $mode How the drop is shown.
+     * @dataProvider null_text_provider
+     */
+    public function test_insert_into_a_null_text(string $position, string $mode): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $DB->set_field('page', 'content', null, ['id' => $page->id]);
+        $item = $this->create_item($this->instanceid, 'Gem');
+        [$dropid, $code] = $this->create_drop($item->id);
+        $args = [$this->instanceid, $this->course->id, $dropid, $page->cmid, 'content'];
+
+        // Nothing to take out yet.
+        $this->assertTrue(remove_drop_shortcode::execute(...$args)['success']);
+        $this->assertNull($DB->get_field('page', 'content', ['id' => $page->id]));
+
+        $this->assertTrue(insert_drop_shortcode::execute(...[...$args, $position, $mode])['success']);
+        $this->assertStringContainsString('code=' . $code, $DB->get_field('page', 'content', ['id' => $page->id]));
+
+        $this->assertTrue(remove_drop_shortcode::execute(...$args)['success']);
+        $this->assertSame('', $DB->get_field('page', 'content', ['id' => $page->id]));
+    }
+
+    /**
+     * Each end of the text, as a card and in line with the words.
+     *
+     * @return array[]
+     */
+    public static function null_text_provider(): array {
+        return [
+            'card on top' => ['top', 'card'],
+            'card at the bottom' => ['bottom', 'card'],
+            'text on top' => ['top', 'text'],
+            'text at the bottom' => ['bottom', 'text'],
+        ];
+    }
 }

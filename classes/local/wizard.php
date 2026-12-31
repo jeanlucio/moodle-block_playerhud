@@ -36,6 +36,9 @@ namespace block_playerhud\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class wizard {
+    /** @var int Seconds a request waits for another one that is working on the same run. */
+    private const RUN_LOCK_TIMEOUT = 30;
+
     /**
      * Ensures a block context's own course matches an externally supplied courseid.
      *
@@ -81,6 +84,81 @@ class wizard {
         $run->timemodified = $now;
 
         return (int) $DB->insert_record('block_playerhud_wizard_runs', $run);
+    }
+
+    /**
+     * Runs work that belongs to a run while no other request works on the same run.
+     *
+     * A step can outlive the browser's request: a proxy gives up on a slow AI answer while PHP goes on
+     * and writes. Without the lock, "Try again" would run the step a second time next to the first one,
+     * and an undo would leave behind whatever the step creates after it.
+     *
+     * @param int $blockinstanceid The block instance the caller was authorised for.
+     * @param int $runid The run ID.
+     * @param callable $work The work to do; its result is returned.
+     * @return mixed What the work returned.
+     */
+    public static function with_run_lock(int $blockinstanceid, int $runid, callable $work): mixed {
+        $factory = \core\lock\lock_config::get_lock_factory('block_playerhud');
+        $key = 'wizard_run_' . $runid . '_inst_' . $blockinstanceid;
+
+        $lock = $factory->get_lock($key, 0);
+        if (!$lock) {
+            // Another request holds it. Let the teacher use the other pages of the site while this one waits.
+            \core\session\manager::write_close();
+            $lock = $factory->get_lock($key, self::RUN_LOCK_TIMEOUT);
+        }
+        if (!$lock) {
+            throw new \moodle_exception('wizard_step_running', 'block_playerhud');
+        }
+
+        try {
+            return $work();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * What a step of the run returned when it finished, or null when it has not finished yet.
+     *
+     * @param int $runid The run ID.
+     * @param string $steptype The step type, such as 'story_chapter_2'.
+     * @return array|null The result given to {@see save_step_result()}.
+     */
+    public static function get_step_result(int $runid, string $steptype): ?array {
+        global $DB;
+
+        $results = json_decode(
+            (string) $DB->get_field('block_playerhud_wizard_runs', 'stepresults', ['id' => $runid], MUST_EXIST),
+            true
+        );
+        return $results[$steptype] ?? null;
+    }
+
+    /**
+     * Keeps what a finished step returned, so the same step asked for again is answered without running it.
+     *
+     * Must run inside {@see with_run_lock()}: the results of every step of the run are rewritten together.
+     *
+     * @param int $runid The run ID.
+     * @param string $steptype The step type.
+     * @param array $result The result of the step.
+     * @return void
+     */
+    public static function save_step_result(int $runid, string $steptype, array $result): void {
+        global $DB;
+
+        $results = json_decode(
+            (string) $DB->get_field('block_playerhud_wizard_runs', 'stepresults', ['id' => $runid], MUST_EXIST),
+            true
+        ) ?: [];
+        $results[$steptype] = $result;
+        $DB->update_record('block_playerhud_wizard_runs', (object) [
+            'id' => $runid,
+            'stepresults' => json_encode($results),
+            'timemodified' => time(),
+        ]);
     }
 
     /**

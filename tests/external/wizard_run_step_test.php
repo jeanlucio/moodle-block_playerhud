@@ -2035,4 +2035,144 @@ final class wizard_run_step_test extends external_base_testcase {
         $this->assertSame(0, $DB->count_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid]));
         $this->assertSame('rolledback', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
     }
+
+    /**
+     * A chapter step asked for again, because the browser lost its answer, returns the same answer and
+     * neither calls the AI nor writes a second chapter. Another chapter of the same run is still written.
+     *
+     * @param string $steptype The step that writes a chapter.
+     * @param int $items Progress items the first run of the step reports.
+     * @dataProvider chapter_step_provider
+     */
+    public function test_chapter_step_asked_for_again_does_not_write_a_second_chapter(string $steptype, int $items): void {
+        global $DB;
+
+        $story = '{"title":"The tower","nodes":[{"index":0,"content":"Start","is_start":true}]}';
+        $where = ['blockinstanceid' => $this->instanceid];
+        $runid = $this->start_empty_run();
+        $run = fn(string $step): array => external_api::clean_returnvalue(
+            wizard_run_step::execute_returns(),
+            wizard_run_step::execute($this->instanceid, $this->course->id, $runid, $step, 'history', '', 'fantasy')
+        );
+
+        $this->answer_next_ai_request($story);
+        $first = $run($steptype);
+        $this->assertTrue($first['success'], $first['message'] ?? '');
+        $this->assertSame(1, $first['counts']['chapters']);
+        $this->assertSame($items, $first['counts']['items']);
+        $this->assertSame(1, $DB->count_records('block_playerhud_chapters', $where));
+
+        // Ready to answer: a second call to the AI would succeed and write another chapter.
+        $this->answer_next_ai_request($story);
+        $this->assertSame($first, $run($steptype));
+        $this->assertSame(1, $DB->count_records('block_playerhud_chapters', $where));
+        $this->assertSame(1, $DB->count_records('block_playerhud_ai_logs', $where));
+
+        $this->assertTrue($run('story_chapter_2')['success']);
+        $this->assertSame(2, $DB->count_records('block_playerhud_chapters', $where));
+
+        // The answer of the earlier step is still kept after a later one.
+        $this->assertSame($first, $run($steptype));
+        $this->assertSame(2, $DB->count_records('block_playerhud_chapters', $where));
+    }
+
+    /**
+     * The steps that write one AI chapter.
+     *
+     * @return array[]
+     */
+    public static function chapter_step_provider(): array {
+        return [
+            'chapter of the arc' => ['story_chapter_1', 0],
+            'single next chapter' => ['next_chapter', 1],
+        ];
+    }
+
+    /**
+     * The progress item step asked for again still hands over its drop, so the distribution step places it.
+     * A new run, which created nothing, hands over none.
+     */
+    public function test_progress_item_step_asked_for_again_returns_its_drop(): void {
+        global $DB;
+
+        $runid = $this->start_empty_run();
+        $first = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'progress_item', '', '', 'fantasy');
+        $this->assertCount(1, $first['drop_ids']);
+
+        $again = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'progress_item', '', '', 'fantasy');
+        $this->assertSame($first, $again);
+        $this->assertSame(1, $DB->count_records('block_playerhud_drops', ['blockinstanceid' => $this->instanceid]));
+
+        $other = $this->start_empty_run();
+        $new = wizard_run_step::execute($this->instanceid, $this->course->id, $other, 'progress_item', '', '', 'fantasy');
+        $this->assertSame([], $new['drop_ids']);
+    }
+
+    /**
+     * A step that failed is not taken as done: asked for again, it runs.
+     */
+    public function test_failed_step_runs_again(): void {
+        global $DB;
+
+        foreach (['apikey_gemini', 'apikey_groq', 'apikey_openai'] as $key) {
+            set_config($key, '', 'block_playerhud');
+        }
+        $runid = $this->start_empty_run();
+        $failed = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'story_chapter_1', 'history');
+        $this->assertFalse($failed['success']);
+
+        $this->answer_next_ai_request('{"title":"The tower","nodes":[{"index":0,"content":"Start","is_start":true}]}');
+        $second = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'story_chapter_1', 'history');
+        $this->assertTrue($second['success'], $second['message'] ?? '');
+        $this->assertSame(1, $DB->count_records('block_playerhud_chapters', ['blockinstanceid' => $this->instanceid]));
+    }
+
+    /**
+     * The last step asked for again still closes the run.
+     */
+    public function test_last_step_asked_for_again_closes_the_run(): void {
+        global $DB;
+
+        $runid = $this->start_empty_run();
+        wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'ranking', '');
+        $this->assertSame('running', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
+
+        wizard_run_step::execute(
+            instanceid: $this->instanceid,
+            courseid: $this->course->id,
+            runid: $runid,
+            steptype: 'ranking',
+            theme: '',
+            islaststep: true
+        );
+        $this->assertSame('done', $DB->get_field('block_playerhud_wizard_runs', 'status', ['id' => $runid]));
+    }
+
+    /**
+     * A step asked for again while the first request still works waits for it, and then finds it done or undone.
+     */
+    public function test_step_reads_the_run_only_after_getting_its_lock(): void {
+        global $DB;
+
+        $runid = $this->start_empty_run();
+        $saved = [
+            'counts' => ['items' => 0, 'quests' => 0, 'trades' => 0, 'chapters' => 1, 'classes' => 0],
+            'drop_ids' => [], 'message' => '', 'arc_beats' => [],
+        ];
+        \block_playerhud\tests\recording_lock_factory::start(
+            fn() => \block_playerhud\local\wizard::save_step_result($runid, 'story_chapter_1', $saved)
+        );
+        $this->answer_next_ai_request('{"title":"The tower","nodes":[{"index":0,"content":"Start","is_start":true}]}');
+
+        $result = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'story_chapter_1', 'history');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(0, $DB->count_records('block_playerhud_chapters', ['blockinstanceid' => $this->instanceid]));
+
+        \block_playerhud\tests\recording_lock_factory::start(
+            fn() => \block_playerhud\local\wizard::rollback($runid, $this->instanceid, (int) $this->course->id)
+        );
+        $this->expectExceptionMessage(get_string('wizard_run_undone', 'block_playerhud'));
+        wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'playercoin', '');
+    }
 }

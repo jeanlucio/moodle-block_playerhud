@@ -69,7 +69,16 @@ class wizard_rollback extends external_api {
         self::validate_context($context);
         require_capability('block/playerhud:manage', $context);
 
-        $deleted = \block_playerhud\local\wizard::rollback($params['runid'], $params['instanceid'], $params['courseid']);
+        // A step may still be running on the server: what it creates after the undo would be left behind.
+        $deleted = \block_playerhud\local\wizard::with_run_lock(
+            $params['instanceid'],
+            $params['runid'],
+            static fn(): int => \block_playerhud\local\wizard::rollback(
+                $params['runid'],
+                $params['instanceid'],
+                $params['courseid']
+            )
+        );
 
         return [
             'success' => true,

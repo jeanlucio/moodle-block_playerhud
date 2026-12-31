@@ -37,7 +37,7 @@ use stdClass;
  * @covers ::block_playerhud_pluginfile
  * @covers ::block_playerhud_myprofile_navigation
  * @covers ::block_playerhud_get_drop_details_by_code
- * @covers ::block_playerhud_is_visible_for_class
+ * @covers \block_playerhud\utils
  * @covers ::block_playerhud_security_checks
  */
 final class lib_test extends advanced_testcase {
@@ -794,34 +794,34 @@ final class lib_test extends advanced_testcase {
         $this->assertFalse(block_playerhud_get_drop_details_by_code('OFF001', $this->instanceid));
     }
 
-    // Tests for block_playerhud_is_visible_for_class().
+    // Tests for utils::is_visible_for_class().
 
     /**
      * An empty required-class value means public content, visible regardless of user class.
      */
     public function test_is_visible_for_class_empty_requirement_is_public(): void {
-        $this->assertTrue(block_playerhud_is_visible_for_class('', 3));
+        $this->assertTrue(\block_playerhud\utils::is_visible_for_class('', 3));
     }
 
     /**
      * A literal '0' requirement also means public content.
      */
     public function test_is_visible_for_class_zero_requirement_is_public(): void {
-        $this->assertTrue(block_playerhud_is_visible_for_class('0', 3));
+        $this->assertTrue(\block_playerhud\utils::is_visible_for_class('0', 3));
     }
 
     /**
      * A user whose class id is in the comma-separated allow-list sees the content.
      */
     public function test_is_visible_for_class_matching_id_is_visible(): void {
-        $this->assertTrue(block_playerhud_is_visible_for_class('1,2,3', 2));
+        $this->assertTrue(\block_playerhud\utils::is_visible_for_class('1,2,3', 2));
     }
 
     /**
      * A user whose class id is absent from the allow-list does not see the content.
      */
     public function test_is_visible_for_class_non_matching_id_is_hidden(): void {
-        $this->assertFalse(block_playerhud_is_visible_for_class('1,3', 2));
+        $this->assertFalse(\block_playerhud\utils::is_visible_for_class('1,3', 2));
     }
 
     /**
@@ -829,7 +829,7 @@ final class lib_test extends advanced_testcase {
      * explicitly listed classes.
      */
     public function test_is_visible_for_class_zero_inside_list_is_public(): void {
-        $this->assertTrue(block_playerhud_is_visible_for_class('0,5', 9));
+        $this->assertTrue(\block_playerhud\utils::is_visible_for_class('0,5', 9));
     }
 
     /**

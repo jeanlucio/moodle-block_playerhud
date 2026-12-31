@@ -24,7 +24,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `check/keys_encrypted_test.php` | 4 |
 | `collection_tab_test.php` | 25 |
 | `db_access_test.php` | 2 |
-| `db_upgrade_test.php` | 20 |
+| `db_upgrade_test.php` | 21 |
 | `drop_guard_test.php` | 11 |
 | `edit_form_test.php` | 5 |
 | `event/ai_attempt_failed_test.php` | 2 |
@@ -58,7 +58,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `trade_test.php` | 23 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 46 |
-| **Subtotal** | **670** |
+| **Subtotal** | **671** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
 
@@ -97,20 +97,20 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `generate_ai_content_test.php` | 4 |
 | `generate_class_oracle_test.php` | 4 |
 | `generate_story_test.php` | 4 |
-| `insert_drop_shortcode_test.php` | 36 |
+| `insert_drop_shortcode_test.php` | 40 |
 | `instance_type_test.php` | 4 |
-| `load_recap_test.php` | 3 |
+| `load_recap_test.php` | 4 |
 | `load_scene_test.php` | 5 |
 | `make_choice_test.php` | 3 |
 | `remove_drop_shortcode_test.php` | 10 |
-| `setup_playercoin_drop_test.php` | 11 |
+| `setup_playercoin_drop_test.php` | 12 |
 | `use_item_test.php` | 15 |
 | `wizard_generate_helpers_test.php` | 16 |
 | `wizard_list_runs_test.php` | 4 |
-| `wizard_rollback_test.php` | 4 |
-| `wizard_run_step_test.php` | 70 |
+| `wizard_rollback_test.php` | 5 |
+| `wizard_run_step_test.php` | 78 |
 | `wizard_start_test.php` | 9 |
-| **Subtotal** | **260** |
+| **Subtotal** | **275** |
 
 ### Testes de Controlador (`tests/controller/`)
 
@@ -162,7 +162,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **191** |
 
-| **Total geral** | **1514** |
+| **Total geral** | **1530** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

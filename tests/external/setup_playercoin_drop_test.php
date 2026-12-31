@@ -285,4 +285,22 @@ final class setup_playercoin_drop_test extends external_base_testcase {
         $this->expectException(\required_capability_exception::class);
         setup_playercoin_drop::execute($this->instanceid, $this->course->id, $item->id);
     }
+
+    /**
+     * A news forum with a due date copies its description into a calendar event: the event gets the coin too.
+     */
+    public function test_setup_playercoin_drop_refreshes_the_calendar_event_of_the_forum(): void {
+        global $DB;
+
+        $forum = $this->getDataGenerator()->create_module('forum', [
+            'course' => $this->course->id, 'type' => 'news', 'intro' => 'Welcome', 'duedate' => time() + DAYSECS,
+        ]);
+        $conditions = ['modulename' => 'forum', 'instance' => $forum->id, 'eventtype' => 'due'];
+        $this->assertStringNotContainsString('PLAYERHUD_DROP', $DB->get_field('event', 'description', $conditions, MUST_EXIST));
+        $item = $this->create_item($this->instanceid, 'PlayerCoin');
+
+        setup_playercoin_drop::execute($this->instanceid, $this->course->id, $item->id);
+
+        $this->assertStringContainsString('PLAYERHUD_DROP', $DB->get_field('event', 'description', $conditions, MUST_EXIST));
+    }
 }

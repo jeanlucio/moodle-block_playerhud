@@ -158,6 +158,7 @@ class drops {
 
         // 4. Data Preparation.
         $item = $this->get_owned_item($itemid, $instanceid);
+        $PAGE->set_title(get_string('manage_drops_title', 'block_playerhud', $item->name));
         $drops = $DB->get_records('block_playerhud_drops', ['itemid' => $itemid], "$sort $dir");
 
         $mediadata = \block_playerhud\utils::get_item_display_data($item, $context);
@@ -345,6 +346,7 @@ class drops {
         $PAGE->set_pagelayout('standard');
 
         $item = $this->get_owned_item($itemid, $instanceid);
+        $PAGE->set_title(get_string('drop_config_header', 'block_playerhud', $item->name));
         $mform = new \block_playerhud\form\edit_drop_form(null, ['itemname' => $item->name]);
 
         if ($dropid && !$mform->is_submitted()) {

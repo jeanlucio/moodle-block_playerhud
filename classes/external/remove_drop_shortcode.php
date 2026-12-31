@@ -248,10 +248,8 @@ class remove_drop_shortcode extends external_api {
         if ($fieldvaluescache !== null && isset($fieldvaluescache[$modname][$field][$cm->instance])) {
             $currentval = $fieldvaluescache[$modname][$field][$cm->instance];
         } else {
-            $currentval = $DB->get_field($modname, $field, ['id' => $cm->instance]);
-            if ($currentval === false) {
-                $currentval = '';
-            }
+            // Several modules accept NULL in these columns (an activity created by a script, for example).
+            $currentval = (string) $DB->get_field($modname, $field, ['id' => $cm->instance]);
         }
 
         // Matches the shortcode regardless of any mode=/text= attributes it may carry

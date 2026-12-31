@@ -112,4 +112,28 @@ final class wizard_rollback_test extends external_base_testcase {
         $this->expectException(\required_capability_exception::class);
         wizard_rollback::execute($this->instanceid, $this->course->id, $runid);
     }
+
+    /**
+     * An undo waits for the step that is still running, and so deletes what it created in the meantime. The lock
+     * is given back.
+     */
+    public function test_wizard_rollback_deletes_what_a_running_step_created_while_it_waited(): void {
+        global $DB, $USER;
+
+        $runid = wizard::start_run($this->instanceid, (int) $USER->id, ['items']);
+        \block_playerhud\tests\recording_lock_factory::start(function () use ($runid): void {
+            wizard::record_objects($runid, 'block_playerhud_items', [$this->create_item($this->instanceid, 'Late')->id]);
+        });
+
+        $result = wizard_rollback::execute($this->instanceid, $this->course->id, $runid);
+
+        $this->assertSame(1, $result['deleted']);
+        $this->assertSame(0, $DB->count_records('block_playerhud_items', ['blockinstanceid' => $this->instanceid]));
+
+        // The file lock factory is not reentrant: the key is free only if it was released.
+        $lock = \core\lock\lock_config::get_lock_factory('block_playerhud')
+            ->get_lock('wizard_run_' . $runid . '_inst_' . $this->instanceid, 0);
+        $this->assertNotFalse($lock);
+        $lock->release();
+    }
 }
