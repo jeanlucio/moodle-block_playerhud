@@ -71,7 +71,7 @@ class tab_collection implements renderable, templatable {
      * @return array Data for the template.
      */
     public function export_for_template(renderer_base $output): array {
-        global $DB, $CFG, $PAGE;
+        global $DB, $PAGE;
 
         // 1. Capture sort parameter (Default: recent).
         $currentsort = optional_param('sort', 'recent', PARAM_ALPHANUMEXT);

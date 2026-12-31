@@ -76,8 +76,8 @@ Administrators can follow how the block is used across the site, and clean data 
 removed blocks, at **Site administration > Reports > PlayerHUD usage and diagnostics**. Its
 figures are counted on the site only; nothing is sent outside it. A cleanup first saves a JSON
 copy of the deleted rows — which contains personal data (user IDs and XP) — in
-`moodledata/block_playerhud/orphan_backups/`, until an administrator deletes it from the same
-page. See [Usage & Diagnostics](https://jeanlucio.github.io/moodle-block_playerhud/#diagnostics).
+`moodledata/block_playerhud/orphan_backups/`. The copy is deleted automatically after 30 days, or
+earlier if an administrator deletes it from the same page. See [Usage & Diagnostics](https://jeanlucio.github.io/moodle-block_playerhud/#diagnostics).
 
 ### 🆘 Support
 
@@ -162,8 +162,8 @@ Administradores podem acompanhar o uso do bloco no site, e limpar dados deixados
 removidos, em **Administração do site > Relatórios > PlayerHUD: uso e diagnóstico**. Os números
 são contados apenas no próprio site; nada é enviado para fora dele. A limpeza salva antes uma
 cópia JSON dos registros apagados — que contém dados pessoais (identificadores de usuários e
-XP) — em `moodledata/block_playerhud/orphan_backups/`, até um administrador apagá-la pela mesma
-página. Veja [Uso e Diagnóstico](https://jeanlucio.github.io/moodle-block_playerhud/pt.html#diagnostics).
+XP) — em `moodledata/block_playerhud/orphan_backups/`. A cópia é apagada automaticamente depois de
+30 dias, ou antes, se um administrador apagá-la pela mesma página. Veja [Uso e Diagnóstico](https://jeanlucio.github.io/moodle-block_playerhud/pt.html#diagnostics).
 
 ### 🆘 Suporte
 

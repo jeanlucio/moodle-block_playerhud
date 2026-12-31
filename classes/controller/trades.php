@@ -33,7 +33,7 @@ class trades {
      * @return string HTML output.
      */
     public function handle_edit_form(): string {
-        global $DB, $PAGE, $OUTPUT, $CFG;
+        global $DB, $PAGE, $OUTPUT;
 
         $courseid   = required_param('courseid', PARAM_INT);
         $instanceid = required_param('instanceid', PARAM_INT);
@@ -60,10 +60,8 @@ class trades {
         $PAGE->set_heading(format_string($course->fullname));
         $PAGE->set_pagelayout('standard');
 
-        $allitemsdata = $DB->get_records(
-            'block_playerhud_items',
-            ['blockinstanceid' => $instanceid, 'enabled' => 1]
-        );
+        // Disabled items too: the selects of the form offer them, and each one needs its picture.
+        $allitemsdata = $DB->get_records('block_playerhud_items', ['blockinstanceid' => $instanceid]);
         $allmedia   = \block_playerhud\utils::get_items_display_data($allitemsdata, $context);
         $jsitemsmap = [];
         foreach ($allitemsdata as $it) {

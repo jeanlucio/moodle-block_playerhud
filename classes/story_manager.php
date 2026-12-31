@@ -186,7 +186,7 @@ class story_manager {
         }
 
         // Nothing in the table refuses a second row for the same user: two devices opening the story for the
-        // first time together would each add one. The key differs from the one make_choice() already holds.
+        // first time together would each add one. The key differs from the one with_story_lock() already holds.
         $lockfactory = \core\lock\lock_config::get_lock_factory('block_playerhud');
         $lock = $lockfactory->get_lock('progress_usr_' . $userid . '_inst_' . $instanceid, 10);
         if (!$lock) {
@@ -222,12 +222,13 @@ class story_manager {
     /**
      * Load the current (or starting) scene for a chapter.
      *
-     * Resumes from the last saved node, or begins at the start node.
+     * Resumes from the last saved node, or begins at the start node. A scene without choices ends the
+     * chapter, even when it is the first one: there is no choice left to finish it later.
      *
      * @param int $instanceid Block instance ID.
      * @param int $userid User ID.
      * @param int $chapterid Chapter ID.
-     * @param bool $persist Whether entering the start scene may be saved as the player's progress.
+     * @param bool $persist Whether opening the scene may be saved as the player's progress.
      *        False for a user who may view but not interact: the scene is shown, nothing is written.
      * @return array Response data for the web service.
      */
@@ -243,6 +244,31 @@ class story_manager {
             MUST_EXIST
         );
         self::require_chapter_available($instanceid, $userid, $chapter);
+
+        if (!$persist) {
+            return self::open_scene($instanceid, $userid, $chapterid, false);
+        }
+
+        // The whole path is rewritten when the start scene is saved: without the lock the choices take, a
+        // choice made meanwhile in another chapter would be lost.
+        return self::with_story_lock(
+            $instanceid,
+            $userid,
+            fn(): array => self::open_scene($instanceid, $userid, $chapterid, true)
+        );
+    }
+
+    /**
+     * The actual scene loading, run while load_scene() holds the per-user lock when it may write.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $userid User ID.
+     * @param int $chapterid Chapter ID, already checked against the instance.
+     * @param bool $persist Whether opening the scene may be saved as the player's progress.
+     * @return array Response data for the web service.
+     */
+    private static function open_scene(int $instanceid, int $userid, int $chapterid, bool $persist): array {
+        global $DB;
 
         if ($persist) {
             $progress = self::get_or_create_progress($instanceid, $userid);
@@ -282,15 +308,13 @@ class story_manager {
             throw new \moodle_exception('story_error_node_not_found', 'block_playerhud');
         }
 
-        $completedarr = json_decode($progress->completed_chapters, true) ?: [];
+        $completedarr = array_map('intval', json_decode($progress->completed_chapters, true) ?: []);
         $result = [
             'node' => self::prepare_node_data($instanceid, $node, $userid, false),
         ];
 
-        if (in_array((int) $chapterid, array_map('intval', $completedarr))) {
-            $result['finished']  = true;
-            $result['chapterid'] = $chapterid;
-            $result['message']   = get_string('story_chapter_completed', 'block_playerhud');
+        if (in_array($chapterid, $completedarr, true) || ($persist && empty($result['node']['choices']))) {
+            $result = array_merge($result, self::finish_chapter($progress, $chapterid));
         }
 
         return $result;
@@ -307,27 +331,17 @@ class story_manager {
      * @return array Response data for the web service.
      */
     public static function make_choice(int $instanceid, int $userid, int $choiceid): array {
-        global $DB;
-
         utils::require_feature($instanceid, 'rpg');
 
         // Serialize concurrent choices for this user's story progress in this instance,
         // mirroring the lock trade_manager::execute_trade() uses to prevent two simultaneous
         // requests from both passing the item-cost/already-completed checks before either one
         // writes (a double-spend of the cost item, or the completion effects applied twice).
-        $lockfactory = \core\lock\lock_config::get_lock_factory('block_playerhud');
-        $lockkey = 'story_usr_' . $userid . '_inst_' . $instanceid;
-        $lock = $lockfactory->get_lock($lockkey, 10);
-
-        if (!$lock) {
-            throw new \moodle_exception('error_story_lock', 'block_playerhud');
-        }
-
-        try {
-            return self::make_choice_locked($instanceid, $userid, $choiceid);
-        } finally {
-            $lock->release();
-        }
+        return self::with_story_lock(
+            $instanceid,
+            $userid,
+            fn(): array => self::make_choice_locked($instanceid, $userid, $choiceid)
+        );
     }
 
     /**
@@ -515,42 +529,66 @@ class story_manager {
 
             // Terminal node: no choices means this path has ended - mark chapter as finished.
             if (empty($result['node']['choices'])) {
-                $completedarr = json_decode($progress->completed_chapters, true) ?: [];
-                $completedarr = array_map('intval', $completedarr);
-
-                if (!in_array($chapterid, $completedarr)) {
-                    $completedarr[] = $chapterid;
-                    $DB->update_record('block_playerhud_rpg_progress', (object) [
-                        'id' => $progress->id,
-                        'completed_chapters' => json_encode($completedarr),
-                        'timemodified' => time(),
-                    ]);
-                }
-
-                $result['finished']  = true;
-                $result['chapterid'] = $chapterid;
-                $result['message']   = get_string('story_chapter_completed', 'block_playerhud');
+                $result = array_merge($result, self::finish_chapter($progress, $chapterid));
             }
         } else {
             // Next_nodeid = 0 is an explicit terminal choice - mark chapter complete.
-            $completedarr = json_decode($progress->completed_chapters, true) ?: [];
-            $completedarr = array_map('intval', $completedarr);
-
-            if (!in_array($chapterid, $completedarr)) {
-                $completedarr[] = $chapterid;
-                $DB->update_record('block_playerhud_rpg_progress', (object) [
-                    'id' => $progress->id,
-                    'completed_chapters' => json_encode($completedarr),
-                    'timemodified' => time(),
-                ]);
-            }
-
-            $result['finished']  = true;
-            $result['chapterid'] = $chapterid;
-            $result['message']   = get_string('story_chapter_completed', 'block_playerhud');
+            $result = array_merge($result, self::finish_chapter($progress, $chapterid));
         }
 
         return $result;
+    }
+
+    /**
+     * Record that the player reached the end of a chapter and build the closing part of the response.
+     *
+     * Must run while the player's story lock is held: the list of completed chapters is rewritten whole.
+     *
+     * @param \stdClass $progress The player's progress record, as read under the lock.
+     * @param int $chapterid Chapter ID.
+     * @return array The finished, chapterid and message keys of the web service response.
+     */
+    private static function finish_chapter(\stdClass $progress, int $chapterid): array {
+        global $DB;
+
+        $completed = array_map('intval', json_decode((string) $progress->completed_chapters, true) ?: []);
+        if (!in_array($chapterid, $completed, true)) {
+            $completed[] = $chapterid;
+            $DB->update_record('block_playerhud_rpg_progress', (object) [
+                'id' => $progress->id,
+                'completed_chapters' => json_encode($completed),
+                'timemodified' => time(),
+            ]);
+        }
+
+        return [
+            'finished'  => true,
+            'chapterid' => $chapterid,
+            'message'   => get_string('story_chapter_completed', 'block_playerhud'),
+        ];
+    }
+
+    /**
+     * Run a change to the player's story progress while holding the lock of that player.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $userid User ID.
+     * @param callable $work The work to run; its result is returned.
+     * @return array Response data for the web service.
+     */
+    private static function with_story_lock(int $instanceid, int $userid, callable $work): array {
+        $lockfactory = \core\lock\lock_config::get_lock_factory('block_playerhud');
+        $lock = $lockfactory->get_lock('story_usr_' . $userid . '_inst_' . $instanceid, 10);
+
+        if (!$lock) {
+            throw new \moodle_exception('error_story_lock', 'block_playerhud');
+        }
+
+        try {
+            return $work();
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -647,7 +685,12 @@ class story_manager {
             throw new \moodle_exception('story_error_chapter_empty', 'block_playerhud');
         }
 
-        return ['node' => self::prepare_node_data($instanceid, $node, $userid, true)];
+        $nodedata = self::prepare_node_data($instanceid, $node, $userid, true);
+        if (empty($nodedata['choices'])) {
+            return self::preview_end($nodedata);
+        }
+
+        return ['node' => $nodedata];
     }
 
     /**
@@ -681,11 +724,7 @@ class story_manager {
             $nodedata = self::prepare_node_data($instanceid, $nextnode, $userid, true);
 
             if (empty($nodedata['choices'])) {
-                return [
-                    'node'     => $nodedata,
-                    'finished' => true,
-                    'message'  => get_string('story_test_finished', 'block_playerhud'),
-                ];
+                return self::preview_end($nodedata);
             }
 
             return ['node' => $nodedata];
@@ -693,7 +732,17 @@ class story_manager {
 
         // Next_nodeid = 0 is the editor's "End of chapter" choice: the student's reading
         // (make_choice()) finishes the chapter there, so the preview must too.
-        return [
+        return self::preview_end();
+    }
+
+    /**
+     * Build the response of a preview that reached the end of the chapter.
+     *
+     * @param array|null $nodedata The last scene, or null when a choice ended the chapter without one.
+     * @return array Response data for the web service.
+     */
+    private static function preview_end(?array $nodedata = null): array {
+        return ($nodedata === null ? [] : ['node' => $nodedata]) + [
             'finished' => true,
             'message'  => get_string('story_test_finished', 'block_playerhud'),
         ];

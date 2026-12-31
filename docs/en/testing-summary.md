@@ -50,7 +50,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `restore_into_existing_block_test.php` | 8 |
 | `restore_missing_target_test.php` | 11 |
 | `rpg_classes_test.php` | 3 |
-| `story_manager_test.php` | 40 |
+| `story_manager_test.php` | 46 |
 | `suggest_trades_state_test.php` | 4 |
 | `task/purge_old_ai_logs_test.php` | 4 |
 | `template_progress_test.php` | 1 |
@@ -58,7 +58,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `trade_test.php` | 23 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 46 |
-| **Subtotal** | **664** |
+| **Subtotal** | **670** |
 
 ### Local Business-Logic Tests (`tests/local/`)
 
@@ -122,12 +122,12 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
 | `items_test.php` | 33 |
-| `manage_entry_points_test.php` | 44 |
+| `manage_entry_points_test.php` | 45 |
 | `quests_test.php` | 16 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 5 |
 | `trades_test.php` | 14 |
-| **Subtotal** | **209** |
+| **Subtotal** | **210** |
 
 ### Output / Renderer Tests (`tests/output/`)
 
@@ -162,7 +162,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **191** |
 
-| **Grand Total** | **1507** |
+| **Grand Total** | **1514** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

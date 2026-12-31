@@ -1309,4 +1309,118 @@ final class story_manager_test extends advanced_testcase {
         $this->assertEquals(7, $progress->karma);
         $this->assertSame(1, $DB->count_records('block_playerhud_rpg_progress', $keys));
     }
+
+    /**
+     * A chapter whose only scene has no choices ends when the player opens it, exactly once, and
+     * counts for the quest that asks for it. The other chapters already finished are kept.
+     */
+    public function test_load_scene_finishes_a_chapter_whose_start_has_no_choices(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $chapter = $this->create_chapter('A letter');
+        $this->create_node($chapter->id, 'Dear traveller.', true);
+        $progressid = $this->make_aged_progress($userid);
+        $DB->set_field('block_playerhud_rpg_progress', 'completed_chapters', '[7]', ['id' => $progressid]);
+        $quest = (object) [
+            'id' => 1, 'blockinstanceid' => $this->instanceid, 'type' => quest::TYPE_CHAPTER,
+            'requirement' => (string) $chapter->id, 'req_itemid' => 0,
+        ];
+        $this->assertFalse(quest::check_status($quest, $userid, 0, 0, 1)->completed);
+
+        $result = story_manager::load_scene($this->instanceid, $userid, (int) $chapter->id);
+
+        $this->assertStringContainsString('Dear traveller', $result['node']['content']);
+        $this->assertTrue($result['finished'] ?? false);
+        $this->assertSame((int) $chapter->id, $result['chapterid']);
+        $this->assertSame(get_string('story_chapter_completed', 'block_playerhud'), $result['message']);
+        $this->assertTrue(quest::check_status($quest, $userid, 0, 0, 1)->completed);
+
+        story_manager::load_scene($this->instanceid, $userid, (int) $chapter->id);
+        $this->assertSame(
+            [7, (int) $chapter->id],
+            json_decode($DB->get_field('block_playerhud_rpg_progress', 'completed_chapters', ['id' => $progressid]), true)
+        );
+    }
+
+    /**
+     * The player stopped at a scene whose choices the teacher deleted later: opening the chapter again
+     * ends it. A scene that still has choices does not.
+     */
+    public function test_load_scene_finishes_when_the_saved_scene_lost_its_choices(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $chapter = $this->create_chapter('Chapter');
+        $start = $this->create_node($chapter->id, 'Start', true);
+        $choice = $this->create_choice($start->id, 'Go on', 0);
+
+        $first = story_manager::load_scene($this->instanceid, $userid, (int) $chapter->id);
+        $this->assertArrayNotHasKey('finished', $first);
+
+        $DB->delete_records('block_playerhud_choices', ['id' => $choice->id]);
+        $second = story_manager::load_scene($this->instanceid, $userid, (int) $chapter->id);
+        $this->assertTrue($second['finished'] ?? false);
+    }
+
+    /**
+     * Opening a chapter keeps a choice made in another chapter while it waited for the player's lock,
+     * and gives the lock back.
+     */
+    public function test_load_scene_keeps_the_progress_saved_while_it_waited_for_the_lock(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $chapter = $this->create_chapter('Chapter');
+        $start = $this->create_node($chapter->id, 'Start', true);
+        $progressid = $this->make_aged_progress($userid);
+        $key = 'story_usr_' . $userid . '_inst_' . $this->instanceid;
+
+        \block_playerhud\tests\recording_lock_factory::start(function () use ($DB, $progressid): void {
+            $DB->update_record('block_playerhud_rpg_progress', (object) [
+                'id' => $progressid, 'current_nodes' => '{"900000":[1,2]}', 'completed_chapters' => '[900001]',
+            ]);
+        });
+        story_manager::load_scene($this->instanceid, $userid, (int) $chapter->id);
+
+        $this->assertTrue(\block_playerhud\tests\recording_lock_factory::was_requested($key));
+        $progress = $DB->get_record('block_playerhud_rpg_progress', ['id' => $progressid], '*', MUST_EXIST);
+        $this->assertSame(
+            [900000 => [1, 2], (int) $chapter->id => [(int) $start->id]],
+            json_decode($progress->current_nodes, true)
+        );
+        $this->assertSame([900001, (int) $chapter->id], json_decode($progress->completed_chapters, true));
+
+        // The file lock factory is not reentrant: the key is free only if it was released.
+        $lock = \core\lock\lock_config::get_lock_factory('block_playerhud')->get_lock($key, 0);
+        $this->assertNotFalse($lock);
+        $lock->release();
+    }
+
+    /**
+     * The teacher's preview ends on a start scene without choices, as the student's reading does, and
+     * goes on when there are choices. No progress is saved.
+     */
+    public function test_load_preview_start_finishes_only_when_the_start_has_no_choices(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setup_block_instance();
+        $userid = (int) $this->getDataGenerator()->create_user()->id;
+        $chapter = $this->create_chapter('A letter');
+        $start = $this->create_node($chapter->id, 'Dear traveller.', true);
+
+        $alone = story_manager::load_preview_start($this->instanceid, $userid, (int) $chapter->id);
+        $this->assertStringContainsString('Dear traveller', $alone['node']['content']);
+        $this->assertTrue($alone['finished'] ?? false);
+        $this->assertSame(get_string('story_test_finished', 'block_playerhud'), $alone['message']);
+
+        $this->create_choice($start->id, 'Go on', 0);
+        $open = story_manager::load_preview_start($this->instanceid, $userid, (int) $chapter->id);
+        $this->assertArrayNotHasKey('finished', $open);
+        $this->assertCount(1, $open['node']['choices']);
+        $this->assertFalse($DB->record_exists('block_playerhud_rpg_progress', ['userid' => $userid]));
+    }
 }

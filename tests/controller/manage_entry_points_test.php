@@ -1069,6 +1069,40 @@ final class manage_entry_points_test extends advanced_testcase {
     }
 
     /**
+     * The clamp is for the counter sent by the browser: a trade that already has more rows than it
+     * (imported, or created before the limit) shows them all, because saving rewrites the trade with
+     * the rows of the form. A disabled item among them keeps its picture in the preview data.
+     */
+    public function test_trade_editor_shows_every_row_the_trade_already_has(): void {
+        global $DB;
+        $this->setAdminUser();
+        $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Key', 'image' => '🔑', 'enabled' => 0,
+            'timecreated' => time(), 'timemodified' => time(),
+        ]);
+        $tradeid = (int) $DB->insert_record('block_playerhud_trades', (object) [
+            'blockinstanceid' => $this->instanceid, 'name' => 'Big swap', 'timecreated' => time(),
+        ]);
+        $rows = array_fill(0, 52, (object) ['tradeid' => $tradeid, 'itemid' => $itemid, 'qty' => 3]);
+        $DB->insert_records('block_playerhud_trade_rewards', $rows);
+        $DB->insert_records('block_playerhud_trade_reqs', array_slice($rows, 0, 51));
+
+        $_GET = [
+            'courseid' => $this->course->id, 'instanceid' => $this->instanceid, 'tradeid' => $tradeid,
+            'repeats_req' => 200, 'repeats_give' => 200,
+        ];
+        $html = (new trades())->handle_edit_form();
+
+        $this->assertStringContainsString('name="req_itemid_50"', $html);
+        $this->assertStringNotContainsString('name="req_itemid_51"', $html);
+        $this->assertStringContainsString('name="give_itemid_51"', $html);
+        $this->assertStringNotContainsString('name="give_itemid_52"', $html);
+
+        $this->assertSame(1, preg_match('~id="block-playerhud-items-data">(.*?)</script>~s', $html, $found));
+        $this->assertSame([(string) $itemid => 'EMOJI:🔑'], json_decode($found[1], true));
+    }
+
+    /**
      * A student without block/playerhud:manage cannot open the trade editor.
      */
     public function test_trade_editor_requires_the_manage_capability(): void {

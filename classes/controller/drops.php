@@ -93,7 +93,7 @@ class drops {
      * @return string The HTML content.
      */
     public function view_manage_page(): string {
-        global $DB, $PAGE, $OUTPUT, $COURSE, $CFG;
+        global $DB, $PAGE, $OUTPUT, $COURSE;
 
         // 1. Parameters.
         $instanceid = required_param('instanceid', PARAM_INT);
@@ -322,7 +322,7 @@ class drops {
      * @return string The HTML output.
      */
     public function handle_edit_form(): string {
-        global $DB, $PAGE, $OUTPUT, $COURSE, $CFG;
+        global $DB, $PAGE, $OUTPUT, $COURSE;
 
         $instanceid = required_param('instanceid', PARAM_INT);
         $courseid   = required_param('courseid', PARAM_INT);
@@ -413,7 +413,7 @@ class drops {
      * @return int The created or updated drop ID.
      */
     public function save_drop(\stdClass $data): int {
-        global $DB, $USER;
+        global $DB;
 
         $record = new \stdClass();
         $record->blockinstanceid = $data->instanceid;

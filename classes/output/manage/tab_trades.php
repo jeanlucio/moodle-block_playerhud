@@ -54,7 +54,7 @@ class tab_trades implements renderable, templatable {
      * @return array Data for the template.
      */
     public function export_for_template($output): array {
-        global $CFG, $PAGE;
+        global $PAGE;
 
         $context = \context_block::instance($this->instanceid);
         $trades = \block_playerhud\game::get_full_trades($this->instanceid);

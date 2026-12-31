@@ -65,7 +65,7 @@ class tab_shop implements renderable, templatable {
      * @return array Data for the template.
      */
     public function export_for_template(renderer_base $output): array {
-        global $DB, $CFG;
+        global $DB;
 
         $context = \context_block::instance($this->instanceid);
 

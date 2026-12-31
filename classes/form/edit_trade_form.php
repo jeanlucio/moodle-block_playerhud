@@ -27,14 +27,13 @@ require_once($CFG->libdir . '/formslib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class edit_trade_form extends \moodleform {
-    /** @var int Upper bound for repeats_req/repeats_give — see definition()'s clamp. */
+    /** @var int Upper bound for the client-supplied repeats_req/repeats_give — see definition()'s clamp. */
     const MAX_REPEATS = 50;
 
     /**
      * Definition of the form.
      */
     public function definition() {
-        global $DB;
         $mform = $this->_form;
         $instanceid = $this->_customdata['instanceid'];
         $courseid = $this->_customdata['courseid'];
@@ -50,20 +49,20 @@ class edit_trade_form extends \moodleform {
             $repeatsgive++;
         }
 
-        if (!empty($this->_customdata['db_req_count'])) {
-            $repeatsreq = max($repeatsreq, $this->_customdata['db_req_count']);
-        }
-        if (!empty($this->_customdata['db_give_count'])) {
-            $repeatsgive = max($repeatsgive, $this->_customdata['db_give_count']);
-        }
-
         // Clamp: repeats_req/repeats_give are client-supplied and directly drive the loops
         // below, each iteration allocating several MoodleQuickForm elements — an unbounded
         // value (e.g. a plain GET with repeats_req=99999999) exhausts a PHP worker's memory or
-        // execution time before the form is ever submitted. No legitimate trade needs more than
-        // MAX_REPEATS requirement/reward slots.
-        $repeatsreq = min(self::MAX_REPEATS, max(1, $repeatsreq));
-        $repeatsgive = min(self::MAX_REPEATS, max(1, $repeatsgive));
+        // execution time before the form is ever submitted. The rows the trade already has are
+        // not client-supplied and are never cut: saving rewrites the trade with the rows of the
+        // form, so one left out here would be deleted.
+        $repeatsreq = max(
+            min(self::MAX_REPEATS, max(1, $repeatsreq)),
+            (int) ($this->_customdata['db_req_count'] ?? 0)
+        );
+        $repeatsgive = max(
+            min(self::MAX_REPEATS, max(1, $repeatsgive)),
+            (int) ($this->_customdata['db_give_count'] ?? 0)
+        );
 
         $mform->addElement('hidden', 'repeats_req');
         $mform->setType('repeats_req', PARAM_INT);

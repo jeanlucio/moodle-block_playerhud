@@ -50,7 +50,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `restore_into_existing_block_test.php` | 8 |
 | `restore_missing_target_test.php` | 11 |
 | `rpg_classes_test.php` | 3 |
-| `story_manager_test.php` | 40 |
+| `story_manager_test.php` | 46 |
 | `suggest_trades_state_test.php` | 4 |
 | `task/purge_old_ai_logs_test.php` | 4 |
 | `template_progress_test.php` | 1 |
@@ -58,7 +58,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `trade_test.php` | 23 |
 | `uninstall_test.php` | 2 |
 | `utils_test.php` | 46 |
-| **Subtotal** | **664** |
+| **Subtotal** | **670** |
 
 ### Testes de Lógica de Negócio Compartilhada (`tests/local/`)
 
@@ -122,12 +122,12 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
 | `items_test.php` | 33 |
-| `manage_entry_points_test.php` | 44 |
+| `manage_entry_points_test.php` | 45 |
 | `quests_test.php` | 16 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 5 |
 | `trades_test.php` | 14 |
-| **Subtotal** | **209** |
+| **Subtotal** | **210** |
 
 ### Testes de Saída / Renderer (`tests/output/`)
 
@@ -162,7 +162,7 @@ O PlayerHUD inclui uma suíte de testes extensa que cobre tanto a lógica de neg
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **191** |
 
-| **Total geral** | **1507** |
+| **Total geral** | **1514** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

@@ -117,6 +117,7 @@ final class load_scene_test extends external_base_testcase {
         $result = load_scene::execute($this->instanceid, $this->course->id, (int) $chapter->id);
 
         $this->assertStringContainsString('crossroads', $result['node']['content']);
+        $this->assertArrayNotHasKey('finished', $result, 'A chapter not recorded as finished must not be shown as such.');
         $this->assertFalse($DB->record_exists('block_playerhud_rpg_progress', [
             'blockinstanceid' => $this->instanceid, 'userid' => $student->id,
         ]));
@@ -124,7 +125,9 @@ final class load_scene_test extends external_base_testcase {
         unassign_capability('block/playerhud:interact', $roleid, $context->id);
         accesslib_clear_all_caches_for_unit_testing();
 
-        load_scene::execute($this->instanceid, $this->course->id, (int) $chapter->id);
+        $result = load_scene::execute($this->instanceid, $this->course->id, (int) $chapter->id);
+        $cleaned = external_api::clean_returnvalue(load_scene::execute_returns(), $result);
+        $this->assertTrue($cleaned['finished']);
 
         $progress = $DB->get_record('block_playerhud_rpg_progress', [
             'blockinstanceid' => $this->instanceid, 'userid' => $student->id,

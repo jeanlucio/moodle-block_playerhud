@@ -77,8 +77,6 @@ class chat_message extends external_api {
      * @return array {reply, action, provider}
      */
     public static function execute(int $instanceid, int $courseid, array $history): array {
-        global $USER;
-
         $params = self::validate_parameters(self::execute_parameters(), [
             'instanceid' => $instanceid,
             'courseid'   => $courseid,
