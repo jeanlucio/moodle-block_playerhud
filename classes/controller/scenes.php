@@ -197,17 +197,19 @@ class scenes {
         $nodeid     = optional_param('nodeid', 0, PARAM_INT);
 
         $course  = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
+
+        require_login($course);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
+        require_capability('block/playerhud:manage', $context);
+        wizard::require_course_matches_instance($context, $courseid);
+
+        // Read only after the access checks: a different error for a missing chapter would tell anyone which ids exist.
         $chapter = $DB->get_record(
             'block_playerhud_chapters',
             ['id' => $chapterid, 'blockinstanceid' => $instanceid],
             '*',
             MUST_EXIST
         );
-
-        require_login($course);
-        $context = \block_playerhud\utils::get_block_context($instanceid);
-        require_capability('block/playerhud:manage', $context);
-        wizard::require_course_matches_instance($context, $courseid);
 
         $baseurl = new moodle_url('/blocks/playerhud/manage_scenes.php', [
             'courseid'   => $courseid,
@@ -330,17 +332,19 @@ class scenes {
         $nodeid     = optional_param('nodeid', 0, PARAM_INT);
 
         $course  = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
+
+        require_login($course);
+        $context = \block_playerhud\utils::get_block_context($instanceid);
+        require_capability('block/playerhud:manage', $context);
+        wizard::require_course_matches_instance($context, $courseid);
+
+        // Read only after the access checks: a different error for a missing chapter would tell anyone which ids exist.
         $DB->get_record(
             'block_playerhud_chapters',
             ['id' => $chapterid, 'blockinstanceid' => $instanceid],
             '*',
             MUST_EXIST
         );
-
-        require_login($course);
-        $context = \block_playerhud\utils::get_block_context($instanceid);
-        require_capability('block/playerhud:manage', $context);
-        wizard::require_course_matches_instance($context, $courseid);
 
         $scenesurl = new moodle_url('/blocks/playerhud/manage_scenes.php', [
             'courseid'   => $courseid,
@@ -389,13 +393,16 @@ class scenes {
             $currentdata["choice_cost_qty_$idx"]  = max(1, (int) $ch->cost_item_qty);
         }
 
-        if (optional_param('add_choice_btn', false, PARAM_BOOL)) {
+        // The choice slots are plain HTML, not form elements, so the form does not put back what was typed when it
+        // shows itself again (one more slot asked for, or a field that did not pass validation): it is read here.
+        $adding = optional_param('add_choice_btn', false, PARAM_BOOL);
+        $postedrepeats = optional_param('repeats', $adding ? 3 : 0, PARAM_INT);
+        if ($postedrepeats > 0) {
             // Clamped: 'repeats' is client-supplied and directly drives this loop's iteration
             // count, each pass reading 8 more optional_param() values into $currentdata —
-            // reachable via a plain GET (no sesskey) since add_choice_btn alone is enough to
-            // reach this branch, before the form is ever submitted.
-            $postedrepeats = self::clamp_repeats(optional_param('repeats', 3, PARAM_INT));
-            for ($k = 0; $k < $postedrepeats + 1; $k++) {
+            // reachable via a plain GET (no sesskey), before the form is ever submitted.
+            $slots = self::clamp_repeats($postedrepeats) + ($adding ? 1 : 0);
+            for ($k = 0; $k < $slots; $k++) {
                 $currentdata["choice_text_$k"]      = optional_param("choice_text_$k", '', PARAM_TEXT);
                 $currentdata["choice_next_$k"]      = optional_param("choice_next_$k", 0, PARAM_INT);
                 $currentdata["choice_req_class_$k"] = optional_param("choice_req_class_$k", 0, PARAM_INT);

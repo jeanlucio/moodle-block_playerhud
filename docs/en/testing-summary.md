@@ -32,7 +32,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `form/edit_class_form_test.php` | 1 |
 | `form/edit_item_form_test.php` | 8 |
 | `form/edit_quest_form_test.php` | 5 |
-| `form/edit_scene_form_test.php` | 12 |
+| `form/edit_scene_form_test.php` | 14 |
 | `form/edit_item_form_power_test.php` | 6 |
 | `form/edit_trade_form_test.php` | 3 |
 | `form/name_length_test.php` | 9 |
@@ -57,8 +57,8 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `template_strings_test.php` | 4 |
 | `trade_test.php` | 23 |
 | `uninstall_test.php` | 2 |
-| `utils_test.php` | 46 |
-| **Subtotal** | **673** |
+| `utils_test.php` | 47 |
+| **Subtotal** | **676** |
 
 ### Local Business-Logic Tests (`tests/local/`)
 
@@ -122,12 +122,12 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `drops_test.php` | 20 |
 | `export_test.php` | 16 |
 | `items_test.php` | 33 |
-| `manage_entry_points_test.php` | 45 |
+| `manage_entry_points_test.php` | 48 |
 | `quests_test.php` | 16 |
 | `scenes_test.php` | 14 |
 | `suggestions_test.php` | 5 |
 | `trades_test.php` | 14 |
-| **Subtotal** | **210** |
+| **Subtotal** | **213** |
 
 ### Output / Renderer Tests (`tests/output/`)
 
@@ -162,7 +162,7 @@ PlayerHUD ships with an extensive test suite covering both business logic (PHPUn
 | `view/tab_shop_test.php` | 5 |
 | **Subtotal** | **191** |
 
-| **Grand Total** | **1552** |
+| **Grand Total** | **1558** |
 
 ```bash
 vendor/bin/phpunit --testsuite block_playerhud

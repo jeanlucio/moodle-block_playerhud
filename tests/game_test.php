@@ -1736,8 +1736,8 @@ final class game_test extends advanced_testcase {
 
     /**
      * Regression test for the security-audit finding: an avatar's raw image field must never
-     * reach the trade-suggestion array unsanitised, since suggest_trades_form.php interpolates
-     * reward_emoji into unescaped HTML.
+     * reach the trade-suggestion array unsanitised: the form escapes reward_emoji, but the
+     * markup itself has no place in an emoji.
      */
     public function test_build_trade_suggestions_strips_tags_from_avatar_image(): void {
         $this->resetAfterTest(true);

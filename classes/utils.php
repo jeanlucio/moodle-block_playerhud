@@ -711,7 +711,8 @@ class utils {
             );
         }
 
-        $emoji = strip_tags($media['content']);
+        // The html_writer tag() call does not escape its content, and strip_tags() leaves a lone "<" or "&" behind.
+        $emoji = s(strip_tags($media['content']));
         return \html_writer::tag(
             'div',
             \html_writer::tag('span', $emoji, ['aria-hidden' => 'true']),

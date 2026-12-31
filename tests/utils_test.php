@@ -59,6 +59,18 @@ final class utils_test extends advanced_testcase {
     }
 
     /**
+     * What strip_tags() leaves of the image field is escaped before it goes into the avatar HTML.
+     */
+    public function test_get_avatar_html_escapes_the_emoji(): void {
+        $item = $this->create_item('<b>1</b> < 2 & 3');
+        $context = \context_block::instance($this->instanceid);
+
+        $html = utils::get_avatar_html($item, $context, $this->createMock(\renderer_base::class));
+
+        $this->assertStringContainsString('<span aria-hidden="true">1 &lt; 2 &amp; 3</span>', $html);
+    }
+
+    /**
      * An item whose image field is an HTTP URL produces an <img> tag with
      * aria-hidden and the URL as src.
      */

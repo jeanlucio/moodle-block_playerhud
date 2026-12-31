@@ -176,15 +176,18 @@ final class edit_scene_form_test extends advanced_testcase {
      * ones were never saved: it used to count from the saved choices and so added the same slot again.
      *
      * @dataProvider add_choice_provider
-     * @param int|null $displayed Slots on screen when the button is pressed, null if it is not pressed.
+     * @param int|null $displayed Slots on screen when the form is sent, null if it was not sent.
+     * @param bool $adding Whether the form was sent by the "Add choice" button.
      * @param int $expected Slots in the re-rendered form.
      */
-    public function test_add_choice_grows_from_the_slots_on_screen(?int $displayed, int $expected): void {
+    public function test_add_choice_grows_from_the_slots_on_screen(?int $displayed, bool $adding, int $expected): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         if ($displayed !== null) {
-            $_POST['add_choice_btn'] = 'Add choice';
             $_POST['repeats'] = (string) $displayed;
+        }
+        if ($adding) {
+            $_POST['add_choice_btn'] = 'Add choice';
         }
 
         $html = $this->render_form_for([]);
@@ -195,14 +198,20 @@ final class edit_scene_form_test extends advanced_testcase {
     /**
      * Cases for the add-choice button.
      *
-     * @return array[] Slots on screen and slots expected after rendering.
+     * @return array[] Slots on screen, whether the button was pressed and slots expected after rendering.
      */
     public static function add_choice_provider(): array {
         return [
-            'button not pressed' => [null, 3],
-            'first press' => [3, 4],
-            'second press' => [4, 5],
-            'a tampered counter is capped' => [100000, \block_playerhud\controller\scenes::MAX_REPEATS],
+            'form just opened' => [null, false, 3],
+            'first press' => [3, true, 4],
+            'second press' => [4, true, 5],
+            'shown again after a failed save' => [5, false, 5],
+            'a tampered counter is capped' => [100000, true, \block_playerhud\controller\scenes::MAX_REPEATS],
+            'a tampered counter is capped without the button' => [
+                100000,
+                false,
+                \block_playerhud\controller\scenes::MAX_REPEATS,
+            ],
         ];
     }
 

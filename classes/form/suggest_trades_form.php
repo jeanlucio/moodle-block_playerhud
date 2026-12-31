@@ -60,8 +60,8 @@ class suggest_trades_form extends \moodleform {
             foreach ($suggestions as $sug) {
                 $rewardicon = !empty($sug['reward_image'])
                     ? \html_writer::img($sug['reward_image'], '', ['class' => 'ph-sug-thumb rounded align-middle me-1'])
-                    : '<span aria-hidden="true" class="fs-5 me-1">' . $sug['reward_emoji'] . '</span>';
-                $label = '<span aria-hidden="true" class="fs-5 me-2">' . $sug['cost_emoji'] . '</span>' .
+                    : '<span aria-hidden="true" class="fs-5 me-1">' . s($sug['reward_emoji']) . '</span>';
+                $label = '<span aria-hidden="true" class="fs-5 me-2">' . s($sug['cost_emoji']) . '</span>' .
                          '<span class="text-muted me-1">' . $sug['cost_qty'] . 'x PlayerCoin</span>' .
                          '<span class="mx-1">→</span>' .
                          $rewardicon .

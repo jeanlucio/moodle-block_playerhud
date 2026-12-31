@@ -395,7 +395,7 @@ final class player_screens_escaping_test extends escaping_testcase {
         $address = 'https://example.com/knight.png?a=1&b=2';
         $this->create_item(['name' => 'Knight', 'action_type' => 'avatar_profile', 'image' => $address]);
         $uploaded = $this->create_item(['name' => 'Mage', 'action_type' => 'avatar_profile', 'image' => '🎁']);
-        $this->create_item(['name' => 'Elf', 'action_type' => 'avatar_profile', 'image' => '🧝<b>']);
+        $this->create_item(['name' => 'Elf', 'action_type' => 'avatar_profile', 'image' => '🧝<b> < 2 & 3']);
         get_file_storage()->create_file_from_string([
             'contextid' => \context_block::instance($this->blockid)->id, 'component' => 'block_playerhud',
             'filearea' => 'item_image', 'itemid' => $uploaded, 'filepath' => '/', 'filename' => 'mage.png',
@@ -411,7 +411,7 @@ final class player_screens_escaping_test extends escaping_testcase {
         $this->assertSame(1, substr_count($html, 'knight.png'));
         $this->assertMatchesRegularExpression('~<img[^>]+src="[^"]+/mage\.png[^"]*"~', $html);
         $this->assertStringNotContainsString('🎁', $html);
-        $this->assertStringContainsString('🧝</span>', $html);
+        $this->assertStringContainsString('🧝 &lt; 2 &amp; 3</span>', $html);
     }
 
     /**

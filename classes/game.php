@@ -1526,7 +1526,7 @@ class game {
                 'cost_itemid'  => $playercoin->id,
                 'cost_emoji'   => '🪙',
                 // The image field holds an emoji or a URL, and an uploaded file goes before both. The emoji is typed
-                // by the teacher and is printed as HTML by suggest_trades_form, so its markup is removed here.
+                // by the teacher: its markup is removed here, and suggest_trades_form escapes what is left.
                 'reward_emoji' => $media['is_image'] ? '' : strip_tags($media['content']),
                 'reward_image' => $media['is_image'] ? $media['url'] : '',
                 'reward_label' => utils::plain_string($avatar->name),

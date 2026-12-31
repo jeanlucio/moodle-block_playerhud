@@ -547,6 +547,76 @@ final class manage_entry_points_test extends advanced_testcase {
     }
 
     /**
+     * Someone who may not manage the block gets the same answer for a chapter that does not exist as for one that
+     * does: the chapter is looked up only after the access checks.
+     *
+     * @dataProvider scenes_page_provider
+     * @param string $method Controller method behind the page.
+     */
+    public function test_scenes_pages_check_access_before_looking_up_the_chapter(string $method): void {
+        $chapterid = $this->make_chapter($this->instanceid);
+        $this->login_as_student();
+
+        $_POST = [
+            'courseid'   => $this->course->id,
+            'instanceid' => $this->instanceid,
+            'chapterid'  => $chapterid + 1000,
+        ];
+
+        $this->expectException(\required_capability_exception::class);
+        (new scenes())->$method();
+    }
+
+    /**
+     * The pages of the scenes controller.
+     *
+     * @return array[] Controller method behind each page.
+     */
+    public static function scenes_page_provider(): array {
+        return [
+            'list of scenes' => ['view_manage_page'],
+            'scene editor'   => ['handle_edit_form'],
+        ];
+    }
+
+    /**
+     * A scene that does not pass validation comes back with every choice as it was typed, including the slots added
+     * in the same visit, and changes nothing that was saved.
+     */
+    public function test_scenes_edit_form_keeps_the_typed_choices_when_validation_fails(): void {
+        global $DB;
+
+        $this->setAdminUser();
+        $chapterid = $this->make_chapter($this->instanceid);
+        [$nodeid] = $this->make_node_with_choice($chapterid);
+        $before = $DB->get_records('block_playerhud_choices', ['nodeid' => $nodeid]);
+
+        $formidentifier = str_replace('\\', '_', \block_playerhud\form\edit_scene_form::class);
+        $_POST = [
+            'courseid'                => $this->course->id,
+            'instanceid'              => $this->instanceid,
+            'chapterid'               => $chapterid,
+            'nodeid'                  => $nodeid,
+            'content_editor'          => ['text' => '', 'format' => FORMAT_HTML],
+            'is_start'                => 1,
+            'repeats'                 => 5,
+            'choice_text_0'           => 'Typed over the saved one',
+            'choice_text_4'           => 'Typed in an added slot',
+            'choice_karma_4'          => 37,
+            'sesskey'                 => sesskey(),
+            '_qf__' . $formidentifier => 1,
+        ];
+
+        $html = (new scenes())->handle_edit_form();
+
+        $this->assertStringContainsString('Typed over the saved one', $html);
+        $this->assertStringContainsString('Typed in an added slot', $html);
+        $this->assertMatchesRegularExpression('/name="choice_karma_4"[^>]*value="37"/s', $html);
+        $this->assertSame(5, preg_match_all('/name="choice_text_\d+"/', $html));
+        $this->assertEquals($before, $DB->get_records('block_playerhud_choices', ['nodeid' => $nodeid]));
+    }
+
+    /**
      * Regression test for the security-audit DoS finding: 'repeats' is client-supplied and
      * directly drove two unbounded loops (the add_choice_btn re-render branch, reachable via a
      * plain GET with no sesskey, and the real-submission branch) — each iteration reading 8
