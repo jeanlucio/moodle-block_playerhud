@@ -5,6 +5,95 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [v1.19.0] — 2026-12-31
+
+### Changed
+- A locked chapter tells the student why: the date it opens or the level that is missing. The card
+  of every chapter shows the first lines of its introduction.
+- A classmate who has not found a secret item sees it as unknown on the course profile.
+- The address of an item or character image is signed, so changing the id in it no longer shows the
+  image of another item, and the images of a scene follow the unlock date and level of its chapter.
+  An image address copied into other content before this version stops working.
+- The shop leaves out the trades restricted to groups the student is not in, and a quest shows how
+  many units of the reward item it gives.
+- The confirmation card of the AI Assistant matches what is saved: the name of the item, the title
+  of the chapter and the item its choices cost. Chapters are offered only when the block uses the
+  story.
+- The gamification wizard applies the suggested levels when it generates, before the XP is
+  calculated, and no longer when only the journey size is changed.
+- The preview of a chapter shows its last scene, with the end notice next to the close button.
+- The reports label the students who paused the game.
+- Restoring a course updates the links to the site in items, quests, characters, chapters, scenes
+  and the help text. In backups made before this version, the links of the help text are not
+  updated.
+
+### Fixed
+- The drop editor checks that the block belongs to the course in the address, like the other
+  screens. Before, a teacher suspended in the course could still change its drops.
+- Deleting a quest that stopped halfway, or a quest or item deleted by two teachers at the same
+  time, could take the XP back from the students twice.
+- A quest linked to an activity that was hidden, or lost its completion, can be edited again
+  without picking another activity.
+- An activity with a very long name no longer prevents saving the suggested quests, or inserting a
+  drop in it.
+- A chapter whose first scene has no choices is completed when the student opens it. Before, it
+  never ended and the quest that asked for it could not be finished.
+- In the wizard, "Try again" after a slow AI answer no longer creates a second chapter for the same
+  point of the story, nor leaves the drop of the progress item out of the activities. Undoing a
+  generation waits for the step still running, so nothing it creates is left behind.
+- "Try again" on a wizard step that stopped halfway creates what was missing. Before, the
+  PlayerCoin could be left without a drop, and the Pill trade or the deadline item without its
+  quest. A teacher who may not edit activities gets the drops waiting in "Distribute drops".
+- Drops are no longer placed in question banks, whose description students never see.
+- A drop can be inserted in an activity whose text was never filled in by a form.
+- The cleanup of the diagnostics page deletes nothing when the copy of the data cannot be saved
+  whole, for example on a full disk.
+- The diagnostics page opens on sites that use SQL Server.
+- A scene that cannot be saved, for example without its text, comes back with the choices as they were
+  typed, including the ones just added.
+- The buttons that add a row to a trade or a choice to a scene work while the name or the text is
+  still empty.
+- An activity being deleted is no longer offered in quests and deadline items, nor chosen to receive
+  a drop. Before, the PlayerCoin drop could go to a news forum about to disappear.
+- Distributing a drop that was deleted in the meantime, or in an activity that was, says so instead
+  of showing a broken message.
+- An error of the AI that comes as an HTML page is shown to the teacher as text.
+- A quest cannot ask for a one-time trade more than once, which nobody could complete.
+- Disabling an item that story choices charge asks for confirmation, and disabling it in its own form
+  tells what depends on it.
+- A quantity in a trade that is not a whole number from 1 up is refused. Before, it was saved as 1.
+- The address of a character image is checked, like the one of an item.
+- A story choice whose text is "0" is saved, and "0" works as a filter in the history and the reports.
+- A story choice that fails midway no longer spends the item without moving the story on.
+- The quest form shows the type of each activity in the language of the user.
+- The PlayerCoin drop also updates the calendar event of a news forum with a due date.
+- The two drop management screens have a page title.
+- Editing a trade with more than 50 items to pay or receive no longer drops the ones past the
+  50th, and a disabled item shows its picture in the trade editor.
+- The suggested trades show the picture of an avatar instead of its address.
+- The other pages of the teacher no longer wait while the AI answers.
+- The AI Assistant and the generators accept text that looks like HTML, such as "<3". Before, one
+  message like that made every later one fail.
+- An OpenAI-compatible key without a usable address no longer hides the other keys or the AI of the
+  site, and a personal key saved without an address or a model uses the ones the form shows.
+- A malformed AI answer no longer creates items or chapters without a name, or scenes that lost
+  their choices.
+- The limit of 10 items per AI generation is applied by the server too.
+- The wizard could offer to undo the previous generation when a new one failed to start, and could
+  continue one that had been undone.
+- The messages after creating the avatar pack and after extending a deadline were lost when the
+  page reloaded.
+- Closing the PlayerCoin drop question with the X or Escape left the page out of date.
+- Deleting an item or a quest suggested disabling it even when it was already off, and the link
+  turned it on again.
+- A new chapter could be placed before existing ones after a deletion.
+- A finished chapter moves to the read filter without reloading the page.
+- A drop countdown no longer reloads the page over and over on a device whose clock runs fast. With
+  filter_playerhud up to v1.11.0, the time shown still follows the clock of the device.
+- Deleting the personal data of a course with a very large history no longer fails on PostgreSQL.
+- Names are sorted by the rules of the language of the user, and an undiscovered secret item no
+  longer shows a broken image.
+
 ## [v1.18.0] — 2026-12-19
 
 **Update filter_playerhud to v1.11.0 together with this version.** The filter is what sends the
