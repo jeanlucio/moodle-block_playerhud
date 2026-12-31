@@ -1423,4 +1423,44 @@ final class story_manager_test extends advanced_testcase {
         $this->assertCount(1, $open['node']['choices']);
         $this->assertFalse($DB->record_exists('block_playerhud_rpg_progress', ['userid' => $userid]));
     }
+
+    /**
+     * A choice that cannot move the story on charges nothing: the item, the reputation and the character stay as they
+     * were, so the player does not pay twice when trying again.
+     */
+    public function test_make_choice_that_fails_midway_leaves_everything_as_it_was(): void {
+        global $DB;
+
+        $this->resetAfterTest(true);
+        // The choice rolls its transaction back.
+        $this->preventResetByRollback();
+        $this->setup_block_instance();
+
+        $user = $this->getDataGenerator()->create_user();
+        $item = $this->create_item('Story Key');
+        \block_playerhud\local\external_items::grant($this->instanceid, (int) $item->id, (int) $user->id, 1, 'teacher', false);
+        $class = $this->create_class('Mage');
+
+        $chapter = $this->create_chapter('Chapter');
+        $start = $this->create_node($chapter->id, 'Start', true);
+        // The teacher deleted the next scene after the choice was read.
+        $choice = $this->create_choice($start->id, 'Go on', 999999, 10, (int) $item->id, 1);
+        $DB->set_field('block_playerhud_choices', 'set_class_id', $class->id, ['id' => $choice->id]);
+        story_manager::load_scene($this->instanceid, $user->id, $chapter->id);
+        $conditions = ['blockinstanceid' => $this->instanceid, 'userid' => $user->id];
+        $before = $DB->get_record('block_playerhud_rpg_progress', $conditions, '*', MUST_EXIST);
+
+        try {
+            story_manager::make_choice($this->instanceid, $user->id, $choice->id);
+            $this->fail('The choice led to a scene that does not exist.');
+        } catch (\dml_missing_record_exception $e) {
+            $this->assertEquals($before, $DB->get_record('block_playerhud_rpg_progress', $conditions, '*', MUST_EXIST));
+        }
+
+        $this->assertSame(1, \block_playerhud\local\external_items::get_available_quantity(
+            $this->instanceid,
+            (int) $item->id,
+            (int) $user->id
+        ));
+    }
 }

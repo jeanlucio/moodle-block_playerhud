@@ -25,12 +25,13 @@
 namespace block_playerhud\local;
 
 /**
- * Reads data from local_latepenalty regardless of which release of it is installed.
+ * Reads and writes data of local_latepenalty regardless of which release of it is installed.
  *
  * local_latepenalty is a soft dependency, and the PHP API it exposes changed in 1.2.0: the
  * static penalty_helper::get_deadline() was replaced by the deadline_resolver class. Calling
  * either one directly would fatal on the other generation, so every call goes through here and
- * the generation is detected by the API actually present, never by a version number.
+ * the generation is detected by the API actually present, never by a version number. Its tables are
+ * touched only here too, so a change to them has one place to be followed.
  *
  * @package block_playerhud
  */
@@ -58,5 +59,73 @@ class latepenalty_bridge {
         }
 
         return null;
+    }
+
+    /**
+     * The enabled late penalty rules of some activities.
+     *
+     * The rules table is site-wide: only the activities asked for are read.
+     *
+     * @param int[] $cmids Course module IDs.
+     * @return \stdClass[] Rules keyed by course module ID, each with cmid, daily_penalty and max_penalty.
+     */
+    public static function get_enabled_rules(array $cmids): array {
+        global $DB;
+
+        if (empty($cmids)) {
+            return [];
+        }
+
+        [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED);
+
+        return $DB->get_records_select(
+            'local_latepenalty_rules',
+            "enabled = 1 AND cmid $insql",
+            $inparams,
+            'id ASC',
+            'cmid, daily_penalty, max_penalty'
+        );
+    }
+
+    /**
+     * Gives a student more days in an activity, on top of the deadline they have now.
+     *
+     * Written to the plugin's own overrides table because it has no public method for it. The caller holds a lock for
+     * the student and the activity, so two extensions never start from the same deadline.
+     *
+     * @param \stdClass $cm Course module record, with the module name in modname.
+     * @param int $userid Student ID.
+     * @param int $days Days to add.
+     * @return int The new deadline timestamp.
+     */
+    public static function extend_deadline(\stdClass $cm, int $userid, int $days): int {
+        global $DB;
+
+        $now = time();
+        $override = $DB->get_record('local_latepenalty_overrides', ['cmid' => $cm->id, 'userid' => $userid]);
+        if ($override && $override->deadline !== null) {
+            $base = (int) $override->deadline;
+        } else {
+            $base = self::get_deadline($cm, $userid) ?? $now;
+        }
+        $deadline = $base + ($days * DAYSECS);
+
+        if ($override) {
+            $override->deadline = $deadline;
+            $override->timemodified = $now;
+            $DB->update_record('local_latepenalty_overrides', $override);
+        } else {
+            $DB->insert_record('local_latepenalty_overrides', (object) [
+                'cmid' => $cm->id,
+                'userid' => $userid,
+                'deadline' => $deadline,
+                'daily_penalty' => null,
+                'max_penalty' => null,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+        }
+
+        return $deadline;
     }
 }

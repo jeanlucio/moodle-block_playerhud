@@ -120,4 +120,32 @@ final class edit_quest_form_test extends advanced_testcase {
         $this->assertArrayNotHasKey('target_value', $form->validation($this->data(quest::TYPE_LEVEL, 20), []));
         $this->assertArrayHasKey('target_value', $form->validation($this->data(quest::TYPE_LEVEL, 21), []));
     }
+
+    /**
+     * The activity list names the type of each activity in the user's language, also for the quest's own
+     * activity once it is hidden.
+     */
+    public function test_the_activity_list_shows_the_translated_activity_type(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['enablecompletion' => 1]);
+        $tracked = ['course' => $course->id, 'completion' => COMPLETION_TRACKING_MANUAL];
+        $visible = $generator->create_module('assign', $tracked + ['name' => 'Essay']);
+        $hidden = $generator->create_module('resource', $tracked + ['name' => 'Notes', 'visible' => 0]);
+
+        $form = new edit_quest_form(null, [
+            'instanceid' => 0,
+            'courseid' => (int) $course->id,
+            'activity_cmid' => (int) $hidden->cmid,
+        ]);
+        $html = $form->render();
+
+        $this->assertStringContainsString('Essay (' . get_string('modulename', 'mod_assign') . ')', $html);
+        $this->assertStringContainsString('Notes (' . get_string('modulename', 'mod_resource') . ')', $html);
+        $this->assertStringNotContainsString('(resource)', $html);
+    }
 }

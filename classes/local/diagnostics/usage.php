@@ -57,14 +57,18 @@ class usage {
                     WHERE bi.blockname = :blockname";
         $params = ['courselevel' => CONTEXT_COURSE, 'blockname' => 'playerhud'];
 
+        // Worked out per instance first and added up outside: SQL Server refuses a subquery inside SUM().
         $hasitems = "EXISTS (SELECT 1 FROM {block_playerhud_items} i WHERE i.blockinstanceid = bi.id)";
         $hasplayers = "EXISTS (SELECT 1 FROM {block_playerhud_user} u WHERE u.blockinstanceid = bi.id)";
         $counts = $DB->get_record_sql(
-            "SELECT COUNT(DISTINCT ctx.instanceid) AS courses,
-                    SUM(CASE WHEN $hasitems THEN 1 ELSE 0 END) AS withitems,
-                    SUM(CASE WHEN NOT $hasitems AND $hasplayers THEN 1 ELSE 0 END) AS playersonly,
-                    SUM(CASE WHEN NOT $hasitems AND NOT $hasplayers THEN 1 ELSE 0 END) AS emptyinstances
-             $incourse",
+            "SELECT COUNT(DISTINCT x.courseid) AS courses,
+                    SUM(CASE WHEN x.hasitems = 1 THEN 1 ELSE 0 END) AS withitems,
+                    SUM(CASE WHEN x.hasitems = 0 AND x.hasplayers = 1 THEN 1 ELSE 0 END) AS playersonly,
+                    SUM(CASE WHEN x.hasitems = 0 AND x.hasplayers = 0 THEN 1 ELSE 0 END) AS emptyinstances
+               FROM (SELECT ctx.instanceid AS courseid,
+                            CASE WHEN $hasitems THEN 1 ELSE 0 END AS hasitems,
+                            CASE WHEN $hasplayers THEN 1 ELSE 0 END AS hasplayers
+                       $incourse) x",
             $params
         );
 

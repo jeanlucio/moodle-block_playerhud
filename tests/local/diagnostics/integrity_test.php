@@ -458,4 +458,51 @@ final class integrity_test extends advanced_testcase {
         $this->assertTrue($orphans[0]->courseexists);
         $this->assertSame($this->orphanid, $orphans[1]->id);
     }
+
+    /**
+     * Provides the ways a copy can fail to be saved after its file was opened.
+     *
+     * @return array[] Bytes that fit on the disk and whether the file can be flushed.
+     */
+    public static function unsaved_copy_provider(): array {
+        return [
+            'nothing fits' => [0, true],
+            'the disk fills up in the middle of the rows' => [400, true],
+            'only the flush fails' => [PHP_INT_MAX, false],
+        ];
+    }
+
+    /**
+     * When the copy cannot be saved whole, nothing is deleted and the partial copy goes away.
+     *
+     * @dataProvider unsaved_copy_provider
+     * @param int $space Bytes that fit on the disk.
+     * @param bool $flushes Whether the file can be flushed.
+     */
+    public function test_cleanup_deletes_nothing_when_the_copy_is_not_saved(int $space, bool $flushes): void {
+        // The cleanup rolls its transaction back.
+        $this->preventResetByRollback();
+        $this->create_loose_rows();
+        $orphanbefore = $this->count_instance_rows($this->orphanid);
+        $loosebefore = integrity::count_loose_rows();
+
+        \block_playerhud\tests\full_disk_stream::start($space, $flushes);
+        $integrity = new class extends integrity {
+            #[\Override]
+            protected static function new_backup_path(): array {
+                return [\block_playerhud\tests\full_disk_stream::PROTOCOL . '://copy.json', 'copy.json'];
+            }
+        };
+
+        try {
+            $integrity::cleanup([$this->orphanid]);
+            $this->fail('The cleanup went on without its copy.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('diag_backup_failed', $e->errorcode);
+        }
+
+        $this->assertSame($orphanbefore, $this->count_instance_rows($this->orphanid));
+        $this->assertSame($loosebefore, integrity::count_loose_rows());
+        $this->assertFalse(\block_playerhud\tests\full_disk_stream::$exists);
+    }
 }

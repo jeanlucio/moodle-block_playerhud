@@ -390,6 +390,39 @@ class utils {
     }
 
     /**
+     * Runs a piece of work whose writes must all be kept or all be undone.
+     *
+     * @param callable $work The work to run; its result is returned.
+     * @return mixed What the work returned.
+     * @throws \Throwable Whatever the work threw, after its writes were undone.
+     */
+    public static function in_transaction(callable $work): mixed {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $result = $work();
+            $transaction->allow_commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if (!$transaction->is_disposed()) {
+                $transaction->rollback($e);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Whether the current user may edit the activities of a course, needed to place a drop in one of them.
+     *
+     * @param int $courseid Course ID.
+     * @return bool
+     */
+    public static function can_edit_course_activities(int $courseid): bool {
+        return has_capability('moodle/course:manageactivities', \context_course::instance($courseid));
+    }
+
+    /**
      * Builds the failure result returned when the user may not edit the targeted activity.
      *
      * @return array Result structure with success false and the missing-capability message.

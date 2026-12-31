@@ -462,7 +462,7 @@ class tab_collection implements renderable, templatable {
     }
 
     /**
-     * Return LP-eligible activities (local_latepenalty_rules.enabled = 1) for this block's course.
+     * Return LP-eligible activities (those with an enabled late penalty rule) for this block's course.
      *
      * Memoised: the result is identical on every call within a single render (it does not
      * depend on which item is being processed), so a caller inside a per-item loop does not
@@ -475,28 +475,13 @@ class tab_collection implements renderable, templatable {
             return $this->lpactivitiescache;
         }
 
-        global $DB;
-
         $coursecontext = \context_block::instance($this->instanceid)->get_course_context();
-        $courseid      = $coursecontext->instanceid;
-        $modinfo       = get_fast_modinfo($courseid);
-        $coursecmids   = array_keys($modinfo->get_cms());
+        $cms           = get_fast_modinfo($coursecontext->instanceid)->get_cms();
 
         $activities = [];
-        if (!empty($coursecmids)) {
-            [$insql, $inparams] = $DB->get_in_or_equal($coursecmids, SQL_PARAMS_NAMED);
-            $rules = $DB->get_records_select('local_latepenalty_rules', "enabled = 1 AND cmid $insql", $inparams);
-
-            foreach ($rules as $rule) {
-                try {
-                    $cm = $modinfo->get_cm($rule->cmid);
-                    if (!$cm->uservisible) {
-                        continue;
-                    }
-                    $activities[$rule->cmid] = \block_playerhud\utils::plain_string($cm->name);
-                } catch (\moodle_exception $e) {
-                    continue;
-                }
+        foreach (\block_playerhud\local\latepenalty_bridge::get_enabled_rules(array_keys($cms)) as $rule) {
+            if ($cms[$rule->cmid]->uservisible) {
+                $activities[$rule->cmid] = \block_playerhud\utils::plain_string($cms[$rule->cmid]->name);
             }
         }
 

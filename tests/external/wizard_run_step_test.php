@@ -2175,4 +2175,188 @@ final class wizard_run_step_test extends external_base_testcase {
         $this->expectExceptionMessage(get_string('wizard_run_undone', 'block_playerhud'));
         wizard_run_step::execute($this->instanceid, $this->course->id, $runid, 'playercoin', '');
     }
+
+    /** @var string[] Tables of what the wizard creates, all with the block instance in blockinstanceid. */
+    private const CREATED_TABLES = [
+        'block_playerhud_items',
+        'block_playerhud_drops',
+        'block_playerhud_quests',
+        'block_playerhud_trades',
+        'block_playerhud_chapters',
+        'block_playerhud_classes',
+    ];
+
+    /**
+     * Counts what an instance has and what a run recorded, table by table.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param int $runid Run ID.
+     * @return array[] Rows of the instance and rows recorded by the run, keyed by table.
+     */
+    private function count_created(int $instanceid, int $runid): array {
+        global $DB;
+
+        $counts = [];
+        foreach (self::CREATED_TABLES as $table) {
+            $counts[$table] = [
+                $DB->count_records($table, ['blockinstanceid' => $instanceid]),
+                $DB->count_records('block_playerhud_wizard_objects', ['runid' => $runid, 'objecttable' => $table]),
+            ];
+        }
+        return $counts;
+    }
+
+    /**
+     * Provides steps and the write that fails the first time each one runs.
+     *
+     * @return array[] Step type, table of the failing write and its method.
+     */
+    public static function interrupted_step_provider(): array {
+        return [
+            'PlayerCoin without its drop' => ['playercoin', 'block_playerhud_drops', 'insert_record'],
+            'Pill without its drops' => ['pill', 'block_playerhud_drops', 'insert_record'],
+            'Pill trade without its mission' => ['pill', 'block_playerhud_quests', 'insert_record'],
+            'secret item without its drop' => ['secret_drops', 'block_playerhud_drops', 'insert_record'],
+            'progress item without its drop' => ['progress_item', 'block_playerhud_drops', 'insert_record'],
+            'deadline item without its mission' => ['latepenalty', 'block_playerhud_quests', 'insert_record'],
+            'avatars out of the run' => ['avatars', 'block_playerhud_wizard_objects', 'insert_records'],
+            'missions out of the run' => ['missions', 'block_playerhud_wizard_objects', 'insert_records'],
+            'classes out of the run' => ['rpg', 'block_playerhud_wizard_objects', 'insert_records'],
+            'chapter without its scenes' => ['rpg', 'block_playerhud_story_nodes', 'insert_record'],
+        ];
+    }
+
+    /**
+     * A step that stopped halfway and is tried again ends with the same as one that never stopped, all of it recorded
+     * in the run.
+     *
+     * @dataProvider interrupted_step_provider
+     * @param string $steptype Step type.
+     * @param string $table Table of the write that fails.
+     * @param string $method Method of the write that fails.
+     */
+    public function test_step_tried_again_after_stopping_halfway_creates_everything(
+        string $steptype,
+        string $table,
+        string $method
+    ): void {
+        if ($steptype === 'latepenalty' && !class_exists('\local_latepenalty\recalculator')) {
+            $this->markTestSkipped('Requires local_latepenalty.');
+        }
+        // The step rolls its transaction back.
+        $this->preventResetByRollback();
+
+        $cleaninstanceid = $this->create_block_instance();
+        $cleanrunid = \block_playerhud\local\wizard::start_run($cleaninstanceid, 2, []);
+        $clean = wizard_run_step::execute($cleaninstanceid, $this->course->id, $cleanrunid, $steptype, '');
+        $this->assertTrue($clean['success'], $clean['message']);
+
+        $runid = $this->start_empty_run();
+        $failed = \block_playerhud\tests\racing_database::run(
+            $table,
+            static fn() => throw new \moodle_exception('error'),
+            fn(): array => wizard_run_step::execute($this->instanceid, $this->course->id, $runid, $steptype, ''),
+            [$method]
+        );
+        $this->assertFalse($failed['success']);
+
+        $retried = wizard_run_step::execute($this->instanceid, $this->course->id, $runid, $steptype, '');
+
+        $this->assertTrue($retried['success'], $retried['message']);
+        $created = $this->count_created($this->instanceid, $runid);
+        $this->assertGreaterThan(0, array_sum(array_column($created, 0)));
+        $this->assertSame($this->count_created($cleaninstanceid, $cleanrunid), $created);
+        $this->assertSame(array_column($created, 0), array_column($created, 1));
+    }
+
+    /**
+     * Provides the steps that create a drop and place it.
+     *
+     * @return array[] Step type.
+     */
+    public static function placing_step_provider(): array {
+        return ['PlayerCoin' => ['playercoin'], 'Pill' => ['pill'], 'secret item' => ['secret_drops']];
+    }
+
+    /**
+     * Someone who runs the game but may not edit activities still gets the drops, waiting to be placed, and is told so.
+     *
+     * @dataProvider placing_step_provider
+     * @param string $steptype Step type.
+     */
+    public function test_drops_wait_when_the_user_may_not_edit_activities(string $steptype): void {
+        global $DB;
+
+        $this->getDataGenerator()->create_module('forum', ['course' => $this->course->id, 'type' => 'news', 'intro' => 'Hi']);
+        $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $this->setUser($this->create_teacher_without_activity_editing());
+
+        $runid = $this->start_empty_run();
+        $result = wizard_run_step::execute(
+            instanceid: $this->instanceid,
+            courseid: $this->course->id,
+            runid: $runid,
+            steptype: $steptype,
+            theme: '',
+            islaststep: true
+        );
+
+        $this->assertTrue($result['success'], $result['message']);
+        $drops = $DB->count_records('block_playerhud_drops', ['blockinstanceid' => $this->instanceid]);
+        $this->assertGreaterThan(0, $drops);
+        $this->assertSame(get_string('wizard_pending_drops_note', 'block_playerhud', $drops), $result['message']);
+        $this->assertSame('Hi', $DB->get_field('forum', 'intro', ['course' => $this->course->id]));
+    }
+
+    /**
+     * The distribution step explains the missing permission instead of failing.
+     */
+    public function test_auto_distribute_step_explains_the_missing_permission(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $this->setUser($this->create_teacher_without_activity_editing());
+        $runid = $this->start_empty_run();
+        $dropids = wizard_run_step::execute(
+            $this->instanceid,
+            $this->course->id,
+            $runid,
+            'progress_item',
+            ''
+        )['drop_ids'];
+
+        $result = wizard_run_step::execute(
+            instanceid: $this->instanceid,
+            courseid: $this->course->id,
+            runid: $runid,
+            steptype: 'auto_distribute',
+            theme: '',
+            dropids: $dropids
+        );
+
+        $this->assertTrue($result['success'], $result['message']);
+        $this->assertSame(\block_playerhud\utils::activity_permission_failure()['message'], $result['message']);
+        $this->assertStringNotContainsString('PLAYERHUD_DROP', $DB->get_field('page', 'content', ['id' => $page->id]));
+    }
+
+    /**
+     * Creates a teacher who may manage the block but not the activities of the course.
+     *
+     * @return \stdClass The user record.
+     */
+    private function create_teacher_without_activity_editing(): \stdClass {
+        global $DB;
+
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        assign_capability(
+            'moodle/course:manageactivities',
+            CAP_PROHIBIT,
+            $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST),
+            \context_course::instance($this->course->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+
+        return $teacher;
+    }
 }

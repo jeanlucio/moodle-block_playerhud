@@ -85,7 +85,7 @@ class edit_quest_form extends \moodleform {
         $modinfo = get_fast_modinfo($courseid);
         foreach ($modinfo->get_cms() as $cm) {
             if ($cm->visible && $cm->completion > 0) {
-                $activityoptions[$cm->id] = format_string($cm->name) . ' (' . $cm->modname . ')';
+                $activityoptions[$cm->id] = format_string($cm->name) . ' (' . $cm->modfullname . ')';
             }
         }
 
@@ -98,7 +98,7 @@ class edit_quest_form extends \moodleform {
             $activityoptions[$currentcmid] = get_string(
                 'quest_activity_unavailable',
                 'block_playerhud',
-                format_string($currentcm->name) . ' (' . $currentcm->modname . ')'
+                format_string($currentcm->name) . ' (' . $currentcm->modfullname . ')'
             );
         }
 

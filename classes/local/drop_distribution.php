@@ -83,6 +83,12 @@ class drop_distribution {
             if (!$includelabels && $cm->modname === 'label') {
                 continue;
             }
+            // A question bank (Moodle 5.0 and later) is never shown on the course page and its description is shown
+            // nowhere, so nobody could collect a drop placed there. The feature is named by its value because the
+            // FEATURE_CAN_DISPLAY constant does not exist in Moodle 4.5.
+            if (!plugin_supports('mod', $cm->modname, 'candisplay', true)) {
+                continue;
+            }
             $columns = $DB->get_columns($cm->modname);
             if (!isset($columns['intro']) && !isset($columns['content'])) {
                 continue;

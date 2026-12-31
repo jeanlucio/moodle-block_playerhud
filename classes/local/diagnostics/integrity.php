@@ -294,7 +294,7 @@ class integrity {
             return ['file' => '', 'instances' => 0, 'rows' => 0];
         }
 
-        [$path, $filename] = self::new_backup_path();
+        [$path, $filename] = static::new_backup_path();
         $handle = fopen($path, 'w');
         if ($handle === false) {
             throw new \moodle_exception('diag_backup_failed', 'block_playerhud');
@@ -303,7 +303,7 @@ class integrity {
         $rows = 0;
         $transaction = $DB->start_delegated_transaction();
         try {
-            fwrite($handle, '{"created":' . time() . ',"instances":' . json_encode($selected) . ',"tables":{');
+            self::write($handle, '{"created":' . time() . ',"instances":' . json_encode($selected) . ',"tables":{');
             $first = true;
 
             if (!empty($selected)) {
@@ -321,8 +321,10 @@ class integrity {
                 $DB->delete_records_select($table, $condition);
             }
 
-            fwrite($handle, '}}');
-            fclose($handle);
+            self::write($handle, '}}');
+            if (!fflush($handle) || !fclose($handle)) {
+                throw new \moodle_exception('diag_backup_failed', 'block_playerhud');
+            }
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             if (is_resource($handle)) {
@@ -400,17 +402,34 @@ class integrity {
             return 0;
         }
 
-        fwrite($handle, ($first ? '' : ',') . json_encode($kind . ':' . $table) . ':[');
+        self::write($handle, ($first ? '' : ',') . json_encode($kind . ':' . $table) . ':[');
         $first = false;
         $count = 0;
         foreach ($recordset as $record) {
-            fwrite($handle, ($count > 0 ? ',' : '') . json_encode($record));
+            self::write($handle, $count > 0 ? ',' : '');
+            self::write($handle, json_encode($record));
             $count++;
         }
         $recordset->close();
-        fwrite($handle, ']');
+        self::write($handle, ']');
 
         return $count;
+    }
+
+    /**
+     * Writes a piece of the backup, stopping the cleanup when it was not saved whole.
+     *
+     * A full disk makes fwrite() return less than it was given without throwing anything: unless it is checked here, the
+     * rows would be deleted with nothing left of them.
+     *
+     * @param resource $handle Open backup file.
+     * @param string|false $text The text to write; false when a row could not be encoded.
+     * @return void
+     */
+    private static function write($handle, string|false $text): void {
+        if ($text === false || (int) @fwrite($handle, $text) !== strlen($text)) {
+            throw new \moodle_exception('diag_backup_failed', 'block_playerhud');
+        }
     }
 
     /**
@@ -441,7 +460,7 @@ class integrity {
      *
      * @return array [string $path, string $filename]
      */
-    private static function new_backup_path(): array {
+    protected static function new_backup_path(): array {
         $filename = 'orphans-' . date('Ymd-His') . '-' . bin2hex(random_bytes(2)) . '.json';
         return [self::get_backup_dir() . '/' . $filename, $filename];
     }

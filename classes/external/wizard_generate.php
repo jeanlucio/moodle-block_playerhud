@@ -405,18 +405,32 @@ class wizard_generate {
         $createdquests = [];
         $createdids = [];
 
-        foreach ($selected as $index => $suggestion) {
-            $suggestion['name'] = self::resolve_mission_name($suggestion, $courseid, $tonekey);
-            $missionxp = $missionxpshares[$index] ?? 0;
-            $record = \block_playerhud\quest::build_record_from_suggestion($instanceid, $suggestion, $missionxp);
-            $questid = (int) $DB->insert_record('block_playerhud_quests', $record);
-            $createdids[] = $questid;
-            $createdquests[] = $record->name;
-        }
+        // Together: a retry finds the recorded missions and stops there, so a part of them must never be left behind.
+        \block_playerhud\utils::in_transaction(function () use (
+            $selected,
+            $missionxpshares,
+            $instanceid,
+            $courseid,
+            $tonekey,
+            $runid,
+            &$createdids,
+            &$createdquests
+        ): void {
+            global $DB;
 
-        if (!empty($createdids)) {
-            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_quests', $createdids);
-        }
+            foreach ($selected as $index => $suggestion) {
+                $suggestion['name'] = self::resolve_mission_name($suggestion, $courseid, $tonekey);
+                $missionxp = $missionxpshares[$index] ?? 0;
+                $record = \block_playerhud\quest::build_record_from_suggestion($instanceid, $suggestion, $missionxp);
+                $questid = (int) $DB->insert_record('block_playerhud_quests', $record);
+                $createdids[] = $questid;
+                $createdquests[] = $record->name;
+            }
+
+            if (!empty($createdids)) {
+                \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_quests', $createdids);
+            }
+        });
 
         return $createdquests;
     }
@@ -425,50 +439,42 @@ class wizard_generate {
      * Creates the PlayerCoin item, auto-distributes its drop into the course news forum
      * and records both in the run.
      *
-     * The drop is only attempted right after the item itself was just created — PlayerCoin
-     * already existing means a previous run (or the manual Items tab) already decided whether
-     * to set up the forum drop, so this never risks inserting a second one on a rerun. A
-     * missing news forum is a tolerated no-op, same as the manual flow in the Items tab.
+     * The drop is only created together with the item — PlayerCoin already existing means a
+     * previous run (or the manual Items tab) already decided whether to set up the forum drop,
+     * so this never risks inserting a second one on a rerun. A missing news forum, or one the
+     * user may not edit, is a tolerated no-op.
      *
      * @param int $instanceid Block instance ID.
      * @param int $courseid Course ID.
      * @param int $runid Wizard run ID.
      * @param bool $distribute Whether to also insert the drop into the course news forum. The drop is
-     *     created either way: without a news forum, or when told not to place it, it waits in
-     *     "Distribute drops".
+     *     created either way: without a news forum the user may edit, or when told not to place it, it
+     *     waits in "Distribute drops".
      * @return string[] Names of the created items (empty if PlayerCoin already existed).
      */
     public static function generate_playercoin(int $instanceid, int $courseid, int $runid, bool $distribute = true): array {
-        $result = \block_playerhud\external\create_playercoin::execute($instanceid, $courseid);
+        // Together: a retry finds the coin and stops there, so a coin must never be left behind without its drop.
+        $drop = \block_playerhud\utils::in_transaction(static function () use ($instanceid, $courseid, $runid): ?array {
+            $result = \block_playerhud\external\create_playercoin::execute($instanceid, $courseid);
+            if (empty($result['created'])) {
+                return null;
+            }
 
-        if (empty($result['created'])) {
+            $drop = \block_playerhud\external\setup_playercoin_drop::create_drop($instanceid, $result['itemid']);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$result['itemid']]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$drop['dropid']]);
+
+            return $drop;
+        });
+        if ($drop === null) {
             return [];
         }
 
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$result['itemid']]);
-
-        $placed = false;
         if ($distribute) {
-            $dropresult = \block_playerhud\external\setup_playercoin_drop::execute(
-                $instanceid,
-                $courseid,
-                $result['itemid']
-            );
-            if (!empty($dropresult['success']) && !empty($dropresult['dropid'])) {
-                $placed = true;
-                \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$dropresult['dropid']]);
-                \block_playerhud\local\wizard::record_shortcode(
-                    $runid,
-                    $dropresult['dropid'],
-                    $dropresult['cmid'],
-                    'intro'
-                );
+            $cmid = \block_playerhud\external\setup_playercoin_drop::place_drop($courseid, $drop['code']);
+            if ($cmid !== null) {
+                \block_playerhud\local\wizard::record_shortcode($runid, $drop['dropid'], $cmid, 'intro');
             }
-        }
-
-        if (!$placed) {
-            $pending = \block_playerhud\external\setup_playercoin_drop::create_drop($instanceid, $result['itemid']);
-            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$pending['dropid']]);
         }
 
         return ['PlayerCoin'];
@@ -483,11 +489,16 @@ class wizard_generate {
      * @return string[] Names of the created avatar items.
      */
     public static function generate_avatars(int $instanceid, int $courseid, int $runid): array {
-        $result = \block_playerhud\external\create_avatar_pack::create_missing_avatars($instanceid);
+        $result = \block_playerhud\utils::in_transaction(static function () use ($instanceid, $runid): array {
+            $result = \block_playerhud\external\create_avatar_pack::create_missing_avatars($instanceid);
+            \block_playerhud\local\wizard::record_objects(
+                $runid,
+                'block_playerhud_items',
+                $result['created_item_ids']
+            );
 
-        if (!empty($result['created_item_ids'])) {
-            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', $result['created_item_ids']);
-        }
+            return $result;
+        });
 
         return $result['created_item_names'] ?? [];
     }
@@ -510,14 +521,30 @@ class wizard_generate {
 
         $createdtrades = [];
         foreach ($suggestions as $suggestion) {
-            $result = \block_playerhud\game::create_trade_from_suggestion($instanceid, $suggestion);
-            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trades', $result['tradeid']);
-            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trade_reqs', $result['reqid']);
-            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_trade_rewards', $result['rewardids']);
+            self::create_recorded_trade($instanceid, $suggestion, $runid);
             $createdtrades[] = $suggestion['name'];
         }
 
         return $createdtrades;
+    }
+
+    /**
+     * Creates a trade and records it in the run, both or neither.
+     *
+     * @param int $instanceid Block instance ID.
+     * @param array $suggestion Trade suggestion, as taken by `game::create_trade_from_suggestion()`.
+     * @param int $runid Wizard run ID.
+     * @return int The new trade's ID.
+     */
+    private static function create_recorded_trade(int $instanceid, array $suggestion, int $runid): int {
+        return \block_playerhud\utils::in_transaction(static function () use ($instanceid, $suggestion, $runid): int {
+            $result = \block_playerhud\game::create_trade_from_suggestion($instanceid, $suggestion);
+            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trades', $result['tradeid']);
+            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trade_reqs', $result['reqid']);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_trade_rewards', $result['rewardids']);
+
+            return (int) $result['tradeid'];
+        });
     }
 
     /** @var int Knowledge Pill quantity the Book trade costs — always leaves exactly 1 spare. */
@@ -583,25 +610,36 @@ class wizard_generate {
             'cost_qty' => self::PILL_TRADE_COST,
             'rewards' => [['id' => $book->id, 'qty' => 1]],
         ];
-        $result = \block_playerhud\game::create_trade_from_suggestion($instanceid, $suggestion);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trades', $result['tradeid']);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trade_reqs', $result['reqid']);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_trade_rewards', $result['rewardids']);
+        // Together: a retry finds the trade and stops there, so it must never be left behind without its mission.
+        $questname = \block_playerhud\utils::in_transaction(static function () use (
+            $instanceid,
+            $suggestion,
+            $runid,
+            $tradename,
+            $bonusxp,
+            $book
+        ): string {
+            global $DB;
 
-        $questsuggestion = [
-            'type' => \block_playerhud\quest::TYPE_SPECIFIC_TRADE,
-            'requirement' => 1,
-            'req_itemid' => $result['tradeid'],
-            'name' => get_string('wizard_book_quest_name', 'block_playerhud', $tradename),
-            'reward_xp' => $bonusxp,
-            'image_todo' => $book->image,
-            'image_done' => $book->image,
-        ];
-        $questrecord = \block_playerhud\quest::build_record_from_suggestion($instanceid, $questsuggestion);
-        $questid = (int) $DB->insert_record('block_playerhud_quests', $questrecord);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_quests', $questid);
+            $tradeid = self::create_recorded_trade($instanceid, $suggestion, $runid);
 
-        return ['trade_name' => $tradename, 'quest_name' => $questrecord->name];
+            $questsuggestion = [
+                'type' => \block_playerhud\quest::TYPE_SPECIFIC_TRADE,
+                'requirement' => 1,
+                'req_itemid' => $tradeid,
+                'name' => get_string('wizard_book_quest_name', 'block_playerhud', $tradename),
+                'reward_xp' => $bonusxp,
+                'image_todo' => $book->image,
+                'image_done' => $book->image,
+            ];
+            $questrecord = \block_playerhud\quest::build_record_from_suggestion($instanceid, $questsuggestion);
+            $questid = (int) $DB->insert_record('block_playerhud_quests', $questrecord);
+            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_quests', $questid);
+
+            return $questrecord->name;
+        });
+
+        return ['trade_name' => $tradename, 'quest_name' => $questname];
     }
 
     /**
@@ -633,14 +671,21 @@ class wizard_generate {
 
         $pack = \block_playerhud\local\rpg_archetypes::get_pack($tonekey);
 
-        $classresult = \block_playerhud\external\create_class_pack::execute($instanceid, $courseid, $tonekey);
-        if (!empty($classresult['created_class_ids'])) {
+        $classresult = \block_playerhud\utils::in_transaction(static function () use (
+            $instanceid,
+            $courseid,
+            $tonekey,
+            $runid
+        ): array {
+            $result = \block_playerhud\external\create_class_pack::execute($instanceid, $courseid, $tonekey);
             \block_playerhud\local\wizard::record_objects(
                 $runid,
                 'block_playerhud_classes',
-                $classresult['created_class_ids']
+                $result['created_class_ids']
             );
-        }
+
+            return $result;
+        });
         $classnames = $classresult['created_class_names'] ?? [];
 
         // Chapter 1 already exists for this tone (e.g. the module was run before): the class
@@ -668,56 +713,62 @@ class wizard_generate {
             $classidsbyrole[$role] = isset($classidsbyname[$name]) ? (int) $classidsbyname[$name]->id : 0;
         }
 
-        $transaction = $DB->start_delegated_transaction();
+        \block_playerhud\utils::in_transaction(static function () use (
+            $instanceid,
+            $chaptertitle,
+            $pack,
+            $classidsbyrole,
+            $runid
+        ): void {
+            global $DB;
 
-        $chapter = new \stdClass();
-        $chapter->blockinstanceid = $instanceid;
-        $chapter->title = $chaptertitle;
-        $chapter->intro_text = '';
-        $chapter->unlock_date = 0;
-        $chapter->required_level = 0;
-        $chapter->sortorder = \block_playerhud\controller\chapters::next_sortorder($instanceid);
-        $chapter->timecreated = time();
-        $chapter->timemodified = $chapter->timecreated;
-        $chapterid = (int) $DB->insert_record('block_playerhud_chapters', $chapter);
+            $chapter = new \stdClass();
+            $chapter->blockinstanceid = $instanceid;
+            $chapter->title = $chaptertitle;
+            $chapter->intro_text = '';
+            $chapter->unlock_date = 0;
+            $chapter->required_level = 0;
+            $chapter->sortorder = \block_playerhud\controller\chapters::next_sortorder($instanceid);
+            $chapter->timecreated = time();
+            $chapter->timemodified = $chapter->timecreated;
+            $chapterid = (int) $DB->insert_record('block_playerhud_chapters', $chapter);
 
-        $nodeids = [];
-        foreach ($pack['nodes'] as $index => $nodedata) {
-            $node = new \stdClass();
-            $node->chapterid = $chapterid;
-            $node->content = $nodedata['content'];
-            $node->is_start = $nodedata['is_start'] ? 1 : 0;
-            $node->timecreated = $chapter->timecreated;
-            $node->timemodified = $chapter->timecreated;
-            $nodeids[$index] = (int) $DB->insert_record('block_playerhud_story_nodes', $node);
-        }
-
-        $choiceids = [];
-        foreach ($pack['nodes'] as $index => $nodedata) {
-            foreach ($nodedata['choices'] as $choicedata) {
-                $choice = new \stdClass();
-                $choice->nodeid = $nodeids[$index];
-                $choice->text = $choicedata['text'];
-                $choice->next_nodeid = $nodeids[$choicedata['target']];
-                $choice->req_class_id = 0;
-                $choice->req_karma_min = 0;
-                $choice->karma_delta = \block_playerhud\game::clamp_karma((int) ($choicedata['karma_delta'] ?? 0));
-                $choice->set_class_id = isset($choicedata['class_role'])
-                    ? $classidsbyrole[$choicedata['class_role']]
-                    : 0;
-                $choice->cost_itemid = 0;
-                $choice->cost_item_qty = 1;
-                $choice->timecreated = $chapter->timecreated;
-                $choice->timemodified = $chapter->timecreated;
-                $choiceids[] = (int) $DB->insert_record('block_playerhud_choices', $choice);
+            $nodeids = [];
+            foreach ($pack['nodes'] as $index => $nodedata) {
+                $node = new \stdClass();
+                $node->chapterid = $chapterid;
+                $node->content = $nodedata['content'];
+                $node->is_start = $nodedata['is_start'] ? 1 : 0;
+                $node->timecreated = $chapter->timecreated;
+                $node->timemodified = $chapter->timecreated;
+                $nodeids[$index] = (int) $DB->insert_record('block_playerhud_story_nodes', $node);
             }
-        }
 
-        $transaction->allow_commit();
+            $choiceids = [];
+            foreach ($pack['nodes'] as $index => $nodedata) {
+                foreach ($nodedata['choices'] as $choicedata) {
+                    $choice = new \stdClass();
+                    $choice->nodeid = $nodeids[$index];
+                    $choice->text = $choicedata['text'];
+                    $choice->next_nodeid = $nodeids[$choicedata['target']];
+                    $choice->req_class_id = 0;
+                    $choice->req_karma_min = 0;
+                    $choice->karma_delta = \block_playerhud\game::clamp_karma((int) ($choicedata['karma_delta'] ?? 0));
+                    $choice->set_class_id = isset($choicedata['class_role'])
+                        ? $classidsbyrole[$choicedata['class_role']]
+                        : 0;
+                    $choice->cost_itemid = 0;
+                    $choice->cost_item_qty = 1;
+                    $choice->timecreated = $chapter->timecreated;
+                    $choice->timemodified = $chapter->timecreated;
+                    $choiceids[] = (int) $DB->insert_record('block_playerhud_choices', $choice);
+                }
+            }
 
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_chapters', [$chapterid]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_story_nodes', array_values($nodeids));
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_choices', $choiceids);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_chapters', [$chapterid]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_story_nodes', array_values($nodeids));
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_choices', $choiceids);
+        });
 
         return ['class_names' => $classnames, 'chapter_title' => $chaptertitle];
     }
@@ -755,36 +806,43 @@ class wizard_generate {
             return ['names' => [], 'drop_ids' => []];
         }
 
-        $now = time();
-        $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
-            'blockinstanceid' => $instanceid,
-            'name' => $name,
-            'image' => $emoji,
-            'description' => get_string('wizard_progress_item_desc_text', 'block_playerhud'),
-            'xp' => 0,
-            'enabled' => 1,
-            'tradable' => 0,
-            'secret' => 0,
-            'required_class_id' => '0',
-            'action_type' => '',
-            'action_value' => '',
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
+        // Together: a retry finds the item and stops there, so it must never be left behind without its drop.
+        $dropid = \block_playerhud\utils::in_transaction(static function () use ($instanceid, $name, $emoji, $runid): int {
+            global $DB;
 
-        $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
-            'blockinstanceid' => $instanceid,
-            'itemid' => $itemid,
-            'name' => $name,
-            'maxusage' => 0,
-            'respawntime' => 3600,
-            'code' => \block_playerhud\utils::generate_drop_code($instanceid),
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
+            $now = time();
+            $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $instanceid,
+                'name' => $name,
+                'image' => $emoji,
+                'description' => get_string('wizard_progress_item_desc_text', 'block_playerhud'),
+                'xp' => 0,
+                'enabled' => 1,
+                'tradable' => 0,
+                'secret' => 0,
+                'required_class_id' => '0',
+                'action_type' => '',
+                'action_value' => '',
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
 
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$dropid]);
+            $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
+                'blockinstanceid' => $instanceid,
+                'itemid' => $itemid,
+                'name' => $name,
+                'maxusage' => 0,
+                'respawntime' => 3600,
+                'code' => \block_playerhud\utils::generate_drop_code($instanceid),
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$dropid]);
+
+            return $dropid;
+        });
 
         return ['names' => [$name], 'drop_ids' => [$dropid]];
     }
@@ -859,38 +917,6 @@ class wizard_generate {
         $bookemoji = self::book_emoji($tonekey);
         $now = time();
 
-        $pillid = (int) $DB->insert_record('block_playerhud_items', (object) [
-            'blockinstanceid' => $instanceid,
-            'name' => $pillname,
-            'image' => $pillemoji,
-            'description' => get_string('wizard_pill_desc_text', 'block_playerhud'),
-            'xp' => 0,
-            'enabled' => 1,
-            'tradable' => 0,
-            'secret' => 0,
-            'required_class_id' => '0',
-            'action_type' => 'knowledge_pill',
-            'action_value' => '',
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        $bookid = (int) $DB->insert_record('block_playerhud_items', (object) [
-            'blockinstanceid' => $instanceid,
-            'name' => $bookname,
-            'image' => $bookemoji,
-            'description' => get_string('wizard_book_desc_text', 'block_playerhud'),
-            'xp' => 0,
-            'enabled' => 1,
-            'tradable' => 0,
-            'secret' => 0,
-            'required_class_id' => '0',
-            'action_type' => 'knowledge_book',
-            'action_value' => '',
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$pillid, $bookid]);
-
         // The Pill's drops are created whether or not they are placed: one per eligible activity
         // with the quotas spread as before, or PILL_PENDING_SPOTS drops when the course has no
         // activities yet. Not placing them leaves them waiting in "Distribute drops".
@@ -900,41 +926,97 @@ class wizard_generate {
             $modules ? count($modules) : self::PILL_PENDING_SPOTS
         );
 
-        $dropids = [];
-        $items = [];
-        foreach ($quotas as $i => $quota) {
-            if ($quota === 0) {
-                // More eligible activities than PILL_TARGET: the evenly-spread quotas leave
-                // some activities at 0 — skip them rather than plant a maxusage-0 drop.
-                continue;
-            }
-            $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
+        // Placing needs a permission that creating does not: without it the drops wait too.
+        $place = $distribute && $modules && \block_playerhud\utils::can_edit_course_activities($courseid);
+
+        // Together, and before placing: a retry finds the Pill and stops there, so it must never be left behind
+        // without its drops, nor the drops without their place in the run.
+        $items = \block_playerhud\utils::in_transaction(static function () use (
+            $instanceid,
+            $pillname,
+            $pillemoji,
+            $bookname,
+            $bookemoji,
+            $now,
+            $quotas,
+            $modules,
+            $place,
+            $runid
+        ): array {
+            global $DB;
+
+            $pillid = (int) $DB->insert_record('block_playerhud_items', (object) [
                 'blockinstanceid' => $instanceid,
-                'itemid' => $pillid,
                 'name' => $pillname,
-                'maxusage' => $quota,
-                'respawntime' => 3600,
-                'code' => \block_playerhud\utils::generate_drop_code($instanceid),
+                'image' => $pillemoji,
+                'description' => get_string('wizard_pill_desc_text', 'block_playerhud'),
+                'xp' => 0,
+                'enabled' => 1,
+                'tradable' => 0,
+                'secret' => 0,
+                'required_class_id' => '0',
+                'action_type' => 'knowledge_pill',
+                'action_value' => '',
                 'timecreated' => $now,
                 'timemodified' => $now,
             ]);
-            $dropids[] = $dropid;
+            $bookid = (int) $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $instanceid,
+                'name' => $bookname,
+                'image' => $bookemoji,
+                'description' => get_string('wizard_book_desc_text', 'block_playerhud'),
+                'xp' => 0,
+                'enabled' => 1,
+                'tradable' => 0,
+                'secret' => 0,
+                'required_class_id' => '0',
+                'action_type' => 'knowledge_book',
+                'action_value' => '',
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$pillid, $bookid]);
 
-            if ($distribute && $modules) {
-                // Page modules never show their intro unless the teacher explicitly enabled
-                // "Display page description" — their content, in contrast, is always shown on
-                // the page's own view. Every other eligible module type shows its intro
-                // unconditionally on its own view page, regardless of the course-page "show
-                // description" setting.
-                $field = $modules[$i]['supports_content'] ? 'content' : 'intro';
-                $items[] = [
-                    'dropid' => $dropid,
-                    'cmid' => (int) $modules[$i]['cmid'],
-                    'field' => $field,
-                    'position' => 'top',
-                ];
+            $dropids = [];
+            $items = [];
+            foreach ($quotas as $i => $quota) {
+                if ($quota === 0) {
+                    // More eligible activities than PILL_TARGET: the evenly-spread quotas leave
+                    // some activities at 0 — skip them rather than plant a maxusage-0 drop.
+                    continue;
+                }
+                $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
+                    'blockinstanceid' => $instanceid,
+                    'itemid' => $pillid,
+                    'name' => $pillname,
+                    'maxusage' => $quota,
+                    'respawntime' => 3600,
+                    'code' => \block_playerhud\utils::generate_drop_code($instanceid),
+                    'timecreated' => $now,
+                    'timemodified' => $now,
+                ]);
+                $dropids[] = $dropid;
+
+                if ($place) {
+                    // Page modules never show their intro unless the teacher explicitly enabled
+                    // "Display page description" — their content, in contrast, is always shown on
+                    // the page's own view. Every other eligible module type shows its intro
+                    // unconditionally on its own view page, regardless of the course-page "show
+                    // description" setting.
+                    $field = $modules[$i]['supports_content'] ? 'content' : 'intro';
+                    $items[] = [
+                        'dropid' => $dropid,
+                        'cmid' => (int) $modules[$i]['cmid'],
+                        'field' => $field,
+                        'position' => 'top',
+                    ];
+                }
             }
-        }
+
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', $dropids);
+
+            return $items;
+        });
 
         if ($items) {
             // One call for the whole batch instead of one insert_drop_shortcode::execute()
@@ -950,10 +1032,6 @@ class wizard_generate {
                     );
                 }
             }
-        }
-
-        if (!empty($dropids)) {
-            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', $dropids);
         }
 
         return [$pillname, $bookname];
@@ -1002,39 +1080,47 @@ class wizard_generate {
             return [];
         }
 
-        $now = time();
-        $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
-            'blockinstanceid' => $instanceid,
-            'name' => $itemname,
-            'image' => self::secret_emoji($tonekey),
-            'description' => get_string('wizard_secret_desc_text', 'block_playerhud'),
-            'xp' => 0,
-            'enabled' => 1,
-            'tradable' => 0,
-            'secret' => 1,
-            'required_class_id' => '0',
-            'action_type' => '',
-            'action_value' => '',
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
+        // Together: a retry finds the item and stops there, so it must never be left behind without its drop.
+        $dropid = \block_playerhud\utils::in_transaction(static function () use ($instanceid, $itemname, $tonekey, $runid): int {
+            global $DB;
 
-        // The drop is created either way: without a news forum, or when told not to place it,
-        // it waits in "Distribute drops" for the teacher to put it somewhere.
-        $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
-            'blockinstanceid' => $instanceid,
-            'itemid' => $itemid,
-            'name' => $itemname,
-            'maxusage' => 1,
-            'respawntime' => 0,
-            'code' => \block_playerhud\utils::generate_drop_code($instanceid),
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$dropid]);
+            $now = time();
+            $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $instanceid,
+                'name' => $itemname,
+                'image' => self::secret_emoji($tonekey),
+                'description' => get_string('wizard_secret_desc_text', 'block_playerhud'),
+                'xp' => 0,
+                'enabled' => 1,
+                'tradable' => 0,
+                'secret' => 1,
+                'required_class_id' => '0',
+                'action_type' => '',
+                'action_value' => '',
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
 
-        $forumcmid = $distribute ? \block_playerhud\utils::find_news_forum_cmid($courseid) : null;
+            // The drop is created either way: without a news forum, or when told not to place it,
+            // it waits in "Distribute drops" for the teacher to put it somewhere.
+            $dropid = (int) $DB->insert_record('block_playerhud_drops', (object) [
+                'blockinstanceid' => $instanceid,
+                'itemid' => $itemid,
+                'name' => $itemname,
+                'maxusage' => 1,
+                'respawntime' => 0,
+                'code' => \block_playerhud\utils::generate_drop_code($instanceid),
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_drops', [$dropid]);
+
+            return $dropid;
+        });
+
+        $canplace = $distribute && \block_playerhud\utils::can_edit_course_activities($courseid);
+        $forumcmid = $canplace ? \block_playerhud\utils::find_news_forum_cmid($courseid) : null;
         if ($forumcmid !== null) {
             $result = \block_playerhud\external\insert_drop_shortcode::execute(
                 $instanceid,
@@ -1147,38 +1233,50 @@ class wizard_generate {
             return ['items' => [], 'quest_name' => ''];
         }
 
-        $now = time();
-        $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
-            'blockinstanceid' => $instanceid,
-            'name' => $itemname,
-            'image' => "\u{23F3}",
-            'description' => get_string('wizard_latepenalty_desc_text', 'block_playerhud'),
-            'xp' => 0,
-            'enabled' => 1,
-            'tradable' => 0,
-            'secret' => 0,
-            'required_class_id' => '0',
-            'action_type' => 'deadline_extension',
-            'action_value' => json_encode(['days' => self::LATEPENALTY_EXTENSION_DAYS, 'cmid' => 0]),
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
+        // Together: a retry finds the item and stops there, so it must never be left behind without its mission.
+        $questname = \block_playerhud\utils::in_transaction(static function () use (
+            $instanceid,
+            $itemname,
+            $bonusxp,
+            $runid
+        ): string {
+            global $DB;
 
-        $questsuggestion = [
-            'type' => \block_playerhud\quest::TYPE_LEVEL,
-            'requirement' => self::LATEPENALTY_QUEST_LEVEL,
-            'reward_itemid' => $itemid,
-            'name' => get_string('wizard_latepenalty_quest_name', 'block_playerhud', self::LATEPENALTY_QUEST_LEVEL),
-            'reward_xp' => $bonusxp,
-            'image_todo' => "\u{1F4C8}",
-            'image_done' => "\u{23F3}",
-        ];
-        $questrecord = \block_playerhud\quest::build_record_from_suggestion($instanceid, $questsuggestion);
-        $questid = (int) $DB->insert_record('block_playerhud_quests', $questrecord);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_quests', $questid);
+            $now = time();
+            $itemid = (int) $DB->insert_record('block_playerhud_items', (object) [
+                'blockinstanceid' => $instanceid,
+                'name' => $itemname,
+                'image' => "\u{23F3}",
+                'description' => get_string('wizard_latepenalty_desc_text', 'block_playerhud'),
+                'xp' => 0,
+                'enabled' => 1,
+                'tradable' => 0,
+                'secret' => 0,
+                'required_class_id' => '0',
+                'action_type' => 'deadline_extension',
+                'action_value' => json_encode(['days' => self::LATEPENALTY_EXTENSION_DAYS, 'cmid' => 0]),
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_items', [$itemid]);
 
-        return ['items' => [$itemname], 'quest_name' => $questrecord->name];
+            $questsuggestion = [
+                'type' => \block_playerhud\quest::TYPE_LEVEL,
+                'requirement' => self::LATEPENALTY_QUEST_LEVEL,
+                'reward_itemid' => $itemid,
+                'name' => get_string('wizard_latepenalty_quest_name', 'block_playerhud', self::LATEPENALTY_QUEST_LEVEL),
+                'reward_xp' => $bonusxp,
+                'image_todo' => "\u{1F4C8}",
+                'image_done' => "\u{23F3}",
+            ];
+            $questrecord = \block_playerhud\quest::build_record_from_suggestion($instanceid, $questsuggestion);
+            $questid = (int) $DB->insert_record('block_playerhud_quests', $questrecord);
+            \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_quests', $questid);
+
+            return $questrecord->name;
+        });
+
+        return ['items' => [$itemname], 'quest_name' => $questname];
     }
 
     /** @var int PlayerCoin quantity the Deadline Extension trade costs. */
@@ -1225,10 +1323,7 @@ class wizard_generate {
             'cost_qty' => self::LATEPENALTY_TRADE_COST,
             'rewards' => [['id' => $item->id, 'qty' => 1]],
         ];
-        $result = \block_playerhud\game::create_trade_from_suggestion($instanceid, $suggestion);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trades', $result['tradeid']);
-        \block_playerhud\local\wizard::record_object($runid, 'block_playerhud_trade_reqs', $result['reqid']);
-        \block_playerhud\local\wizard::record_objects($runid, 'block_playerhud_trade_rewards', $result['rewardids']);
+        self::create_recorded_trade($instanceid, $suggestion, $runid);
 
         return $tradename;
     }
@@ -1529,6 +1624,11 @@ class wizard_generate {
 
         if (empty($dropids)) {
             return '';
+        }
+
+        // Without the permission to edit activities the drops wait in "Distribute drops", and the teacher is told why.
+        if (!\block_playerhud\utils::can_edit_course_activities($courseid)) {
+            return \block_playerhud\utils::activity_permission_failure()['message'];
         }
 
         // Drop ids come from the client (accumulated from earlier wizard steps) and are not

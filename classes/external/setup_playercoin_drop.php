@@ -119,7 +119,53 @@ class setup_playercoin_drop extends external_api {
             MUST_EXIST
         );
 
-        // Find the news forum (Avisos) in this course.
+        $failure = null;
+        $forum = self::find_editable_news_forum($courseid, $failure);
+        if (!$forum) {
+            return $failure;
+        }
+
+        ['dropid' => $dropid, 'code' => $code] = self::create_drop($instanceid, $itemid);
+        self::write_shortcode($courseid, $forum, $code);
+
+        return [
+            'success' => true,
+            'message' => get_string('playercoin_drop_created', 'block_playerhud'),
+            'dropid'  => (int) $dropid,
+            'cmid'    => (int) $forum->cmid,
+        ];
+    }
+
+    /**
+     * Places a PlayerCoin drop that already exists in the course news forum.
+     *
+     * The caller must have checked that the user manages the block, and that the block and the drop belong to the course.
+     *
+     * @param int $courseid Course ID.
+     * @param string $code The drop's code.
+     * @return int|null The news forum's course module ID, or null when there is no news forum the user may edit.
+     */
+    public static function place_drop(int $courseid, string $code): ?int {
+        $forum = self::find_editable_news_forum($courseid);
+        if (!$forum) {
+            return null;
+        }
+
+        self::write_shortcode($courseid, $forum, $code);
+
+        return (int) $forum->cmid;
+    }
+
+    /**
+     * Finds the course's news forum, if the user may edit it.
+     *
+     * @param int $courseid Course ID.
+     * @param array|null $failure Set to the failure result of the web service when null is returned.
+     * @return \stdClass|null The forum's id, intro and cmid.
+     */
+    private static function find_editable_news_forum(int $courseid, ?array &$failure = null): ?\stdClass {
+        global $DB;
+
         $sql = "SELECT f.id, f.intro, cm.id AS cmid
                   FROM {forum} f
                   JOIN {course_modules} cm ON cm.instance = f.id
@@ -131,19 +177,33 @@ class setup_playercoin_drop extends external_api {
         $forum = $forums ? reset($forums) : null;
 
         if (!$forum) {
-            return [
+            $failure = [
                 'success' => false,
                 'message' => get_string('playercoin_drop_noforum', 'block_playerhud'),
             ];
+            return null;
         }
 
-        // The news forum's description is rewritten below: the forum itself can forbid editing
+        // The news forum's description is about to be rewritten: the forum itself can forbid editing
         // through a role override even when the course allows it.
         if (!\block_playerhud\utils::can_edit_activity((int) $forum->cmid)) {
-            return \block_playerhud\utils::activity_permission_failure();
+            $failure = \block_playerhud\utils::activity_permission_failure();
+            return null;
         }
 
-        ['dropid' => $dropid, 'code' => $code] = self::create_drop($instanceid, $itemid);
+        return $forum;
+    }
+
+    /**
+     * Writes the drop's shortcode at the end of the news forum's description.
+     *
+     * @param int $courseid Course ID.
+     * @param \stdClass $forum The forum's id, intro and cmid.
+     * @param string $code The drop's code.
+     * @return void
+     */
+    private static function write_shortcode(int $courseid, \stdClass $forum, string $code): void {
+        global $DB;
 
         // Image only: the coin is a single recognisable picture, a full card would crowd the forum's description.
         $shortcode = '[PLAYERHUD_DROP code=' . $code . ' mode=image]';
@@ -162,13 +222,6 @@ class setup_playercoin_drop extends external_api {
         rebuild_course_cache($courseid, true);
         \block_playerhud\utils::refresh_activity_events('forum', (int) $forum->cmid, $courseid);
         \core\event\course_module_updated::create_from_cm(get_fast_modinfo($courseid)->get_cm($forum->cmid))->trigger();
-
-        return [
-            'success' => true,
-            'message' => get_string('playercoin_drop_created', 'block_playerhud'),
-            'dropid'  => (int) $dropid,
-            'cmid'    => (int) $forum->cmid,
-        ];
     }
 
     /**

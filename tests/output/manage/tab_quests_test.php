@@ -431,7 +431,8 @@ final class tab_quests_test extends advanced_testcase {
         $tab->process();
         $html = $tab->display();
 
-        $option = get_string('quest_activity_unavailable', 'block_playerhud', 'Week one (page)');
+        $label = 'Week one (' . get_string('modulename', 'mod_page') . ')';
+        $option = get_string('quest_activity_unavailable', 'block_playerhud', $label);
         $pattern = '~<option value="' . $cmid . '"\s+selected[^>]*>\s*' . preg_quote($option, '~') . '~';
         $this->assertSame($kept ? 1 : 0, preg_match($pattern, $html));
 

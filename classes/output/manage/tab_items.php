@@ -887,30 +887,16 @@ class tab_items implements renderable {
     }
 
     /**
-     * Return LP-eligible activities (those with local_latepenalty_rules.enabled = 1) for this course.
+     * Return LP-eligible activities (those with an enabled late penalty rule) for this course.
      *
      * @return array cmid => activity name map.
      */
     protected function get_lp_activities(): array {
-        global $DB;
+        $cms = get_fast_modinfo($this->courseid)->get_cms();
 
-        $modinfo = get_fast_modinfo($this->courseid);
-        $coursecmids = array_keys($modinfo->get_cms());
-
-        // The rules table is site-wide: ask only for this course's activities.
         $activities = [];
-        if (!empty($coursecmids)) {
-            [$insql, $inparams] = $DB->get_in_or_equal($coursecmids, SQL_PARAMS_NAMED);
-            $rules = $DB->get_records_select('local_latepenalty_rules', "enabled = 1 AND cmid $insql", $inparams);
-
-            foreach ($rules as $rule) {
-                try {
-                    $cm = $modinfo->get_cm($rule->cmid);
-                    $activities[$rule->cmid] = format_string($cm->name);
-                } catch (\moodle_exception $e) {
-                    continue;
-                }
-            }
+        foreach (\block_playerhud\local\latepenalty_bridge::get_enabled_rules(array_keys($cms)) as $rule) {
+            $activities[$rule->cmid] = format_string($cms[$rule->cmid]->name);
         }
         return $activities;
     }
@@ -922,17 +908,7 @@ class tab_items implements renderable {
      * @return int[] Course module IDs.
      */
     protected function get_lp_rule_cmids(\course_modinfo $modinfo): array {
-        global $DB;
-
-        $coursecmids = array_keys($modinfo->get_cms());
-        if (empty($coursecmids)) {
-            return [];
-        }
-
-        [$insql, $inparams] = $DB->get_in_or_equal($coursecmids, SQL_PARAMS_NAMED);
-        $select = "enabled = 1 AND cmid $insql";
-
-        return array_map('intval', $DB->get_fieldset_select('local_latepenalty_rules', 'cmid', $select, $inparams));
+        return array_keys(\block_playerhud\local\latepenalty_bridge::get_enabled_rules(array_keys($modinfo->get_cms())));
     }
 
     /**

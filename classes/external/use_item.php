@@ -178,8 +178,8 @@ class use_item extends external_api {
             // "no rule configured" below — a distinct message here would let a student probe
             // targetcmid to discover which cmids in the course are currently hidden.
             $rule = $cm->uservisible
-                ? $DB->get_record('local_latepenalty_rules', ['cmid' => $cmid, 'enabled' => 1])
-                : false;
+                ? (latepenalty_bridge::get_enabled_rules([$cmid])[$cmid] ?? null)
+                : null;
             if (!$rule) {
                 return [
                     'action'       => 'deadline_extension',
@@ -229,32 +229,9 @@ class use_item extends external_api {
                     ];
                 }
 
-                $override = $DB->get_record('local_latepenalty_overrides', ['cmid' => $cmid, 'userid' => $USER->id]);
-                if ($override && $override->deadline !== null) {
-                    $base = (int)$override->deadline;
-                } else {
-                    $cmrec = $cm->get_course_module_record();
-                    $cmrec->modname = $cm->modname;
-                    $base  = latepenalty_bridge::get_deadline($cmrec, (int) $USER->id) ?? time();
-                }
-
-                $newdeadline = $base + ($days * DAYSECS);
-
-                if ($override) {
-                    $override->deadline      = $newdeadline;
-                    $override->timemodified  = time();
-                    $DB->update_record('local_latepenalty_overrides', $override);
-                } else {
-                    $DB->insert_record('local_latepenalty_overrides', (object)[
-                        'cmid'          => $cmid,
-                        'userid'        => $USER->id,
-                        'deadline'      => $newdeadline,
-                        'daily_penalty' => null,
-                        'max_penalty'   => null,
-                        'timecreated'   => time(),
-                        'timemodified'  => time(),
-                    ]);
-                }
+                $cmrec = $cm->get_course_module_record();
+                $cmrec->modname = $cm->modname;
+                $newdeadline = latepenalty_bridge::extend_deadline($cmrec, (int) $USER->id, $days);
 
                 $transaction->allow_commit();
             } finally {

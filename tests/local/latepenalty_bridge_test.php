@@ -81,4 +81,44 @@ final class latepenalty_bridge_test extends advanced_testcase {
 
         $this->assertNull(latepenalty_bridge::get_deadline($this->cm_record($assign), (int) $student->id));
     }
+
+    /**
+     * Only enabled rules of the activities asked for are returned, keyed by activity.
+     */
+    public function test_get_enabled_rules_ignores_disabled_and_other_activities(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $cmids = [];
+        foreach (['enabled' => 1, 'disabled' => 0, 'other' => 1] as $name => $enabled) {
+            $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id]);
+            $cmids[$name] = (int) $assign->cmid;
+            $DB->set_field('local_latepenalty_rules', 'enabled', $enabled, ['cmid' => $assign->cmid]);
+        }
+
+        $rules = latepenalty_bridge::get_enabled_rules([$cmids['enabled'], $cmids['disabled']]);
+
+        $this->assertSame([$cmids['enabled']], array_keys($rules));
+        $this->assertSame([], latepenalty_bridge::get_enabled_rules([]));
+    }
+
+    /**
+     * The first extension starts from the due date, the next one from the deadline already extended.
+     */
+    public function test_extend_deadline_adds_to_the_deadline_the_student_has(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $duedate = time() + DAYSECS;
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id, 'duedate' => $duedate]);
+        $cm = $this->cm_record($assign);
+
+        $this->assertSame($duedate + (2 * DAYSECS), latepenalty_bridge::extend_deadline($cm, (int) $student->id, 2));
+        $this->assertSame($duedate + (5 * DAYSECS), latepenalty_bridge::extend_deadline($cm, (int) $student->id, 3));
+
+        $overrides = $DB->get_records('local_latepenalty_overrides', ['cmid' => $cm->id, 'userid' => $student->id]);
+        $this->assertCount(1, $overrides);
+        $this->assertSame($duedate + (5 * DAYSECS), (int) reset($overrides)->deadline);
+    }
 }

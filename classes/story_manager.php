@@ -432,122 +432,137 @@ class story_manager {
             throw new \moodle_exception('story_error_karma_required', 'block_playerhud');
         }
 
-        // Item cost: validate and consume through the shared engine — it spends from
-        // block_playerhud_stack first, falling back to FIFO-marking legacy
-        // block_playerhud_inventory rows as 'consumed' for any remainder, the same soft-consume
-        // discipline this code always used (drop_guard::check_pickup_allowed() still counts a
-        // consumed row against the origin drop, and its xpawarded survives for
-        // items::delete_item()'s XP rollback), now also covering a balance held in the new
-        // table — otherwise a copy already spent elsewhere or soft-revoked by a teacher could
-        // be spent here a second time, or a balance granted through the new engine (quest/
-        // trade/drop reward) would look unaffordable even when the player has enough.
-        if ($choice->cost_itemid > 0) {
-            $qtyneeded = max(1, (int) $choice->cost_item_qty);
-            $available = \block_playerhud\local\external_items::get_available_quantity(
-                $instanceid,
-                $choice->cost_itemid,
-                $userid
-            );
+        // From here on everything is kept or undone together: paying the item, or changing the reputation, and then
+        // failing to move the story would charge the player again on the next try.
+        return utils::in_transaction(static function () use (
+            $instanceid,
+            $userid,
+            $choice,
+            $progress,
+            $chapterid,
+            $savednodesmap,
+            $savedpath,
+            $events
+        ): array {
+            global $DB;
 
-            if ($available < $qtyneeded) {
-                $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
-                throw new \moodle_exception(
-                    'story_error_need_item',
-                    'block_playerhud',
-                    '',
-                    $qtyneeded . 'x ' . format_string((string) $itemname)
+            // Item cost: validate and consume through the shared engine — it spends from
+            // block_playerhud_stack first, falling back to FIFO-marking legacy
+            // block_playerhud_inventory rows as 'consumed' for any remainder, the same soft-consume
+            // discipline this code always used (drop_guard::check_pickup_allowed() still counts a
+            // consumed row against the origin drop, and its xpawarded survives for
+            // items::delete_item()'s XP rollback), now also covering a balance held in the new
+            // table — otherwise a copy already spent elsewhere or soft-revoked by a teacher could
+            // be spent here a second time, or a balance granted through the new engine (quest/
+            // trade/drop reward) would look unaffordable even when the player has enough.
+            if ($choice->cost_itemid > 0) {
+                $qtyneeded = max(1, (int) $choice->cost_item_qty);
+                $available = \block_playerhud\local\external_items::get_available_quantity(
+                    $instanceid,
+                    $choice->cost_itemid,
+                    $userid
                 );
+
+                if ($available < $qtyneeded) {
+                    $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
+                    throw new \moodle_exception(
+                        'story_error_need_item',
+                        'block_playerhud',
+                        '',
+                        $qtyneeded . 'x ' . format_string((string) $itemname)
+                    );
+                }
+
+                $consumed = \block_playerhud\local\external_items::consume(
+                    $instanceid,
+                    $choice->cost_itemid,
+                    $userid,
+                    $qtyneeded
+                );
+                if ($consumed !== true) {
+                    // The pre-check above already verified the balance is enough; false/null here
+                    // means it changed from under us between that check and this write (e.g. a
+                    // concurrent trade consuming the same item) — mirrors the same guard already
+                    // applied in trade_manager::execute_trade().
+                    $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
+                    throw new \moodle_exception(
+                        'story_error_need_item',
+                        'block_playerhud',
+                        '',
+                        $qtyneeded . 'x ' . format_string((string) $itemname)
+                    );
+                }
+                $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
+                $events[] = [
+                    'type' => 'item_loss',
+                    'msg'  => get_string('item_used', 'block_playerhud', format_string((string) $itemname)),
+                ];
             }
 
-            $consumed = \block_playerhud\local\external_items::consume(
-                $instanceid,
-                $choice->cost_itemid,
-                $userid,
-                $qtyneeded
-            );
-            if ($consumed !== true) {
-                // The pre-check above already verified the balance is enough; false/null here
-                // means it changed from under us between that check and this write (e.g. a
-                // concurrent trade consuming the same item) — mirrors the same guard already
-                // applied in trade_manager::execute_trade().
-                $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
-                throw new \moodle_exception(
-                    'story_error_need_item',
-                    'block_playerhud',
-                    '',
-                    $qtyneeded . 'x ' . format_string((string) $itemname)
-                );
+            // Class assignment. This choice consequence is the only path a player is assigned an
+            // RPG class — the character pick is driven entirely by the Story, never by a
+            // standalone selection screen.
+            if ($choice->set_class_id > 0) {
+                $DB->update_record('block_playerhud_rpg_progress', (object) [
+                    'id' => $progress->id,
+                    'classid' => $choice->set_class_id,
+                    'timemodified' => time(),
+                ]);
+                event\character_selected::create([
+                    'context' => \context_block::instance($instanceid),
+                    'objectid' => (int) $progress->id,
+                    'relateduserid' => (int) $userid,
+                    'other' => ['classid' => (int) $choice->set_class_id],
+                ])->trigger();
+                $classname = $DB->get_field('block_playerhud_classes', 'name', ['id' => $choice->set_class_id]);
+                $events[] = [
+                    'type' => 'class',
+                    'msg'  => get_string('new_class', 'block_playerhud', format_string((string) $classname)),
+                ];
             }
-            $itemname = $DB->get_field('block_playerhud_items', 'name', ['id' => $choice->cost_itemid]);
-            $events[] = [
-                'type' => 'item_loss',
-                'msg'  => get_string('item_used', 'block_playerhud', format_string((string) $itemname)),
-            ];
-        }
 
-        // Class assignment. This choice consequence is the only path a player is assigned an
-        // RPG class — the character pick is driven entirely by the Story, never by a
-        // standalone selection screen.
-        if ($choice->set_class_id > 0) {
-            $DB->update_record('block_playerhud_rpg_progress', (object) [
-                'id' => $progress->id,
-                'classid' => $choice->set_class_id,
-                'timemodified' => time(),
-            ]);
-            event\character_selected::create([
-                'context' => \context_block::instance($instanceid),
-                'objectid' => (int) $progress->id,
-                'relateduserid' => (int) $userid,
-                'other' => ['classid' => (int) $choice->set_class_id],
-            ])->trigger();
-            $classname = $DB->get_field('block_playerhud_classes', 'name', ['id' => $choice->set_class_id]);
-            $events[] = [
-                'type' => 'class',
-                'msg'  => get_string('new_class', 'block_playerhud', format_string((string) $classname)),
-            ];
-        }
+            // Karma adjustment.
+            if ((int) $choice->karma_delta !== 0) {
+                game::adjust_karma($instanceid, $userid, (int) $choice->karma_delta);
+                $sign = ((int) $choice->karma_delta > 0) ? '+' : '';
+                $events[] = [
+                    'type' => 'karma',
+                    'msg'  => get_string('karma_event', 'block_playerhud', $sign . (int) $choice->karma_delta),
+                ];
+            }
 
-        // Karma adjustment.
-        if ((int) $choice->karma_delta !== 0) {
-            game::adjust_karma($instanceid, $userid, (int) $choice->karma_delta);
-            $sign = ((int) $choice->karma_delta > 0) ? '+' : '';
-            $events[] = [
-                'type' => 'karma',
-                'msg'  => get_string('karma_event', 'block_playerhud', $sign . (int) $choice->karma_delta),
-            ];
-        }
+            $result = ['events' => $events];
 
-        $result = ['events' => $events];
+            if ((int) $choice->next_nodeid > 0) {
+                $path = $savedpath;
+                $path[] = (int) $choice->next_nodeid;
+                $savednodesmap[$chapterid] = $path;
 
-        if ((int) $choice->next_nodeid > 0) {
-            $path = $savedpath;
-            $path[] = (int) $choice->next_nodeid;
-            $savednodesmap[$chapterid] = $path;
+                $DB->update_record('block_playerhud_rpg_progress', (object) [
+                    'id' => $progress->id,
+                    'current_nodes' => json_encode($savednodesmap),
+                    'timemodified' => time(),
+                ]);
 
-            $DB->update_record('block_playerhud_rpg_progress', (object) [
-                'id' => $progress->id,
-                'current_nodes' => json_encode($savednodesmap),
-                'timemodified' => time(),
-            ]);
+                $nextnode = $DB->get_record(
+                    'block_playerhud_story_nodes',
+                    ['id' => $choice->next_nodeid],
+                    '*',
+                    MUST_EXIST
+                );
+                $result['node'] = self::prepare_node_data($instanceid, $nextnode, $userid, false);
 
-            $nextnode = $DB->get_record(
-                'block_playerhud_story_nodes',
-                ['id' => $choice->next_nodeid],
-                '*',
-                MUST_EXIST
-            );
-            $result['node'] = self::prepare_node_data($instanceid, $nextnode, $userid, false);
-
-            // Terminal node: no choices means this path has ended - mark chapter as finished.
-            if (empty($result['node']['choices'])) {
+                // Terminal node: no choices means this path has ended - mark chapter as finished.
+                if (empty($result['node']['choices'])) {
+                    $result = array_merge($result, self::finish_chapter($progress, $chapterid));
+                }
+            } else {
+                // Next_nodeid = 0 is an explicit terminal choice - mark chapter complete.
                 $result = array_merge($result, self::finish_chapter($progress, $chapterid));
             }
-        } else {
-            // Next_nodeid = 0 is an explicit terminal choice - mark chapter complete.
-            $result = array_merge($result, self::finish_chapter($progress, $chapterid));
-        }
 
-        return $result;
+            return $result;
+        });
     }
 
     /**

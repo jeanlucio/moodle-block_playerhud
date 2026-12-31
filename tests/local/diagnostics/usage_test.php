@@ -94,6 +94,7 @@ final class usage_test extends advanced_testcase {
 
         $withitems = $this->create_instance((object) ['enable_rpg' => 0, 'enable_quests' => 1]);
         $this->create_item($withitems);
+        $this->create_player($withitems, 10, time());
         $playersonly = $this->create_instance((object) ['enable_ranking' => 0]);
         $this->create_player($playersonly, 10, time());
         $this->create_instance();

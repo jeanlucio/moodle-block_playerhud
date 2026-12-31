@@ -263,4 +263,19 @@ final class drop_distribution_test extends advanced_testcase {
         $this->assertSame([], drop_distribution::compute_activity_quotas(0, 5));
         $this->assertSame([], drop_distribution::compute_activity_quotas(-1, 5));
     }
+
+    /**
+     * A question bank is never shown on the course page, so no drop may be placed in it.
+     */
+    public function test_get_eligible_modules_excludes_question_banks(): void {
+        if (!\core_component::get_component_directory('mod_qbank')) {
+            $this->markTestSkipped('Question banks are activities only from Moodle 5.0 on.');
+        }
+        $this->getDataGenerator()->create_module('qbank', ['course' => $this->course->id]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+
+        $modules = drop_distribution::get_eligible_modules($this->course->id, true, true);
+
+        $this->assertSame([(int) $page->cmid], array_map('intval', array_column($modules, 'cmid')));
+    }
 }
